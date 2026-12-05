@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import builder
 from .builder import build_preview_command
 from .config import CONFIG
 from .ffmpeg_utils import BASE_DIR, CREATE_NO_WINDOW, RES_DIR, probe, toolchain
@@ -35,6 +36,7 @@ def _default_workspace() -> Path:
 WORKSPACE = Path(os.environ.get("SATR_WORKSPACE") or _default_workspace())
 UPLOAD_DIR = WORKSPACE / "uploads"
 OUTPUT_DIR = WORKSPACE / "outputs"
+LUT_DIR = WORKSPACE / "luts"
 STATIC_DIR = RES_DIR / "static"
 ALLOWED_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".flv", ".wmv", ".mts", ".m2ts", ".ts", ".3gp"}
 
@@ -46,6 +48,8 @@ manager = JobManager(OUTPUT_DIR, workers=max(1, int(os.environ.get("SATR_WORKERS
 async def lifespan(app: FastAPI):
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    LUT_DIR.mkdir(parents=True, exist_ok=True)
+    builder.LUT_DIR = LUT_DIR
     if not toolchain.info.get("detected"):
         await run_in_threadpool(toolchain.detect)
     loop = asyncio.get_running_loop()
@@ -122,6 +126,19 @@ def presets():
 
 
 # ---------------------------------------------------------------------- files
+@app.post("/api/lut", dependencies=[Depends(require_license)])
+async def upload_lut(file: UploadFile = File(...)):
+    name = Path(file.filename or "look.cube").name
+    if Path(name).suffix.lower() != ".cube":
+        raise HTTPException(400, "اختر ملف LUT بصيغة .cube")
+    data = await file.read(20 * 1024 * 1024 + 1)
+    if len(data) > 20 * 1024 * 1024 or b"LUT_3D_SIZE" not in data[:65536]:
+        raise HTTPException(400, "ملف LUT غير صالح (لازم 3D .cube وأقل من 20MB)")
+    lid = uuid.uuid4().hex[:12]
+    (LUT_DIR / f"{lid}.cube").write_bytes(data)
+    return {"id": lid, "name": name}
+
+
 @app.post("/api/upload", dependencies=[Depends(require_license)])
 async def upload(file: UploadFile = File(...)):
     if not toolchain.ok:

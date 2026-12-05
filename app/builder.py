@@ -66,12 +66,24 @@ COLOR_LOOKS = {
 }
 COLOR_LOOK_NAMES = {"vivid": "Vivid Pop", "golden": "Golden Hour", "night": "Cool Night", "bw": "Black & White", "pastel": "Soft Pastel", "gaming": "Gaming Vibrant", "teal_orange": "Cinema Teal & Orange",
                     "crisp": "Crisp Clean", "moody": "Dark Moody"}
+LUT_DIR = None  # set by main at start-up: where uploaded .cube files live
+DENOISE_STEPS = {"off": 0, "light": 25, "medium": 50, "strong": 80}
 DENOISE = {
     "light": "hqdn3d=1.5:1.5:4:4",
     "medium": "hqdn3d=3:3:6:6",
     "strong": "nlmeans=s=3.5:p=7:r=15",
 }
 
+
+
+def denoise_filter(s) -> str:
+    """0-100 strength (the slider), or the older off/light/medium/strong steps."""
+    lvl = s.denoise_level if s.denoise_level is not None else DENOISE_STEPS.get(s.denoise, 0)
+    if lvl <= 0:
+        return ""
+    k = lvl / 100
+    t = 1 + 11 * k
+    return f"hqdn3d={0.5 + 6 * k:.2f}:{0.4 + 5 * k:.2f}:{t:.2f}:{t * 0.9:.2f}"
 
 def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = False) -> tuple[str, float, list[str]]:
     """Return (filter_complex, output_fps, notes).
@@ -95,11 +107,9 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
             notes.append("المصدر HDR لكن فلتر zscale غير متوفر في FFmpeg – لن يتم Tone-mapping")
 
     # 2) Denoise at source resolution (cheaper, and before sharpening)
-    if s.denoise in DENOISE and not plain:
-        if s.denoise == "strong" and not toolchain.has_filter("nlmeans"):
-            pre.append(DENOISE["medium"])
-        else:
-            pre.append(DENOISE[s.denoise])
+    dn = denoise_filter(s)
+    if dn and not plain:
+        pre.append(dn)
 
     # 3) Frame rate / interpolation
     out_fps = float(s.fps) if s.fps else src_fps
@@ -139,6 +149,11 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
     if interp_after_scale:
         post.append(fps_filter)
     if not plain:
+        lut = (LUT_DIR / f"{s.lut_id}.cube") if (s.lut_id and LUT_DIR) else None
+        if lut and lut.is_file():
+            esc = str(lut).replace("\\", "/").replace("'", "").replace(":", "\\:")
+            post.append(f"lut3d=file='{esc}':interp=tetrahedral")
+            notes.append("LUT filter")
         if s.color_preset in COLOR_LOOKS:
             post.append(COLOR_LOOKS[s.color_preset])
             notes.append(f"Color look: {COLOR_LOOK_NAMES[s.color_preset]}")

@@ -246,13 +246,9 @@
                 </div>
               </div>
               <div class="field">
-                <label>مانع التشويش والتنعيم <span class="en">Denoise</span></label>
-                <div class="seg" data-seg="denoise">
-                  <button data-v="off">إيقاف</button>
-                  <button data-v="light">خفيف</button>
-                  <button data-v="medium">متوسط</button>
-                  <button data-v="strong">قوي</button>
-                </div>
+                <label>مانع التشويش والتنعيم <span class="en">Denoise</span> <output data-o="denoise_level"></output></label>
+                <input type="range" min="0" max="100" step="5" data-s="denoise_level" class="range" />
+                <p class="hint">0 = إيقاف · 25 خفيف · 50 متوسط · 80+ قوي</p>
               </div>
               <div class="field">
                 <label>الحدة <span class="en">Sharpen</span> <output data-o="sharpen"></output></label>
@@ -271,6 +267,15 @@
                 <input type="range" min="-1" max="1.5" step="0.05" data-s="vibrance" class="range" />
               </div>
               <div class="field">
+                <label>فلتر LUT <span class="en">.cube</span></label>
+                <div class="flex items-center gap-2">
+                  <button type="button" class="btn btn-sm" id="lutPick">اختر ملف LUT</button>
+                  <span id="lutName" class="hint truncate">بدون</span>
+                  <button type="button" class="btn btn-sm hidden" id="lutClear" aria-label="شيل الـLUT">✕</button>
+                </div>
+                <input type="file" id="lutInput" accept=".cube" class="hidden" />
+              </div>
+              <div class="field">
                 <label>طريقة رفع تيك توك <span class="en">TikTok upload</span></label>
                 <div class="seg" data-seg="tiktok_mode">
                   <button data-v="size">15Mbps · 30-40MB</button>
@@ -280,6 +285,7 @@
                 <p class="hint" data-show="tiktok_mode=size">1080p · 60fps حقيقي · H.264 · 15Mbps، والملف تقريباً 35MB.</p>
                 <p class="hint hidden" data-show="tiktok_mode=slowmo60">يحفظ كل فريمات الـ60، المقطع يطلع بطيء ومدته ضعف وبدون صوت. ارفعه من المتصفح زي ما هو.</p>
               </div>
+              <button type="button" class="btn btn-sm w-full" id="btnReset">↺ رجّع الإعدادات الافتراضية</button>
               <div class="field">
                 <label>السطوع <span class="en">Brightness</span> <output data-o="brightness"></output></label>
                 <input type="range" min="-0.2" max="0.2" step="0.01" data-s="brightness" class="range" />

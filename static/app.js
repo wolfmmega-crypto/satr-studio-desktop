@@ -275,7 +275,8 @@
   // ===================================================== presets & form
   async function loadPresets() {
     S.presets = await api("/api/presets");
-    S.settings = { ...S.presets[0].settings, preset: S.presets[0].id, color_preset: "none", auto_post: false, post_mode: "review", caption: "" };
+    S.settings = { ...S.presets[0].settings, preset: S.presets[0].id, color_preset: "none", auto_post: false, post_mode: "review", caption: "", lut_id: null };
+    S.settings.denoise_level = { off: 0, light: 25, medium: 50, strong: 80 }[S.settings.denoise] ?? 25;
     syncForm();
   }
 
@@ -283,7 +284,8 @@
     const p = S.presets.find((x) => x.id === id);
     if (!p) return;
     const keep = Object.fromEntries(KEEP_ON_PRESET.map((k) => [k, S.settings[k]]));
-    S.settings = { ...p.settings, ...keep, preset: p.id };
+    S.settings = { ...p.settings, ...keep, preset: p.id, lut_id: S.settings.lut_id ?? null };
+    S.settings.denoise_level = { off: 0, light: 25, medium: 50, strong: 80 }[S.settings.denoise] ?? 25;
     syncForm();
     settingsChanged();
   }
@@ -383,6 +385,33 @@
     $("#presetList").addEventListener("click", (e) => {
       const b = e.target.closest("[data-preset]");
       if (b) applyPreset(b.dataset.preset);
+    });
+    $("#lutPick").addEventListener("click", () => $("#lutInput").click());
+    $("#lutInput").addEventListener("change", async (e) => {
+      const f = e.target.files[0]; e.target.value = "";
+      if (!f) return;
+      const fd = new FormData();
+      fd.append("file", f, f.name);
+      try {
+        const r = await fetch("/api/lut", { method: "POST", body: fd });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.detail || "فشل رفع الـLUT");
+        $("#lutName").textContent = d.name;
+        $("#lutClear").classList.remove("hidden");
+        setSetting("lut_id", d.id);
+      } catch (x) { toast(x.message, "bad"); }
+    });
+    const clearLut = () => {
+      $("#lutName").textContent = "بدون";
+      $("#lutClear").classList.add("hidden");
+      S.settings.lut_id = null;
+    };
+    $("#lutClear").addEventListener("click", () => { clearLut(); settingsChanged("lut_id"); });
+    $("#btnReset").addEventListener("click", () => {
+      clearLut();
+      S.settings.color_preset = "none";
+      applyPreset(S.presets[0].id);
+      toast("رجعت الإعدادات الافتراضية", "ok");
     });
     $("#lookList").addEventListener("click", (e) => {
       const b = e.target.closest("[data-look]");
