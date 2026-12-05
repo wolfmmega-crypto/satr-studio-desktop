@@ -96,13 +96,14 @@ ERRORS_AR = {
     "bad_device": "تعذر التعرف على هذا الجهاز",
     "suspended": "هذا الاشتراك موقوف. تواصل معنا على إنستغرام @satr_kw",
     "expired": "انتهت مدة الاشتراك. جدّده من المتجر أو إنستغرام @satr_kw",
+    "trial_used": "خلصت مقاطع الكود التجريبي. اشترك من المتجر أو إنستغرام @satr_kw وكمّل بدون حدود",
     "device_limit": "هذا الكود مفعّل على الحد الأقصى من الأجهزة. تواصل معنا لإعادة التعيين",
     "device_reset": "أُلغي ربط هذا الجهاز بالكود. أدخل الكود من جديد",
     "rate_limited": "محاولات كثيرة. انتظر دقائق ثم حاول مرة أخرى",
     "offline": "تعذر الاتصال بسيرفر سَطر. تأكد من الإنترنت",
     "needs_online_check": "يحتاج البرنامج اتصال إنترنت للتحقق من الاشتراك",
 }
-LOCKING = {"invalid_key", "suspended", "expired", "device_reset", "bad_device"}
+LOCKING = {"invalid_key", "suspended", "expired", "trial_used", "device_reset", "bad_device"}
 
 
 class LicenseError(Exception):
