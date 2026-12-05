@@ -818,11 +818,44 @@
     connectSSE();
   }
 
+
+  // ===================================================== in-app update
+  function bindUpdate() {
+    const btn = $("#btnUpdate"), dot = btn.querySelector(".upd-dot");
+    let busy = false;
+    const quiet = async () => {
+      try { const u = await api("/api/update"); dot.classList.toggle("hidden", !u.available);
+        btn.title = u.available ? `تحديث جديد: ${u.latest} (عندك ${u.current})` : `البرنامج محدّث (${u.current})`; } catch { /* offline */ }
+    };
+    btn.addEventListener("click", async () => {
+      if (busy) return;
+      busy = true; btn.classList.add("spin");
+      try {
+        const u = await api("/api/update");
+        if (!u.available) { toast(`البرنامج محدّث. نسختك ${u.current}`, "ok"); return; }
+        if (!u.can_install) { toast(`فيه نسخة جديدة ${u.latest}. نزّلها من صفحة التحميل`, "info"); return; }
+        if (!confirm(`فيه نسخة جديدة ${u.latest} (عندك ${u.current}).\nأنزّلها الحين؟ البرنامج بيسكّر ويفتح من جديد.`)) return;
+        await api("/api/update", { method: "POST" });
+        toast("جاري تنزيل التحديث…", "info");
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 700));
+          let st; try { st = await api("/api/update/state"); } catch { break; } // the app closed itself to restart
+          if (st.status === "error") { toast("فشل التحديث: " + st.error, "err"); break; }
+          btn.title = `تنزيل ${st.progress}%`;
+          if (st.status === "restarting") { toast("خلص التنزيل. البرنامج يعيد التشغيل…", "ok"); break; }
+        }
+      } catch (e) { toast(e.message || "ما قدرت أتحقق من التحديثات", "err"); }
+      finally { busy = false; btn.classList.remove("spin"); }
+    });
+    quiet();
+  }
+
   async function boot() {
     bindSpecular();
     bindUI();
     bindForm();
     bindActivation();
+    bindUpdate();
     $$("[data-cmp]").forEach(bindCompare);
     $$("[data-fps-demo]").forEach(fpsDemo);
     try { await loadApp(); } catch { toast("السيرفر لا يستجيب", "err"); return; }

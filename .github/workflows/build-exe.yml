@@ -54,6 +54,7 @@ jobs:
         run: |
           $v = "2.0.${{ github.run_number }}"
           echo "APP_VERSION=$v" >> $env:GITHUB_ENV
+          Set-Content app\_version.py "APP_VERSION = `"$v`"" -Encoding utf8
           @"
           VSVersionInfo(
             ffi=FixedFileInfo(filevers=(2, 0, ${{ github.run_number }}, 0), prodvers=(2, 0, ${{ github.run_number }}, 0)),

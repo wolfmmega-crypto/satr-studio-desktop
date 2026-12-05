@@ -7,7 +7,7 @@ import glob, os
 for f in glob.glob("bin/*.exe") + glob.glob("bin/*.dll"):
     datas.append((f, "bin"))
 
-hiddenimports = (collect_submodules("uvicorn") + collect_submodules("webview")
+hiddenimports = (["app.updater"] + collect_submodules("uvicorn") + collect_submodules("webview")
                  + ["multipart", "python_multipart", "h11"])
 
 a = Analysis(["run.py"], pathex=["."], datas=datas, hiddenimports=hiddenimports,

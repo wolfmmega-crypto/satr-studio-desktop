@@ -26,7 +26,10 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from .config import CONFIG, user_data_dir
 
-APP_VERSION = "2.0.0"
+try:
+    from ._version import APP_VERSION  # written by the release build
+except Exception:  # source checkout
+    APP_VERSION = "2.0.0"
 LICENSE_FILE = user_data_dir() / "license.dat"
 _SALT = b"satr-studio-desktop/v2"
 KEY_RE = re.compile(r"^SATR(-[A-Z0-9]{4}){3}$")

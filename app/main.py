@@ -199,6 +199,34 @@ def app_info():
             "license": licenses.status()}
 
 
+# --------------------------------------------------------------------- update
+@app.get("/api/update")
+async def update_check():
+    from . import updater
+    try:
+        return await run_in_threadpool(updater.check)
+    except Exception:
+        raise HTTPException(502, "ما قدرت أوصل لسيرفر التحديثات. تأكد من الإنترنت")
+
+
+@app.post("/api/update")
+async def update_install():
+    from . import updater
+    info = await run_in_threadpool(updater.check)
+    if not info["available"]:
+        return {"status": "latest", **info}
+    try:
+        return updater.install(info["url"])
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/update/state")
+def update_state():
+    from . import updater
+    return updater.state
+
+
 @app.post("/api/license/activate")
 async def license_activate(body: ActivateBody):
     try:
