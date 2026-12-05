@@ -56,8 +56,15 @@ COLOR_LOOKS = {
     "crisp": "curves=all='0/0 0.25/0.22 0.5/0.5 0.75/0.78 1/1',eq=saturation=1.04,unsharp=3:3:0.25:3:3:0.0",
     "moody": ("curves=all='0/0.035 0.3/0.22 0.6/0.54 1/0.93',colorbalance=bs=0.06:bm=0.02:rh=0.03,"
               "eq=contrast=1.08:saturation=0.86"),
+    "vivid": "eq=contrast=1.08:saturation=1.22,vibrance=intensity=0.25,unsharp=3:3:0.2:3:3:0.0",
+    "golden": ("colorbalance=rs=0.06:gs=0.02:bs=-0.07:rm=0.05:bm=-0.05:rh=0.04:bh=-0.06,"
+               "eq=contrast=1.05:saturation=1.1:gamma=1.03"),
+    "night": ("colorbalance=rs=-0.05:bs=0.08:rm=-0.03:bm=0.06:bh=0.03,"
+              "curves=all='0/0.02 0.5/0.47 1/0.97',eq=contrast=1.1:saturation=0.95"),
+    "bw": "hue=s=0,curves=all='0/0 0.25/0.2 0.75/0.82 1/1',eq=contrast=1.12",
+    "pastel": "curves=all='0/0.06 0.5/0.53 1/0.97',eq=contrast=0.92:saturation=0.85:brightness=0.02",
 }
-COLOR_LOOK_NAMES = {"gaming": "Gaming Vibrant", "teal_orange": "Cinema Teal & Orange",
+COLOR_LOOK_NAMES = {"vivid": "Vivid Pop", "golden": "Golden Hour", "night": "Cool Night", "bw": "Black & White", "pastel": "Soft Pastel", "gaming": "Gaming Vibrant", "teal_orange": "Cinema Teal & Orange",
                     "crisp": "Crisp Clean", "moody": "Dark Moody"}
 DENOISE = {
     "light": "hqdn3d=1.5:1.5:4:4",
@@ -96,6 +103,9 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
 
     # 3) Frame rate / interpolation
     out_fps = float(s.fps) if s.fps else src_fps
+    if s.tiktok_mode == "size" and out_fps > 60:
+        out_fps = 60.0
+        notes.append("TikTok plays 60 fps max: capped at 60")
     fps_filter: str | None = None
     if s.fps:
         target = s.fps

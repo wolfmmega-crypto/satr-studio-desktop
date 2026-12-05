@@ -19,6 +19,11 @@
     { id: "teal_orange", name: "سينمائي دافئ", en: "Teal & Orange", sw: "linear-gradient(135deg,#0f766e,#14b8a6 40%,#fb923c 75%,#f97316)" },
     { id: "crisp", name: "نقاء طبيعي", en: "Crisp Clean", sw: "linear-gradient(135deg,#e0f2fe,#93c5fd 50%,#f8fafc)" },
     { id: "moody", name: "داكن فخم", en: "Dark Moody", sw: "linear-gradient(135deg,#0b1020,#1e1b4b 55%,#4c1d95)" },
+    { id: "vivid", name: "ألوان حيّة", en: "Vivid Pop", sw: "linear-gradient(135deg,#f43f5e,#f59e0b 50%,#22c55e)" },
+    { id: "golden", name: "ساعة ذهبية", en: "Golden Hour", sw: "linear-gradient(135deg,#7c2d12,#f59e0b 55%,#fde68a)" },
+    { id: "night", name: "ليلي بارد", en: "Cool Night", sw: "linear-gradient(135deg,#020617,#1d4ed8 55%,#67e8f9)" },
+    { id: "bw", name: "أبيض وأسود", en: "Black & White", sw: "linear-gradient(135deg,#0a0a0a,#737373 50%,#fafafa)" },
+    { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
   const KEEP_ON_PRESET = ["color_preset", "auto_post", "post_mode", "caption", "fit_mode"];
 

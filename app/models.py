@@ -26,7 +26,7 @@ class Settings(BaseModel):
     # enhancement
     sharpen: float = Field(0.3, ge=0, le=2)
     denoise: Literal["off", "light", "medium", "strong"] = "light"
-    color_preset: Literal["none", "gaming", "teal_orange", "crisp", "moody"] = "none"
+    color_preset: Literal["none", "gaming", "teal_orange", "crisp", "moody", "vivid", "golden", "night", "bw", "pastel"] = "none"
     saturation: float = Field(1.0, ge=0, le=3)
     contrast: float = Field(1.0, ge=0.5, le=2)
     brightness: float = Field(0.0, ge=-0.5, le=0.5)
