@@ -415,6 +415,26 @@
       const b = e.target.closest("[data-preset]");
       if (b) applyPreset(b.dataset.preset);
     });
+    $("#btnAuto").addEventListener("click", async () => {
+      const id = S.previewId || [...S.selected][0] || S.files.find((x) => x.info)?.id;
+      if (!id) { toast("أضف مقطع أول", "info"); return; }
+      const b = $("#btnAuto");
+      b.disabled = true; b.textContent = "يحلل المقطع…";
+      try {
+        const r = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file_id: id }) });
+        const d = await r.json();
+        if (r.status === 402) { lockApp(); return; }
+        if (!r.ok) throw new Error(d.detail || "");
+        S.settings = { ...S.settings, ...d.settings, preset: "custom" };
+        syncForm();
+        settingsChanged();
+        const ul = $("#autoNotes");
+        ul.innerHTML = d.notes.map((n) => `<li>${n}</li>`).join("");
+        ul.classList.remove("hidden");
+        toast("ضبطنا الإعدادات على مقطعك ✨", "info");
+      } catch (x) { toast(`ما قدرت أحلل المقطع ${x.message || ""}`, "bad"); }
+      finally { b.disabled = false; b.textContent = "✨ ضبط تلقائي ذكي"; }
+    });
     $("#chkPick").addEventListener("click", () => $("#chkInput").click());
     $("#chkInput").addEventListener("change", async (e) => {
       const f = e.target.files[0]; e.target.value = "";

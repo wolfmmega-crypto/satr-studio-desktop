@@ -252,3 +252,8 @@
 .guide { margin-top: 1rem; border-radius: 16px; padding: .75rem 1rem; background: rgba(127,127,127,.08); }
 .guide summary { cursor: pointer; font-weight: 700; }
 .guide ol { margin-top: .6rem; padding-inline-start: 1.2rem; list-style: decimal; display: grid; gap: .35rem; font-size: 13px; }
+
+/* smart auto-tune */
+.ai-box { margin-bottom: 1rem; }
+.ai-notes { margin-top: .6rem; display: grid; gap: .25rem; font-size: 13px; padding: .6rem .8rem; border-radius: 14px; background: rgba(127,127,127,.08); }
+.ai-notes li::before { content: "✓ "; color: #16a34a; }

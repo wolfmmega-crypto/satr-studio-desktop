@@ -126,6 +126,19 @@ def presets():
 
 
 # ---------------------------------------------------------------------- files
+class AnalyzeRequest(BaseModel):
+    file_id: str
+
+
+@app.post("/api/analyze", dependencies=[Depends(require_license)])
+async def analyze_clip(req: AnalyzeRequest):
+    f = FILES.get(req.file_id)
+    if not f:
+        raise HTTPException(404, "File not found")
+    from .autotune import analyze
+    return await run_in_threadpool(analyze, f["path"], f["info"])
+
+
 @app.post("/api/inspect")
 async def inspect(file: UploadFile = File(...)):
     """Read a video's specs for the file-check panel; the copy is deleted straight away."""
