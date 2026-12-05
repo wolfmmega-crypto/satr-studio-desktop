@@ -60,6 +60,25 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Satr Studio", lifespan=lifespan, docs_url=None, redoc_url=None)
 
+_LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    """The engine listens on 127.0.0.1, but any web page open in the browser can still send requests to it.
+    Refuse a Host that is not local (DNS rebinding) and any request a different site started."""
+    host = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]").lower()
+    if host not in _LOCAL_HOSTS:
+        return Response("forbidden host", status_code=403)
+    origin = request.headers.get("origin")
+    if origin:
+        o = origin.split("://", 1)[-1].rsplit(":", 1)[0].lower()
+        if o not in _LOCAL_HOSTS:
+            return Response("forbidden origin", status_code=403)
+    if request.headers.get("sec-fetch-site") == "cross-site":
+        return Response("forbidden", status_code=403)
+    return await call_next(request)
+
 
 def broadcast(msg: dict) -> None:
     """Send a non-job message to every open SSE stream (callable from any thread)."""
