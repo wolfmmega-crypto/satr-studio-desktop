@@ -126,6 +126,33 @@ def presets():
 
 
 # ---------------------------------------------------------------------- files
+@app.post("/api/inspect")
+async def inspect(file: UploadFile = File(...)):
+    """Read a video's specs for the file-check panel; the copy is deleted straight away."""
+    if not toolchain.ok:
+        raise HTTPException(503, "FFmpeg غير مثبت")
+    ext = Path(file.filename or "v.mp4").suffix.lower()
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(400, f"صيغة غير مدعومة: {ext or '?'}")
+    tmp = UPLOAD_DIR / f"check-{uuid.uuid4().hex[:8]}{ext}"
+
+    def save() -> None:
+        with tmp.open("wb") as out:
+            shutil.copyfileobj(file.file, out, 8 * 1024 * 1024)
+
+    try:
+        await run_in_threadpool(save)
+        info = await run_in_threadpool(probe, tmp)
+    finally:
+        tmp.unlink(missing_ok=True)
+    v = (info or {}).get("video")
+    if not v:
+        raise HTTPException(400, "الملف ما فيه فيديو")
+    return {"width": v["width"], "height": v["height"], "fps": v["fps"], "tbr": v.get("tbr", 0),
+            "codec": v["codec"], "bitrate": v.get("bitrate") or info.get("total_bitrate") or 0,
+            "pix": v.get("pix_fmt") or "", "size": info.get("size", 0), "duration": info.get("duration", 0)}
+
+
 @app.post("/api/lut", dependencies=[Depends(require_license)])
 async def upload_lut(file: UploadFile = File(...)):
     name = Path(file.filename or "look.cube").name

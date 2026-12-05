@@ -208,6 +208,7 @@ def probe(path: str | Path) -> dict | None:
             "rotation": rotation,
             "fps": round(fps, 3),
             "fps_raw": v.get("avg_frame_rate") or v.get("r_frame_rate"),
+            "tbr": round(_fps(v.get("r_frame_rate")) or fps, 3),
             "bitrate": vbr,
             "pix_fmt": v.get("pix_fmt"),
             "color_space": v.get("color_space"),

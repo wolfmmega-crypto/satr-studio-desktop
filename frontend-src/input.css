@@ -241,3 +241,14 @@
 .upd-dot { position: absolute; top: 5px; inset-inline-end: 5px; width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.25); }
 .upd-btn.spin .ico { animation: upd-pulse .9s ease-in-out infinite; }
 @keyframes upd-pulse { 50% { opacity: .35; transform: translateY(2px); } }
+
+/* file check + upload guide */
+.chk-verdict { font-weight: 700; margin-bottom: .5rem; }
+.chk-verdict.ok { color: #16a34a; }
+.chk-verdict.warn { color: #d97706; }
+.chk-list { display: grid; gap: .35rem; font-size: 13px; }
+.chk-list li { display: grid; grid-template-columns: 1.4rem 7rem 1fr; align-items: baseline; gap: .4rem; }
+.chk-list em { grid-column: 3; font-style: normal; opacity: .7; font-size: 12px; }
+.guide { margin-top: 1rem; border-radius: 16px; padding: .75rem 1rem; background: rgba(127,127,127,.08); }
+.guide summary { cursor: pointer; font-weight: 700; }
+.guide ol { margin-top: .6rem; padding-inline-start: 1.2rem; list-style: decimal; display: grid; gap: .35rem; font-size: 13px; }

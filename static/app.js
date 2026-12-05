@@ -50,6 +50,35 @@
   const codecName = (c) => ({ h264: "H.264", hevc: "HEVC", vp9: "VP9", av1: "AV1", prores: "ProRes", mpeg4: "MPEG-4" }[c] || (c || "—").toUpperCase());
   const resLabel = (w) => ({ 720: "720p", 1080: "1080p", 1440: "2K", 2160: "4K" }[w] || `${w}p`);
 
+
+  // ---- "فحص الملف": is this file ready for TikTok?  p = {width,height,fps,tbr,codec,bitrate,pix,size,duration}
+  function tiktokReport(p) {
+    const out = [];
+    const add = (ok, k, v, tip) => out.push({ ok, k, v, tip });
+    const short = Math.min(p.width, p.height);
+    add(short >= 1080 ? "ok" : short >= 720 ? "warn" : "bad", "الدقة", `${p.width}×${p.height}`,
+      short >= 1080 ? "" : "تيك توك يعطي أفضل جودة من 1080p وفوق");
+    add(p.height > p.width ? "ok" : "warn", "الاتجاه", p.height > p.width ? "طولي 9:16" : "عرضي", p.height > p.width ? "" : "حوّله 9:16 عشان يعبي الشاشة");
+    const f = p.fps || 0;
+    add(f >= 59 && f <= 61 ? "ok" : f >= 29 && f <= 31 ? "warn" : f > 61 ? "warn" : "bad", "الفريمات", `${+f.toFixed(2)} fps`,
+      f > 61 ? "تيك توك يعرض 60 بس: الزيادة يضغطها بطريقته" : f >= 59 && f <= 61 ? "" : "60 ثابت أنعم شي");
+    const cfr = !p.tbr || Math.abs(p.tbr - f) < 0.6;
+    add(cfr ? "ok" : "warn", "ثبات الفريمات", cfr ? "ثابتة (CFR)" : "متغيرة (VFR)", cfr ? "" : "الفريمات المتغيرة تتقطع: عالجه في سَطر");
+    const c = (p.codec || "").toLowerCase();
+    add(c === "h264" ? "ok" : c === "hevc" ? "warn" : "bad", "الترميز", c.toUpperCase() || "?", c === "h264" ? "" : "H.264 أضمن شي لتيك توك");
+    const mb = (p.bitrate || 0) / 1e6;
+    add(!mb ? "warn" : mb >= 8 && mb <= 40 ? "ok" : "warn", "البت ريت", mb ? `${mb.toFixed(1)} Mbps` : "غير معروف",
+      !mb || (mb >= 8 && mb <= 40) ? "" : mb < 8 ? "قليل: التفاصيل بتضيع" : "كبير وايد: الرفع يطول بدون فايدة");
+    if (p.pix) add(/^yuv420p$|^nv12$/.test(p.pix) ? "ok" : "warn", "الألوان", p.pix, /^yuv420p$|^nv12$/.test(p.pix) ? "" : "10-bit/HDR: تيك توك يحوّله ويغير الألوان");
+    return out;
+  }
+  function renderReport(box, items, sizeText) {
+    const bad = items.filter((i) => i.ok !== "ok").length;
+    const icon = { ok: "✅", warn: "⚠️", bad: "❌" };
+    box.innerHTML = `<p class="chk-verdict ${bad ? "warn" : "ok"}">${bad ? `فيه ${bad} ملاحظة قبل الرفع` : "جاهز لتيك توك ✅"}${sizeText ? ` · <span dir="ltr">${sizeText}</span>` : ""}</p>` +
+      `<ul class="chk-list">${items.map((i) => `<li><span>${icon[i.ok]}</span><b>${i.k}</b><span dir="ltr">${i.v}</span>${i.tip ? `<em>${i.tip}</em>` : ""}</li>`).join("")}</ul>`;
+  }
+  
   function toast(msg, type = "info") {
     const tone = { info: "", ok: "border-emerald-300/30", err: "border-rose-300/40" }[type];
     const el = document.createElement("div");
@@ -385,6 +414,21 @@
     $("#presetList").addEventListener("click", (e) => {
       const b = e.target.closest("[data-preset]");
       if (b) applyPreset(b.dataset.preset);
+    });
+    $("#chkPick").addEventListener("click", () => $("#chkInput").click());
+    $("#chkInput").addEventListener("change", async (e) => {
+      const f = e.target.files[0]; e.target.value = "";
+      if (!f) return;
+      $("#chkName").textContent = f.name;
+      $("#chkBox").innerHTML = `<p class="hint">جاري الفحص…</p>`;
+      const fd = new FormData();
+      fd.append("file", f, f.name);
+      try {
+        const r = await fetch("/api/inspect", { method: "POST", body: fd });
+        const p = await r.json();
+        if (!r.ok) throw new Error(p.detail || "");
+        renderReport($("#chkBox"), tiktokReport(p), `${(f.size / 1048576).toFixed(1)} MB`);
+      } catch (x) { $("#chkBox").innerHTML = `<p class="hint">ما قدرت أقرأ الملف ${x.message ? "· " + x.message : ""}</p>`; }
     });
     $("#lutPick").addEventListener("click", () => $("#lutInput").click());
     $("#lutInput").addEventListener("change", async (e) => {
