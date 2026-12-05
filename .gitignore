@@ -12,3 +12,4 @@ bin/*.exe
 bin/*.dll
 client_config.json
 .env*
+graphify-out/
