@@ -1,0 +1,15 @@
+feature,area,priority,original,clone,notes
+Drop/browse video,input,must,yes,yes,Satr has it
+Frame rate 60/120,encoding,must,yes,yes,real MCI frames
+Encoder H.264/H.265,encoding,must,yes,yes,desktop
+Bitrate slider,encoding,must,yes,yes,plus 15Mbps TikTok mode
+Denoise strength (Clean AI),enhance,must,yes,partial,4 steps; make a 0-100 slider
+Detail strength (Details Pro),enhance,must,yes,yes,Sharpen slider
+LUT .cube import,colour,must,yes,no,ffmpeg lut3d
+Reset to default,ui,should,yes,no,
+On/off toggles per enhancement,ui,could,yes,no,
+AI upscale toggle (their DLSS),enhance,should,yes,partial,MCI + lanczos; own name
+Export to TikTok,output,must,yes,yes,auto-post optional
+Telegram/support link,ui,could,yes,no,
+DLSS name/logo,brand,skip,yes,no,NVIDIA trademark
+120 PRO compression bypass,encoding,skip,yes,no,unpublished method; not guessed
