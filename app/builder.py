@@ -101,8 +101,10 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
         target = s.fps
         if src_fps < target - 0.5 and s.interpolation != "none":
             if s.interpolation == "mci":
+                # real in-between frames from motion vectors; a wide search keeps fast game/car motion clean,
+                # scene-cut detection stops smearing across cuts
                 fps_filter = (f"minterpolate=fps={target}:mi_mode=mci:mc_mode=aobmc:"
-                              f"me_mode=bidir:vsbmc=1")
+                              f"me_mode=bidir:me=epzs:search_param=48:vsbmc=1:scd=fdiff:scd_threshold=6")
                 notes.append(f"Frame Interpolation (MCI) {src_fps:g} → {target} fps")
             else:
                 fps_filter = f"minterpolate=fps={target}:mi_mode=blend"
@@ -227,7 +229,8 @@ def video_encoder_args(s: Settings, encoder: str, out_fps: float) -> list[str]:
             args += ["-b:v", f"{b}M", "-maxrate", f"{mm}M", "-bufsize", f"{mm * 2}M"]
         args += ["-x265-params", "log-level=error"]
 
-    args += ["-g", gop, "-pix_fmt", "yuv420p",
+    # constant frame rate stamped on the file: TikTok plays 60 fps only from a clean CFR source
+    args += ["-fps_mode", "cfr", "-r", f"{out_fps:g}", "-g", gop, "-pix_fmt", "yuv420p",
              "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
     return args
 

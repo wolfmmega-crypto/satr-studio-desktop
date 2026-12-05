@@ -847,7 +847,17 @@
       } catch (e) { toast(e.message || "ما قدرت أتحقق من التحديثات", "err"); }
       finally { busy = false; btn.classList.remove("spin"); }
     });
-    quiet();
+    (async () => {
+      await quiet();
+      try {
+        const u = await api("/api/update");
+        if (!u.available || !u.can_install) return;
+        const jobs = await api("/api/jobs").catch(() => []);
+        if ((jobs || []).some((j) => ["queued", "running"].includes(j.status))) return;
+        toast(`تحديث جديد ${u.latest}: البرنامج يتحدث تلقائياً ويفتح من جديد…`, "info");
+        await api("/api/update", { method: "POST" });
+      } catch { /* offline: the button still works later */ }
+    })();
   }
 
   async function boot() {

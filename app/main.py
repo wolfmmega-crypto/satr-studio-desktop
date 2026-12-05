@@ -235,7 +235,7 @@ async def update_install():
     if not info["available"]:
         return {"status": "latest", **info}
     try:
-        return updater.install(info["url"])
+        return updater.install(info["url"], info.get("sha256", ""))
     except RuntimeError as e:
         raise HTTPException(400, str(e))
 
