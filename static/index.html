@@ -8,6 +8,7 @@
   <link rel="preload" href="/static/fonts/readex-pro-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <meta name="theme-color" content="#07080c" />
   <script src="/static/theme.js"></script>
+  <script src="/static/stagger.js"></script>
   <link rel="stylesheet" href="/static/app.css" />
 </head>
 <body class="min-h-screen">
@@ -33,7 +34,7 @@
   </svg>
 
   <!-- ===================== GATE (before activation) ===================== -->
-  <section id="gate" class="fixed inset-0 z-40 hidden overflow-y-auto scroll-thin">
+  <section data-st id="gate" class="fixed inset-0 z-40 hidden overflow-y-auto scroll-thin">
     <div class="mx-auto flex min-h-full max-w-6xl flex-col px-5 pb-12 pt-6">
       <header class="flex items-center gap-3">
         <img src="/static/logo.svg" alt="" class="h-9 w-9" />
@@ -42,7 +43,7 @@
         <button class="btn btn-sm" data-open="activate"><svg class="ico"><use href="#i-key"/></svg>عندي كود تفعيل</button>
       </header>
 
-      <div class="rise mt-14 text-center">
+      <div data-st-item class="mt-14 text-center">
         <span class="chip chip-ice">4K · 60 / 120 FPS · NVENC</span>
         <h1 class="mx-auto mt-5 max-w-4xl text-[clamp(30px,4.6vw,58px)] font-semibold leading-[1.2] text-white">
           حوّل فيديوهاتك إلى جودة سينمائية <span dir="ltr">4K</span> و <span dir="ltr">60/120</span> فريم وتخطَّ ضغط تيك توك
@@ -53,7 +54,7 @@
       </div>
 
       <div class="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <article class="lg rise overflow-hidden p-2.5" style="animation-delay:.08s">
+        <article class="lg overflow-hidden p-2.5">
           <div class="cmp aspect-[4/5] rounded-[22px]" data-cmp data-fps-demo>
             <img src="/static/showcase/detail_after.jpg" alt="بعد المعالجة: مدينة ليلية بتفاصيل حادة" draggable="false" />
             <img class="top" src="/static/showcase/detail_before.jpg" alt="قبل المعالجة: نفس المدينة بتفاصيل ضبابية" draggable="false" />
@@ -66,7 +67,7 @@
             <p class="mt-1 text-xs leading-relaxed text-slate-400">تفاصيل النوافذ والأضواء، والنقطة المتحركة بـ 30 مقابل 60 فريم.</p>
           </div>
         </article>
-        <article class="lg rise overflow-hidden p-2.5" style="animation-delay:.16s">
+        <article class="lg overflow-hidden p-2.5">
           <div class="cmp aspect-[4/5] rounded-[22px]" data-cmp>
             <img src="/static/showcase/text_after.jpg" alt="بعد المعالجة: نصوص واضحة" draggable="false" />
             <img class="top" src="/static/showcase/text_before.jpg" alt="قبل المعالجة: نصوص مشوشة" draggable="false" />
@@ -78,7 +79,7 @@
             <p class="mt-1 text-xs leading-relaxed text-slate-400">الأرقام والخطوط الرفيعة والكتابة العربية الصغيرة.</p>
           </div>
         </article>
-        <article class="lg rise overflow-hidden p-2.5" style="animation-delay:.24s">
+        <article class="lg overflow-hidden p-2.5">
           <div class="cmp aspect-[4/5] rounded-[22px]" data-cmp>
             <img src="/static/showcase/color_after.jpg" alt="بعد المعالجة: ألوان مشبعة بدون تحبب" draggable="false" />
             <img class="top" src="/static/showcase/color_before.jpg" alt="قبل المعالجة: ألوان باهتة مع تحبب" draggable="false" />
@@ -90,7 +91,7 @@
             <p class="mt-1 text-xs leading-relaxed text-slate-400">لقطة ليلية مشوشة بعد Denoise ولون Gaming Vibrant.</p>
           </div>
         </article>
-        <article class="lg rise overflow-hidden p-2.5" style="animation-delay:.32s">
+        <article class="lg overflow-hidden p-2.5">
           <div class="cmp aspect-[4/5] rounded-[22px]" data-cmp>
             <img src="/static/showcase/game_after.jpg" alt="بعد المعالجة: لقطة لعبة سباق بألوان حيّة وتفاصيل حادة" draggable="false" />
             <img class="top" src="/static/showcase/game_before.jpg" alt="قبل المعالجة: نفس اللقطة باهتة وضبابية" draggable="false" />
@@ -104,7 +105,7 @@
         </article>
       </div>
 
-      <div class="rise mt-12 flex flex-col items-center gap-4" style="animation-delay:.32s">
+      <div data-st-item class="mt-12 flex flex-col items-center gap-4">
         <button class="btn-cta" data-open="activate"><svg class="h-5 w-5"><use href="#i-key"/></svg>
           <span>اشترك الآن (<span class="price" dir="ltr">$5</span>) أو أدخل كود التفعيل</span></button>
         <a class="buy-link text-sm text-ice underline-offset-4 hover:underline" href="#" target="_blank" rel="noopener">شراء كود تفعيل</a>
@@ -114,7 +115,7 @@
   </section>
 
   <!-- ===================== APP ===================== -->
-  <div id="app" class="hidden">
+  <div data-st id="app" class="hidden">
     <header class="sticky top-0 z-30 px-4 pt-3">
       <div class="lg lg-sm mx-auto flex max-w-[1480px] flex-wrap items-center gap-3 px-4 py-2.5">
         <img src="/static/logo.svg" alt="" class="h-8 w-8" />
@@ -157,7 +158,7 @@
         </label>
 
         <!-- live preview -->
-        <div id="previewPanel" class="lg hidden overflow-hidden">
+        <div data-st id="previewPanel" class="lg hidden overflow-hidden">
           <div class="panel-head">
             <h2 class="h-title"><svg class="ico text-ice"><use href="#i-eye"/></svg>معاينة حية <span id="pvName" class="truncate text-xs font-normal text-slate-400" dir="auto"></span></h2>
             <span id="pvState" class="chip ms-auto">جاهز</span>
