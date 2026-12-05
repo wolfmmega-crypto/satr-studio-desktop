@@ -1,0 +1,263 @@
+"""Builds the FFmpeg command line (filter graph + encoder flags) for one job."""
+from __future__ import annotations
+
+import math
+
+from .ffmpeg_utils import toolchain
+from .models import Settings
+
+NVENC_PRESET = {"max": "p7", "balanced": "p5", "fast": "p3"}
+X26X_PRESET = {"max": "slow", "balanced": "medium", "fast": "veryfast"}
+SVT_PRESET = {"max": "4", "balanced": "6", "fast": "8"}        # SVT-AV1: 0 (slowest) .. 13
+AOM_CPU_USED = {"max": "4", "balanced": "6", "fast": "8"}
+GPU_ENCODERS = {"h264": "h264_nvenc", "hevc": "hevc_nvenc", "av1": "av1_nvenc"}
+CPU_ENCODERS = {"h264": ["libx264"], "hevc": ["libx265"], "av1": ["libsvtav1", "libaom-av1"]}
+
+
+def _even(n: float) -> int:
+    n = int(round(n))
+    return n if n % 2 == 0 else n + 1
+
+
+def h264_level(w: int, h: int, fps: float) -> str:
+    fs = math.ceil(w / 16) * math.ceil(h / 16)
+    mbps = fs * fps
+    if fs <= 8704 and mbps <= 522_240:
+        return "4.2"
+    if fs <= 36_864 and mbps <= 983_040:
+        return "5.1"
+    if fs <= 36_864 and mbps <= 2_073_600:
+        return "5.2"
+    return "6.0" if mbps <= 4_177_920 else "6.1"  # 4K at 120 fps
+
+
+def pick_encoder(s: Settings, force_cpu: bool = False) -> tuple[str, bool, list[str]]:
+    """Return (encoder_name, is_gpu, notes)."""
+    notes: list[str] = []
+    gpu_name = GPU_ENCODERS[s.codec]
+    if s.encoder != "cpu" and not force_cpu:
+        if toolchain.nvenc_ok(s.codec):
+            return gpu_name, True, notes
+        if s.encoder == "gpu" or s.codec == "av1":
+            hint = " (AV1 NVENC يتطلب RTX 40 أو أحدث)" if s.codec == "av1" else ""
+            notes.append(f"{gpu_name} غير متاح على هذا الجهاز{hint} – تم التحويل إلى CPU")
+    for cpu_name in CPU_ENCODERS[s.codec]:
+        if toolchain.has_encoder(cpu_name):
+            return cpu_name, False, notes
+    notes.append(f"لا يوجد مرمّز {s.codec.upper()} للمعالج في نسخة FFmpeg هذه – تم استخدام libx264 (H.264)")
+    return "libx264", False, notes
+
+
+# Colour looks. They run after scaling and before the manual eq / sharpen sliders.
+COLOR_LOOKS = {
+    "gaming": "eq=contrast=1.12:saturation=1.38:gamma=0.97,unsharp=3:3:0.35:3:3:0.0",
+    "teal_orange": ("colorbalance=rs=-0.07:gs=-0.01:bs=0.10:rm=0.03:bm=-0.02:rh=0.09:gh=0.03:bh=-0.09,"
+                    "eq=contrast=1.06:saturation=1.12"),
+    "crisp": "curves=all='0/0 0.25/0.22 0.5/0.5 0.75/0.78 1/1',eq=saturation=1.04,unsharp=3:3:0.25:3:3:0.0",
+    "moody": ("curves=all='0/0.035 0.3/0.22 0.6/0.54 1/0.93',colorbalance=bs=0.06:bm=0.02:rh=0.03,"
+              "eq=contrast=1.08:saturation=0.86"),
+}
+COLOR_LOOK_NAMES = {"gaming": "Gaming Vibrant", "teal_orange": "Cinema Teal & Orange",
+                    "crisp": "Crisp Clean", "moody": "Dark Moody"}
+DENOISE = {
+    "light": "hqdn3d=1.5:1.5:4:4",
+    "medium": "hqdn3d=3:3:6:6",
+    "strong": "nlmeans=s=3.5:p=7:r=15",
+}
+
+
+def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = False) -> tuple[str, float, list[str]]:
+    """Return (filter_complex, output_fps, notes).
+
+    plain: only frame the source into the output canvas (the "before" side of a preview).
+    still: single-frame preview, so frame-rate filters are skipped.
+    """
+    v = info["video"]
+    W, H = _even(s.width), _even(s.height)
+    src_w, src_h, src_fps = v["width"], v["height"], v["fps"] or 30.0
+    notes: list[str] = []
+    pre: list[str] = []
+
+    # 1) HDR (HLG / PQ from iPhone etc.) -> SDR bt709, otherwise colours look washed out on TikTok
+    if v.get("hdr") and s.hdr_tonemap and not plain:
+        if toolchain.has_filter("zscale") and toolchain.has_filter("tonemap"):
+            pre.append("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
+                       "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+            notes.append("HDR → SDR (bt709 tone-mapping)")
+        else:
+            notes.append("المصدر HDR لكن فلتر zscale غير متوفر في FFmpeg – لن يتم Tone-mapping")
+
+    # 2) Denoise at source resolution (cheaper, and before sharpening)
+    if s.denoise in DENOISE and not plain:
+        if s.denoise == "strong" and not toolchain.has_filter("nlmeans"):
+            pre.append(DENOISE["medium"])
+        else:
+            pre.append(DENOISE[s.denoise])
+
+    # 3) Frame rate / interpolation
+    out_fps = float(s.fps) if s.fps else src_fps
+    fps_filter: str | None = None
+    if s.fps:
+        target = s.fps
+        if src_fps < target - 0.5 and s.interpolation != "none":
+            if s.interpolation == "mci":
+                fps_filter = (f"minterpolate=fps={target}:mi_mode=mci:mc_mode=aobmc:"
+                              f"me_mode=bidir:vsbmc=1")
+                notes.append(f"Frame Interpolation (MCI) {src_fps:g} → {target} fps")
+            else:
+                fps_filter = f"minterpolate=fps={target}:mi_mode=blend"
+                notes.append(f"Frame Blending {src_fps:g} → {target} fps")
+        else:
+            fps_filter = f"fps={target}"
+            if src_fps < target - 0.5:
+                notes.append(f"Frame Duplication {src_fps:g} → {target} fps (no interpolation)")
+    else:
+        # keep source rate but force constant frame-rate (phones record VFR)
+        fps_filter = f"fps={v.get('fps_raw') or round(src_fps, 3)}"
+
+    # motion interpolation is expensive: run it on whichever resolution is smaller
+    if still:
+        fps_filter = None
+    interp_after_scale = bool(fps_filter) and fps_filter.startswith("minterpolate") and src_w * src_h > W * H
+    if fps_filter and not interp_after_scale:
+        pre.append(fps_filter)
+
+    # 4) Post-scale enhancement
+    post: list[str] = []
+    if interp_after_scale:
+        post.append(fps_filter)
+    if not plain:
+        if s.color_preset in COLOR_LOOKS:
+            post.append(COLOR_LOOKS[s.color_preset])
+            notes.append(f"Color look: {COLOR_LOOK_NAMES[s.color_preset]}")
+        if abs(s.saturation - 1) > 1e-3 or abs(s.contrast - 1) > 1e-3 or abs(s.brightness) > 1e-3:
+            post.append(f"eq=contrast={s.contrast:.3f}:saturation={s.saturation:.3f}:brightness={s.brightness:.3f}")
+        if s.sharpen > 0:
+            post.append(f"unsharp=5:5:{s.sharpen:.2f}:5:5:0.0")
+    post.append("setsar=1")
+    post.append("format=yuv420p")
+
+    pre_s = ",".join(pre) if pre else "null"
+    post_s = ",".join(post)
+
+    # 5) Geometry
+    same_aspect = src_h and abs((src_w / src_h) - (W / H)) < 0.01
+    mode = "crop" if same_aspect else s.fit_mode
+    if not same_aspect:
+        label = {"blur": "Blurred Background", "crop": "Crop to Fill", "pad": "Letterbox"}[mode]
+        notes.append(f"{src_w}x{src_h} → {W}x{H} (9:16) · {label}")
+    elif (src_w, src_h) != (W, H):
+        notes.append(f"{'Upscale' if src_w < W else 'Downscale'} {src_w}x{src_h} → {W}x{H} (Lanczos)")
+
+    lanczos = "bicubic" if plain else "lanczos"
+    if mode == "blur":
+        bw, bh = _even(W / 4), _even(H / 4)
+        fc = (f"[0:v]{pre_s},split=2[bg][fg];"
+              f"[bg]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
+              f"gblur=sigma={s.blur_strength},eq=brightness=-0.06,scale={W}:{H}:flags=bicubic[bgb];"
+              f"[fg]scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags={lanczos}[fgs];"
+              f"[bgb][fgs]overlay=(W-w)/2:(H-h)/2,{post_s}[vout]")
+    elif mode == "pad":
+        fc = (f"[0:v]{pre_s},scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2:"
+              f"flags={lanczos},pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,{post_s}[vout]")
+    else:
+        fc = (f"[0:v]{pre_s},scale={W}:{H}:force_original_aspect_ratio=increase:flags={lanczos},"
+              f"crop={W}:{H},{post_s}[vout]")
+    return fc, out_fps, notes
+
+
+def video_encoder_args(s: Settings, encoder: str, out_fps: float) -> list[str]:
+    W, H = _even(s.width), _even(s.height)
+    b, m = s.bitrate_mbps, max(s.maxrate_mbps, s.bitrate_mbps)
+    gop = str(max(1, round(out_fps * 2)))  # 2-second GOP, friendly to TikTok's transcoder
+    args: list[str] = ["-c:v", encoder]
+
+    if encoder.endswith("_nvenc"):
+        args += ["-preset", NVENC_PRESET[s.quality_preset], "-tune", "hq",
+                 "-spatial-aq", "1", "-aq-strength", "8", "-rc-lookahead", "32"]
+        if encoder == "h264_nvenc":
+            args += ["-profile:v", "high", "-level", h264_level(W, H, out_fps), "-bf", "3",
+                     "-temporal-aq", "1", "-coder", "cabac"]
+        elif encoder == "av1_nvenc":
+            args += ["-temporal-aq", "1"]
+            if s.quality_preset == "max":
+                args += ["-multipass", "fullres"]
+        else:
+            args += ["-profile:v", "main", "-tag:v", "hvc1"]
+        if s.rate_control == "cbr":
+            args += ["-rc", "cbr", "-b:v", f"{b}M", "-maxrate", f"{b}M", "-bufsize", f"{b * 2}M"]
+        elif s.rate_control == "cq":
+            args += ["-rc", "vbr", "-cq", str(s.cq), "-b:v", "0", "-maxrate", f"{m}M", "-bufsize", f"{m * 2}M"]
+        else:
+            args += ["-rc", "vbr", "-b:v", f"{b}M", "-maxrate", f"{m}M", "-bufsize", f"{m * 2}M"]
+    elif encoder == "libx264":
+        args += ["-preset", X26X_PRESET[s.quality_preset], "-profile:v", "high",
+                 "-level", h264_level(W, H, out_fps), "-tune", "film"]
+        if s.rate_control == "cbr":
+            args += ["-b:v", f"{b}M", "-minrate", f"{b}M", "-maxrate", f"{b}M", "-bufsize", f"{b * 2}M",
+                     "-x264-params", "nal-hrd=cbr:force-cfr=1"]
+        elif s.rate_control == "cq":
+            args += ["-crf", str(s.cq), "-maxrate", f"{m}M", "-bufsize", f"{m * 2}M"]
+        else:
+            args += ["-b:v", f"{b}M", "-maxrate", f"{m}M", "-bufsize", f"{m * 2}M"]
+    elif encoder == "libsvtav1":
+        # SVT-AV1 has no true CBR outside low-delay mode, so CBR maps to capped VBR at the target rate
+        args += ["-preset", SVT_PRESET[s.quality_preset]]
+        if s.rate_control == "cq":
+            args += ["-crf", str(s.cq), "-maxrate", f"{m}M", "-bufsize", f"{m * 2}M"]
+        elif s.rate_control == "cbr":
+            # maxrate == bitrate switches SVT-AV1 into real CBR, which requires low-delay mode and fails
+            args += ["-b:v", f"{b}M"]
+        else:
+            args += ["-b:v", f"{b}M", "-maxrate", f"{m}M", "-bufsize", f"{m * 2}M"]
+        args += ["-svtav1-params", "tune=0:enable-overlays=1"]
+    elif encoder == "libaom-av1":
+        args += ["-cpu-used", AOM_CPU_USED[s.quality_preset], "-row-mt", "1", "-tiles", "2x2"]
+        if s.rate_control == "cq":
+            args += ["-crf", str(s.cq), "-b:v", "0"]
+        else:
+            mm = b if s.rate_control == "cbr" else m
+            args += ["-b:v", f"{b}M", "-maxrate", f"{mm}M", "-bufsize", f"{mm * 2}M"]
+    else:  # libx265
+        args += ["-preset", X26X_PRESET[s.quality_preset], "-profile:v", "main", "-tag:v", "hvc1"]
+        if s.rate_control == "cq":
+            args += ["-crf", str(s.cq), "-maxrate", f"{m}M", "-bufsize", f"{m * 2}M"]
+        else:
+            mm = b if s.rate_control == "cbr" else m
+            args += ["-b:v", f"{b}M", "-maxrate", f"{mm}M", "-bufsize", f"{mm * 2}M"]
+        args += ["-x265-params", "log-level=error"]
+
+    args += ["-g", gop, "-pix_fmt", "yuv420p",
+             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
+    return args
+
+
+def build_preview_command(src: str, info: dict, s: Settings, t: float, original: bool) -> list[str]:
+    """One JPEG frame through the same filter graph the export uses (minus frame-rate changes)."""
+    fc, _, _ = build_filter(info, s, plain=original, still=True)
+    return [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error",
+            "-ss", f"{max(0.0, t):.3f}", "-i", src, "-filter_complex", fc, "-map", "[vout]",
+            "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "pipe:1"]
+
+
+def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool = False) -> tuple[list[str], dict]:
+    encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)
+    fc, out_fps, notes = build_filter(info, s)
+
+    cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
+           "-progress", "pipe:1", "-nostats", "-i", src,
+           "-filter_complex", fc, "-map", "[vout]"]
+    if info.get("audio"):
+        cmd += ["-map", "0:a:0", "-c:a", "aac", "-b:a", f"{s.audio_bitrate}k", "-ar", "48000", "-ac", "2"]
+        if s.audio_normalize and toolchain.has_filter("loudnorm"):
+            cmd += ["-af", "loudnorm=I=-14:TP=-1.0:LRA=11"]
+            notes.append("Loudness Normalization (-14 LUFS)")
+    else:
+        cmd += ["-an"]
+    cmd += video_encoder_args(s, encoder, out_fps)
+    if s.strip_metadata:
+        cmd += ["-map_metadata", "-1", "-map_chapters", "-1"]
+    cmd += ["-max_muxing_queue_size", "2048", "-movflags", "+faststart", out]
+
+    meta = {"encoder": encoder, "gpu": is_gpu, "out_fps": out_fps, "notes": enc_notes + notes}
+    return cmd, meta

@@ -1,0 +1,14 @@
+.venv/
+.venv-build/
+build/
+dist/
+release/
+workspace/
+tiktok_session/
+__pycache__/
+*.pyc
+*.part.mp4
+bin/*.exe
+bin/*.dll
+client_config.json
+.env*

@@ -1,0 +1,323 @@
+"""FastAPI application: REST API + SSE + static frontend."""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+import subprocess
+import sys
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from .builder import build_preview_command
+from .config import CONFIG
+from .ffmpeg_utils import BASE_DIR, CREATE_NO_WINDOW, RES_DIR, probe, toolchain
+from .jobs import JobManager
+from .license import LicenseError, licenses
+from .models import JobRequest, PreviewRequest
+from .presets import PRESETS
+from .tiktok import TikTokError, poster
+
+def _default_workspace() -> Path:
+    if getattr(sys, "frozen", False):  # the exe may sit in Downloads: keep videos in the user's Videos folder
+        return Path.home() / "Videos" / "Satr Studio"
+    return BASE_DIR / "workspace"
+
+
+WORKSPACE = Path(os.environ.get("SATR_WORKSPACE") or _default_workspace())
+UPLOAD_DIR = WORKSPACE / "uploads"
+OUTPUT_DIR = WORKSPACE / "outputs"
+STATIC_DIR = RES_DIR / "static"
+ALLOWED_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".flv", ".wmv", ".mts", ".m2ts", ".ts", ".3gp"}
+
+FILES: dict[str, dict] = {}
+manager = JobManager(OUTPUT_DIR, workers=max(1, int(os.environ.get("SATR_WORKERS", "1"))))
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    if not toolchain.info.get("detected"):
+        await run_in_threadpool(toolchain.detect)
+    loop = asyncio.get_running_loop()
+    manager.start(loop)
+    poster.on_job_update = manager._emit
+    poster.on_status = lambda st: broadcast({"type": "tiktok", "status": st})
+    manager.on_done = lambda job: poster.enqueue_post(job) if job.get("auto_post") else None
+    licenses.on_change = lambda st: broadcast({"type": "license", "license": st})
+    licenses.start_background_checks()
+    yield
+
+
+app = FastAPI(title="Satr Studio", lifespan=lifespan, docs_url=None, redoc_url=None)
+
+
+def broadcast(msg: dict) -> None:
+    """Send a non-job message to every open SSE stream (callable from any thread)."""
+    if not manager.loop:
+        return
+
+    def push() -> None:
+        for q in list(manager.listeners):
+            try:
+                q.put_nowait(msg)
+            except asyncio.QueueFull:
+                pass
+
+    manager.loop.call_soon_threadsafe(push)
+
+
+def require_license() -> None:
+    """Processing, preview and export only work with an active license."""
+    if not licenses.is_active():
+        raise HTTPException(402, "license_required")
+
+
+def _public_file(f: dict) -> dict:
+    return {k: f[k] for k in ("id", "name", "info")}
+
+
+# --------------------------------------------------------------------- system
+@app.get("/api/system")
+async def system(refresh: bool = False):
+    if refresh or not toolchain.info.get("detected"):
+        await run_in_threadpool(toolchain.detect)
+    info = dict(toolchain.info)
+    info["output_dir"] = str(OUTPUT_DIR)
+    info["platform"] = sys.platform
+    return info
+
+
+@app.get("/api/presets")
+def presets():
+    return PRESETS
+
+
+# ---------------------------------------------------------------------- files
+@app.post("/api/upload", dependencies=[Depends(require_license)])
+async def upload(file: UploadFile = File(...)):
+    if not toolchain.ok:
+        raise HTTPException(503, "FFmpeg غير مثبت – لا يمكن تحليل الفيديو")
+    name = Path(file.filename or "video.mp4").name
+    ext = Path(name).suffix.lower()
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(400, f"صيغة غير مدعومة: {ext or '?'}")
+    fid = uuid.uuid4().hex[:12]
+    dest = UPLOAD_DIR / f"{fid}{ext}"
+
+    def save() -> None:
+        with dest.open("wb") as out:
+            shutil.copyfileobj(file.file, out, 8 * 1024 * 1024)
+
+    await run_in_threadpool(save)
+    info = await run_in_threadpool(probe, dest)
+    if not info or not info.get("video"):
+        dest.unlink(missing_ok=True)
+        raise HTTPException(400, "الملف لا يحتوي على مسار فيديو صالح")
+    FILES[fid] = {"id": fid, "name": name, "path": str(dest), "info": info}
+    return _public_file(FILES[fid])
+
+
+@app.get("/api/files")
+def list_files():
+    return [_public_file(f) for f in FILES.values()]
+
+
+@app.delete("/api/files/{fid}")
+def delete_file(fid: str):
+    f = FILES.pop(fid, None)
+    if not f:
+        raise HTTPException(404, "File not found")
+    busy = any(j["file_id"] == fid and j["status"] in ("queued", "running") for j in manager.jobs.values())
+    if not busy:
+        Path(f["path"]).unlink(missing_ok=True)
+    return {"ok": True}
+
+
+# ----------------------------------------------------------------------- jobs
+@app.post("/api/jobs", dependencies=[Depends(require_license)])
+def create_jobs(req: JobRequest):
+    try:
+        for fid in req.file_ids:
+            licenses.check_before_job((FILES.get(fid) or {}).get("info"))
+    except LicenseError as e:
+        raise HTTPException(402, e.message_ar)
+    if not toolchain.ok:
+        raise HTTPException(503, "FFmpeg غير مثبت")
+    missing = [fid for fid in req.file_ids if fid not in FILES]
+    if missing:
+        raise HTTPException(404, f"Unknown file ids: {missing}")
+    if not req.file_ids:
+        raise HTTPException(400, "لم يتم اختيار أي فيديو")
+    if req.settings.auto_post and not poster.status()["linked"]:
+        raise HTTPException(400, "اربط حساب تيك توك أولاً من الإعدادات، أو أطفئ النشر التلقائي")
+    jobs = [manager.public(manager.submit(FILES[fid], req.settings)) for fid in req.file_ids]
+    return {"jobs": jobs}
+
+
+# -------------------------------------------------------------------- preview
+@app.post("/api/preview", dependencies=[Depends(require_license)])
+async def preview(req: PreviewRequest):
+    f = FILES.get(req.file_id)
+    if not f:
+        raise HTTPException(404, "File not found")
+    dur = float(f["info"].get("duration") or 0)
+    t = dur / 2 if req.t < 0 else min(req.t, max(0.0, dur - 0.1))
+    cmd = build_preview_command(f["path"], f["info"], req.settings, t, req.original)
+
+    def run() -> subprocess.CompletedProcess:
+        return subprocess.run(cmd, capture_output=True, timeout=60, stdin=subprocess.DEVNULL,
+                              creationflags=CREATE_NO_WINDOW)
+
+    r = await run_in_threadpool(run)
+    if r.returncode != 0 or not r.stdout:
+        raise HTTPException(500, r.stderr.decode("utf-8", "replace")[-400:] or "preview failed")
+    return Response(r.stdout, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+# -------------------------------------------------------------------- license
+class ActivateBody(BaseModel):
+    key: str = Field(..., max_length=40)
+
+
+@app.get("/api/app")
+def app_info():
+    info = licenses.info or licenses.fetch_info() or {}
+    purchase = info.get("purchase_url") or CONFIG["PURCHASE_URL"]
+    return {"name": CONFIG["APP_NAME"], "price": info.get("price_label") or CONFIG["PRICE_LABEL"],
+            "purchase_url": purchase, "contact_url": CONFIG["CONTACT_URL"] or purchase,
+            "license": licenses.status()}
+
+
+@app.post("/api/license/activate")
+async def license_activate(body: ActivateBody):
+    try:
+        return await run_in_threadpool(licenses.activate, body.key)
+    except LicenseError as e:
+        raise HTTPException(400, e.message_ar)
+
+
+@app.post("/api/license/deactivate")
+def license_deactivate():
+    licenses.deactivate()
+    return licenses.status()
+
+
+# --------------------------------------------------------------------- tiktok
+@app.get("/api/tiktok")
+def tiktok_status():
+    return poster.status()
+
+
+@app.post("/api/tiktok/link", dependencies=[Depends(require_license)])
+def tiktok_link():
+    if poster.busy:
+        raise HTTPException(409, "المتصفح مشغول بمهمة أخرى")
+    poster.request_link()
+    return {"ok": True}
+
+
+@app.post("/api/tiktok/unlink")
+def tiktok_unlink():
+    try:
+        poster.unlink()
+    except TikTokError:
+        raise HTTPException(409, "المتصفح مشغول بمهمة أخرى")
+    return poster.status()
+
+
+@app.get("/api/jobs")
+def list_jobs():
+    return manager.list()
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job(job_id: str):
+    if not manager.cancel(job_id):
+        raise HTTPException(400, "لا يمكن إلغاء هذه المهمة")
+    return {"ok": True}
+
+
+@app.delete("/api/jobs/{job_id}")
+def remove_job(job_id: str):
+    if not manager.remove(job_id):
+        raise HTTPException(400, "لا يمكن حذف مهمة قيد التنفيذ")
+    return {"ok": True}
+
+
+@app.get("/api/jobs/{job_id}/log")
+def job_log(job_id: str):
+    p = manager.log_dir / f"{job_id}.log"
+    if not p.exists():
+        raise HTTPException(404, "No log")
+    return FileResponse(p, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/api/download/{job_id}", dependencies=[Depends(require_license)])
+def download(job_id: str, inline: bool = False):
+    job = manager.get(job_id)
+    if not job or job["status"] != "done" or not job.get("output_path"):
+        raise HTTPException(404, "Output not ready")
+    path = Path(job["output_path"])
+    if not path.exists():
+        raise HTTPException(410, "Output file was removed")
+    if inline:
+        return FileResponse(path, media_type="video/mp4")
+    return FileResponse(path, media_type="video/mp4", filename=path.name)
+
+
+@app.post("/api/open-output")
+def open_output():
+    """Open the outputs folder in the OS file manager (works because the server is local)."""
+    path = str(OUTPUT_DIR)
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(path)  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+    except Exception as exc:
+        raise HTTPException(500, f"Could not open folder: {exc}")
+    return {"ok": True, "path": path}
+
+
+# ------------------------------------------------------------------------ SSE
+@app.get("/api/events")
+async def events(request: Request):
+    q = manager.subscribe()
+
+    async def stream():
+        try:
+            yield f"data: {json.dumps({'type': 'snapshot', 'jobs': manager.list()}, ensure_ascii=False)}\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    msg = await asyncio.wait_for(q.get(), timeout=15)
+                    yield f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keep-alive\n\n"
+        finally:
+            manager.unsubscribe(q)
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# --------------------------------------------------------------------- static
+@app.get("/")
+def index():
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

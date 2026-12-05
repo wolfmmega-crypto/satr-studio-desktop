@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class Settings(BaseModel):
+    preset: str = "ultra_crisp"
+    # geometry
+    width: int = Field(1080, ge=240, le=4096)
+    height: int = Field(1920, ge=240, le=4096)
+    fit_mode: Literal["blur", "crop", "pad"] = "blur"
+    blur_strength: int = Field(20, ge=2, le=60)
+    # motion
+    fps: int = Field(60, ge=0, le=120)  # 0 = keep source frame rate
+    interpolation: Literal["none", "blend", "mci"] = "mci"
+    # encoder
+    codec: Literal["h264", "hevc", "av1"] = "h264"
+    encoder: Literal["auto", "gpu", "cpu"] = "auto"
+    rate_control: Literal["vbr", "cbr", "cq"] = "vbr"
+    bitrate_mbps: float = Field(20, ge=1, le=120)
+    maxrate_mbps: float = Field(25, ge=1, le=150)
+    cq: int = Field(18, ge=0, le=51)
+    quality_preset: Literal["max", "balanced", "fast"] = "max"
+    # enhancement
+    sharpen: float = Field(0.5, ge=0, le=2)
+    denoise: Literal["off", "light", "medium", "strong"] = "off"
+    color_preset: Literal["none", "gaming", "teal_orange", "crisp", "moody"] = "none"
+    saturation: float = Field(1.0, ge=0, le=3)
+    contrast: float = Field(1.0, ge=0.5, le=2)
+    brightness: float = Field(0.0, ge=-0.5, le=0.5)
+    hdr_tonemap: bool = True
+    # audio / container
+    audio_bitrate: int = Field(320, ge=64, le=512)
+    audio_normalize: bool = False
+    strip_metadata: bool = True
+    # publishing
+    auto_post: bool = False
+    post_mode: Literal["review", "publish"] = "review"
+    caption: str = Field("", max_length=2200)
+
+
+class PreviewRequest(BaseModel):
+    file_id: str
+    settings: Settings
+    t: float = Field(-1, description="seconds into the clip; -1 = middle")
+    original: bool = False
+
+
+class JobRequest(BaseModel):
+    file_ids: list[str]
+    settings: Settings

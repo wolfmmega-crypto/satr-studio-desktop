@@ -1,0 +1,90 @@
+name: Build SatrStudio.exe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # create the GitHub Release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "pyinstaller>=6.10"
+
+      - name: Download FFmpeg (GPL build with NVENC)
+        shell: pwsh
+        run: |
+          $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-win64-gpl-shared-7.1.zip"
+          Invoke-WebRequest $url -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffx
+          $dir = (Get-ChildItem ffx -Directory | Select-Object -First 1).FullName
+          Copy-Item "$dir\bin\*" bin\ -Force
+          bin\ffmpeg.exe -hide_banner -version | Select-Object -First 1
+          $enc = bin\ffmpeg.exe -hide_banner -encoders
+          if (-not ($enc | Select-String "h264_nvenc")) { throw "h264_nvenc missing from this FFmpeg build" }
+          if (-not ($enc | Select-String "hevc_nvenc")) { throw "hevc_nvenc missing from this FFmpeg build" }
+
+      - name: Smoke test (engine, presets, license client)
+        shell: pwsh
+        run: |
+          python -c "from app.main import app; from app.presets import PRESETS; from app.license import HWID; from app.ffmpeg_utils import toolchain; i = toolchain.detect(); assert i['ok'], i; print('ffmpeg', i['version'], 'presets', [p['id'] for p in PRESETS], 'hwid', HWID[:10])"
+
+      - name: Version info
+        shell: pwsh
+        run: |
+          $v = "2.0.${{ github.run_number }}"
+          echo "APP_VERSION=$v" >> $env:GITHUB_ENV
+          @"
+          VSVersionInfo(
+            ffi=FixedFileInfo(filevers=(2, 0, ${{ github.run_number }}, 0), prodvers=(2, 0, ${{ github.run_number }}, 0)),
+            kids=[StringFileInfo([StringTable('040904B0', [
+              StringStruct('CompanyName', 'Satr'),
+              StringStruct('FileDescription', 'Satr Studio'),
+              StringStruct('FileVersion', '$v'),
+              StringStruct('ProductName', 'Satr Studio'),
+              StringStruct('ProductVersion', '$v'),
+              StringStruct('OriginalFilename', 'SatrStudio.exe')])]),
+              VarFileInfo([VarStruct('Translation', [1033, 1200])])]
+          )
+          "@ | Set-Content version.txt -Encoding utf8
+
+      - name: Build SatrStudio.exe
+        run: pyinstaller SatrStudio.spec --noconfirm
+
+      - name: Check the exe
+        shell: pwsh
+        run: |
+          $f = Get-Item dist\SatrStudio.exe
+          "{0:N1} MB" -f ($f.Length / 1MB)
+          if ($f.Length -lt 20MB) { throw "exe is unexpectedly small" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SatrStudio
+          path: dist/SatrStudio.exe
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}
+          name: Satr Studio ${{ env.APP_VERSION }}
+          make_latest: "true"
+          files: dist/SatrStudio.exe
+          body: |
+            سَطر · Satr Studio للويندوز
+            - حمّل `SatrStudio.exe` وشغّله، ثم أدخل كود التفعيل SATR-XXXX-XXXX-XXXX.
+            - يستخدم كرت NVIDIA (NVENC) تلقائياً، ويتحول للمعالج إذا لم يتوفر.
+            - FFmpeg مضمّن (بناء GPL من BtbN/FFmpeg-Builds).

@@ -1,0 +1,832 @@
+(() => {
+  "use strict";
+
+  const S = {
+    app: null,          // name, price, purchase_url, license
+    system: null,
+    presets: [],
+    settings: {},
+    files: [],          // {id, name, info, blobUrl, uploading, progress, error}
+    selected: new Set(),
+    jobs: new Map(),
+    tiktok: { linked: false },
+    previewId: null,
+  };
+
+  const LOOKS = [
+    { id: "none", name: "بدون", en: "Original", sw: "linear-gradient(135deg,#3b4252,#6b7280)" },
+    { id: "gaming", name: "ألعاب مشبع", en: "Gaming Vibrant", sw: "linear-gradient(135deg,#ff2bd6,#7c3aed 45%,#00e5ff)" },
+    { id: "teal_orange", name: "سينمائي دافئ", en: "Teal & Orange", sw: "linear-gradient(135deg,#0f766e,#14b8a6 40%,#fb923c 75%,#f97316)" },
+    { id: "crisp", name: "نقاء طبيعي", en: "Crisp Clean", sw: "linear-gradient(135deg,#e0f2fe,#93c5fd 50%,#f8fafc)" },
+    { id: "moody", name: "داكن فخم", en: "Dark Moody", sw: "linear-gradient(135deg,#0b1020,#1e1b4b 55%,#4c1d95)" },
+  ];
+  const KEEP_ON_PRESET = ["color_preset", "auto_post", "post_mode", "caption", "fit_mode"];
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const icon = (id, cls = "ico") => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
+
+  const fmtBytes = (b) => {
+    if (!b && b !== 0) return "—";
+    const u = ["B", "KB", "MB", "GB"];
+    let i = 0, n = b;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return `${n.toFixed(n >= 100 || i === 0 ? 0 : 1)} ${u[i]}`;
+  };
+  const fmtDur = (s) => {
+    if (s == null || !isFinite(s)) return "—";
+    s = Math.max(0, Math.round(s));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(sec).padStart(2, "0")}`;
+  };
+  const fmtMbps = (bps) => (bps ? `${(bps / 1e6).toFixed(bps >= 1e7 ? 1 : 2)} Mbps` : "—");
+  const fmtFps = (f) => (f ? `${+(+f).toFixed(2)} fps` : "—");
+  const codecName = (c) => ({ h264: "H.264", hevc: "HEVC", vp9: "VP9", av1: "AV1", prores: "ProRes", mpeg4: "MPEG-4" }[c] || (c || "—").toUpperCase());
+  const resLabel = (w) => ({ 720: "720p", 1080: "1080p", 1440: "2K", 2160: "4K" }[w] || `${w}p`);
+
+  function toast(msg, type = "info") {
+    const tone = { info: "", ok: "border-emerald-300/30", err: "border-rose-300/40" }[type];
+    const el = document.createElement("div");
+    el.className = `lg lg-sm modal-in ${tone} max-w-sm px-4 py-3 text-sm text-slate-100`;
+    el.textContent = msg;
+    $("#toasts").appendChild(el);
+    setTimeout(() => { el.style.transition = "opacity .4s"; el.style.opacity = "0"; }, 3600);
+    setTimeout(() => el.remove(), 4100);
+  }
+
+  async function api(path, opts = {}) {
+    const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+    if (res.status === 402) { lockApp(); throw new Error("الاشتراك غير مفعّل"); }
+    let data = null;
+    const ct = res.headers.get("content-type") || "";
+    if (ct.includes("json")) { try { data = await res.json(); } catch { /* empty */ } }
+    if (!res.ok) throw new Error((data && (data.detail?.[0]?.msg || data.detail)) || `HTTP ${res.status}`);
+    return data ?? res;
+  }
+
+  // ===================================================== glass interactions
+  function bindSpecular() {
+    let last = null;
+    document.addEventListener("pointermove", (e) => {
+      const el = e.target.closest?.(".lg, .btn-cta");
+      if (last && last !== el) last.style.setProperty("--spec", "0");
+      if (!el) { last = null; return; }
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      el.style.setProperty("--my", `${e.clientY - r.top}px`);
+      el.style.setProperty("--spec", "1");
+      last = el;
+    }, { passive: true });
+    document.addEventListener("pointerleave", () => last && last.style.setProperty("--spec", "0"));
+  }
+
+  function fillRange(el) {
+    const p = ((el.value - el.min) / (el.max - el.min)) * 100;
+    el.style.setProperty("--p", `${p}%`);
+  }
+
+  // before/after slider: before on the left, after on the right
+  function bindCompare(el) {
+    if (el.dataset.bound) return;
+    el.dataset.bound = "1";
+    el.style.setProperty("--pos", "50%");
+    const set = (x) => {
+      const r = el.getBoundingClientRect();
+      const p = Math.max(0, Math.min(100, ((x - r.left) / r.width) * 100));
+      el.style.setProperty("--pos", `${p}%`);
+      el._pos = p / 100;
+    };
+    el._pos = 0.5;
+    el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); set(e.clientX); });
+    el.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "mouse") set(e.clientX); });
+  }
+
+  // card 1: the same moving light drawn at 30 fps on the left and 60 fps on the right
+  function fpsDemo(el) {
+    const cv = $("canvas.fx", el);
+    const ctx = cv.getContext("2d");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function frame(now) {
+      const w = (cv.width = cv.clientWidth * devicePixelRatio), h = (cv.height = cv.clientHeight * devicePixelRatio);
+      ctx.clearRect(0, 0, w, h);
+      const split = (el._pos ?? 0.5) * w;
+      const period = 2600;
+      const draw = (t, x0, x1) => {
+        const ph = (t % period) / period;
+        const x = (0.08 + 0.84 * (0.5 - 0.5 * Math.cos(ph * 2 * Math.PI))) * w;
+        const y = h * 0.86;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x0, 0, x1 - x0, h); ctx.clip();
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 26 * devicePixelRatio);
+        g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(127,231,255,.95)"); g.addColorStop(1, "rgba(127,231,255,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 26 * devicePixelRatio, 0, 7); ctx.fill();
+        ctx.restore();
+      };
+      draw(Math.floor(now / (1000 / 30)) * (1000 / 30), 0, split);  // before: 30 fps steps
+      draw(now, split, w);                                        // after: every display frame
+      if (!reduce) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ===================================================== dialogs
+  function openDlg(name) {
+    const d = $(`#dlg-${name}`) || $(`#${name}`);
+    d.classList.replace("hidden", "grid");
+    if (name === "activate") { $("#actErr").textContent = ""; setTimeout(() => $("#actKey").focus(), 50); }
+    if (name === "settings") renderSettings();
+  }
+  function closeDlg(d) {
+    $$("video", d).forEach((v) => v.pause());
+    d.classList.replace("grid", "hidden");
+    if (d.id === "modal") $("#modalBody").innerHTML = "";
+  }
+
+  // ===================================================== license / gate
+  function lockApp() {
+    $("#gate").classList.remove("hidden");
+    $("#app").classList.add("hidden");
+  }
+  function unlockApp() {
+    $("#gate").classList.add("hidden");
+    $("#app").classList.remove("hidden");
+  }
+
+  async function loadApp() {
+    S.app = await api("/api/app");
+    $$(".app-name").forEach((e) => (e.textContent = S.app.name));
+    $$(".price").forEach((e) => (e.textContent = S.app.price));
+    $$(".buy-link").forEach((e) => (e.href = S.app.purchase_url));
+    document.title = S.app.name;
+    $("#actHwid").textContent = `ID ${S.app.license.hwid}`;
+    renderLicense();
+  }
+
+  function renderLicense() {
+    const L = S.app.license;
+    if (!L.active) { lockApp(); return; }
+    unlockApp();
+    const chip = $("#licChip");
+    chip.classList.remove("hidden");
+    chip.innerHTML = `<span class="dot bg-emerald-300"></span>مفعّل${L.expires_at ? ` حتى <span dir="ltr">${L.expires_at.slice(0, 10)}</span>` : ""}`;
+  }
+
+  function bindActivation() {
+    const inp = $("#actKey");
+    inp.addEventListener("input", () => {
+      const raw = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+      inp.value = raw.match(/.{1,4}/g)?.join("-") || "";
+    });
+    $("#actForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("#actBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري التحقق…";
+      $("#actErr").textContent = "";
+      try {
+        S.app.license = await api("/api/license/activate", { method: "POST", body: JSON.stringify({ key: inp.value }) });
+        closeDlg($("#dlg-activate"));
+        renderLicense();
+        toast("تم التفعيل. أهلاً بك!", "ok");
+        await afterUnlock();
+      } catch (err) {
+        $("#actErr").textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "تفعيل";
+      }
+    });
+    $("#btnDeactivate").onclick = async () => {
+      if (!confirm("إلغاء التفعيل من هذا الجهاز؟ ستحتاج الكود مرة أخرى.")) return;
+      S.app.license = await api("/api/license/deactivate", { method: "POST" });
+      closeDlg($("#dlg-settings"));
+      renderLicense();
+    };
+  }
+
+  function renderSettings() {
+    const L = S.app.license;
+    $("#sCustomer").textContent = L.customer || "—";
+    $("#sKey").textContent = L.key || "—";
+    $("#sPlan").textContent = { lifetime: "مدى الحياة", monthly: "شهري", custom: "مخصص" }[L.plan] || L.plan || "—";
+    $("#sExp").textContent = L.expires_at ? L.expires_at.replace("T", " ").replace("Z", " UTC") : "بدون انتهاء";
+    $("#sHwid").textContent = L.hwid;
+    $("#sVer").textContent = L.app_version;
+    renderTikTok();
+  }
+
+  function renderTikTok() {
+    const t = S.tiktok;
+    let txt;
+    if (t.busy === "link") txt = "نافذة تسجيل الدخول مفتوحة… سجّل دخولك فيها";
+    else if (t.linked) txt = `مربوط${t.linked_at ? ` منذ ${new Date(t.linked_at * 1000).toLocaleDateString("ar")}` : ""}`;
+    else txt = "غير مربوط";
+    if (t.error) txt += ` · ${t.error}`;
+    $("#ttStatus").textContent = txt;
+    $("#ttLink").textContent = t.linked ? "إعادة الربط" : "ربط حساب تيك توك";
+    $("#ttLink").disabled = !!t.busy;
+    $("#ttUnlink").classList.toggle("hidden", !t.linked);
+    $("#ttNotLinked").classList.toggle("hidden", t.linked);
+  }
+
+  // ===================================================== system
+  async function loadSystem(refresh = false) {
+    $("#sysBadges").innerHTML = `<span class="chip"><span class="dot animate-pulse bg-slate-400"></span>فحص…</span>`;
+    try {
+      S.system = await api(`/api/system${refresh ? "?refresh=1" : ""}`);
+    } catch {
+      $("#sysBadges").innerHTML = `<span class="chip chip-bad">السيرفر لا يستجيب</span>`;
+      return;
+    }
+    const s = S.system, b = [];
+    if (s.ok) {
+      b.push(`<span class="chip" dir="ltr"><span class="dot bg-emerald-300"></span>FFmpeg ${esc((s.version || "").split("-")[0])}</span>`);
+      const nv = s.nvenc || {};
+      const list = [nv.h264 && "H.264", nv.hevc && "HEVC", nv.av1 && "AV1"].filter(Boolean);
+      b.push(list.length ? `<span class="chip chip-ice" dir="ltr"><span class="dot bg-ice"></span>NVENC ${list.join(" / ")}</span>`
+        : `<span class="chip chip-warn">الترميز على المعالج</span>`);
+      if (s.gpu) b.push(`<span class="chip hidden xl:inline-flex" dir="ltr">${esc(s.gpu.split(",")[0])}</span>`);
+      $("#ffmpegMissing").classList.add("hidden");
+    } else {
+      b.push(`<span class="chip chip-bad"><span class="dot bg-rose-300"></span>FFmpeg غير مثبت</span>`);
+      $("#ffmpegMissing").classList.remove("hidden");
+      $("#ffmpegErr").textContent = s.error || "";
+    }
+    $("#sysBadges").innerHTML = b.join("");
+    $("#outDir").textContent = s.output_dir || "";
+    renderAll();
+  }
+
+  function encoderFor(s = S.settings) {
+    const sys = S.system || {};
+    if (s.encoder !== "cpu" && sys.nvenc && sys.nvenc[s.codec]) return { name: `${s.codec}_nvenc`, gpu: true };
+    const enc = sys.encoders || [];
+    const cpu = ({ h264: ["libx264"], hevc: ["libx265"], av1: ["libsvtav1", "libaom-av1"] }[s.codec] || []).find((e) => enc.includes(e));
+    return { name: cpu || "libx264", gpu: false };
+  }
+
+  // ===================================================== presets & form
+  async function loadPresets() {
+    S.presets = await api("/api/presets");
+    S.settings = { ...S.presets[0].settings, preset: S.presets[0].id, color_preset: "none", auto_post: false, post_mode: "review", caption: "" };
+    syncForm();
+  }
+
+  function applyPreset(id) {
+    const p = S.presets.find((x) => x.id === id);
+    if (!p) return;
+    const keep = Object.fromEntries(KEEP_ON_PRESET.map((k) => [k, S.settings[k]]));
+    S.settings = { ...p.settings, ...keep, preset: p.id };
+    syncForm();
+    settingsChanged();
+  }
+
+  function renderPresets() {
+    const cur = S.settings.preset;
+    $("#presetList").innerHTML = S.presets.map((p) => `
+      <button class="pick ${cur === p.id ? "on" : ""}" data-preset="${p.id}">
+        <div class="flex items-baseline gap-2"><span class="text-[13px] font-medium text-white" dir="ltr">${esc(p.name)}</span>
+          <span class="ms-auto text-[11px] text-slate-400">${esc(p.badge)}</span></div>
+        <div class="mt-0.5 font-mono text-[10.5px] text-slate-400" dir="ltr">${esc(p.tagline)}</div>
+      </button>`).join("");
+    $("#lookList").innerHTML = LOOKS.map((l) => `
+      <button class="pick ${S.settings.color_preset === l.id ? "on" : ""} ${l.id === "none" ? "col-span-2 flex items-center gap-3 !py-2.5" : ""}" data-look="${l.id}">
+        <div class="swatch ${l.id === "none" ? "!mb-0 !h-6 !w-10 shrink-0" : ""}" style="background:${l.sw}"></div>
+        <div><div class="text-[13px] text-white">${l.name}</div><div class="text-[10.5px] text-slate-400" dir="ltr">${l.en}</div></div>
+      </button>`).join("");
+    const name = cur === "custom" ? "Custom" : (S.presets.find((p) => p.id === cur) || {}).name;
+    $("#curPresetName").textContent = name || "";
+    const enc = encoderFor();
+    $("#curEncoder").innerHTML = `<span class="${enc.gpu ? "text-ice" : "text-slate-400"}">${enc.name}</span>`;
+    $("#encSummary").textContent = `${S.settings.codec?.toUpperCase()} · ${S.settings.rate_control === "cq" ? "CQ " + S.settings.cq : S.settings.bitrate_mbps + "M"}`;
+  }
+
+  function syncForm() {
+    const s = S.settings;
+    $$("[data-s]").forEach((el) => {
+      const k = el.dataset.s;
+      if (el.type === "checkbox") el.checked = !!s[k];
+      else el.value = s[k] ?? "";
+      if (el.type === "range") fillRange(el);
+    });
+    $$("[data-seg]").forEach((seg) => {
+      const k = seg.dataset.seg;
+      const v = k === "res" ? `${s.width}x${s.height}` : String(s[k]);
+      $$("button", seg).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+    });
+    $$("[data-o]").forEach((o) => {
+      const v = s[o.dataset.o];
+      o.textContent = (typeof v === "number" && !Number.isInteger(v) ? v.toFixed(2) : v) + (o.dataset.unit || "");
+    });
+    $$("[data-show]").forEach((el) => {
+      const [k, vals] = el.dataset.show.split("=");
+      el.classList.toggle("hidden", !vals.split("|").includes(String(s[k])));
+    });
+    $("#postBox").classList.toggle("hidden", !s.auto_post);
+    $("#capCount").textContent = `${(s.caption || "").length} / 2200`;
+
+    const w = [];
+    const peak = s.rate_control === "cbr" ? s.bitrate_mbps : s.maxrate_mbps;
+    if (peak > 30) w.push("فوق 30 Mbps تيك توك يضغط الفيديو أكثر. الأفضل بين 20 و 25.");
+    if (s.codec === "hevc") w.push("HEVC قد يُعاد ترميزه عند الرفع من الجوال. H.264 أضمن.");
+    if (s.codec === "av1") {
+      w.push("تيك توك يعيد ترميز AV1 دائماً. استخدمه للأرشفة أو للمنصات الأخرى.");
+      if (!S.system?.nvenc?.av1 && s.encoder !== "cpu") w.push(`<span dir="ltr">av1_nvenc</span> يحتاج RTX 40 أو أحدث، فالترميز سيكون على المعالج.`);
+    }
+    if (s.fps === 120) w.push("تيك توك يعرض حتى 60 فريم. 120 مفيد للمنصات الأخرى أو للمونتاج البطيء.");
+    if (s.width >= 2160) w.push("4K مع Interpolation يحتاج وقتاً طويلاً على المعالج.");
+    $("#encWarn").innerHTML = w.map((x) => `<p>${x}</p>`).join("");
+    $("#encWarn").classList.toggle("hidden", !w.length);
+  }
+
+  function setSetting(k, v) {
+    if (k === "res") {
+      const [w, h] = v.split("x").map(Number);
+      S.settings.width = w;
+      S.settings.height = h;
+    } else {
+      S.settings[k] = v;
+    }
+    if (k === "bitrate_mbps" && S.settings.maxrate_mbps < v) S.settings.maxrate_mbps = v;
+    if (k === "maxrate_mbps" && S.settings.bitrate_mbps > v) S.settings.bitrate_mbps = v;
+    const presetIndependent = ["color_preset", "auto_post", "post_mode", "caption"];
+    if (!presetIndependent.includes(k)) S.settings.preset = "custom";
+    syncForm();
+    settingsChanged(k);
+  }
+
+  function bindForm() {
+    $$("[data-s]").forEach((el) => {
+      el.addEventListener("input", () => {
+        let v;
+        if (el.type === "checkbox") v = el.checked;
+        else if (el.type === "range") v = parseFloat(el.value);
+        else v = el.value;
+        setSetting(el.dataset.s, v);
+      });
+    });
+    $$("[data-seg]").forEach((seg) => {
+      seg.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        const raw = b.dataset.v;
+        setSetting(seg.dataset.seg, seg.dataset.seg !== "res" && /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw);
+      });
+    });
+    $("#presetList").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-preset]");
+      if (b) applyPreset(b.dataset.preset);
+    });
+    $("#lookList").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-look]");
+      if (b) setSetting("color_preset", b.dataset.look);
+    });
+  }
+
+  function settingsChanged(key) {
+    renderAll();
+    if (key !== "caption" && key !== "auto_post" && key !== "post_mode") schedulePreview();
+  }
+
+  // ===================================================== expected output
+  function expected(info) {
+    const s = S.settings, v = info.video;
+    const W = s.width, H = s.height;
+    const fps = s.fps || v.fps;
+    let vb, label;
+    if (s.rate_control === "cq") { vb = s.maxrate_mbps * 0.65; label = `CQ ${s.cq}, max ${s.maxrate_mbps} Mbps`; }
+    else if (s.rate_control === "cbr") { vb = s.bitrate_mbps; label = `${s.bitrate_mbps} Mbps CBR`; }
+    else { vb = s.bitrate_mbps; label = `${s.bitrate_mbps}–${s.maxrate_mbps} Mbps`; }
+    const ab = info.audio ? s.audio_bitrate / 1000 : 0;
+    const size = ((vb + ab) * 1e6 * (info.duration || 0)) / 8;
+    const codec = { h264: "H.264 High", hevc: "HEVC Main", av1: "AV1 Main" }[s.codec];
+    const notes = [];
+    const srcAR = v.width / v.height;
+    if (Math.abs(srcAR - W / H) > 0.01) {
+      const ar = srcAR > 1.3 ? "16:9" : srcAR > 0.9 ? "1:1" : srcAR.toFixed(2);
+      notes.push({ t: `${ar} → 9:16, ${{ blur: "blurred background", crop: "crop", pad: "letterbox" }[s.fit_mode]}` });
+    } else if (v.width < W) notes.push({ t: `upscale ×${(W / v.width).toFixed(2)}` });
+    if (s.fps && v.fps < s.fps - 0.5) {
+      notes.push(s.interpolation === "none" ? { t: `${Math.round(v.fps)} → ${s.fps} fps, duplicated`, c: "chip-warn" }
+        : { t: `${Math.round(v.fps)} → ${s.fps} fps, ${s.interpolation.toUpperCase()}` });
+    }
+    if (s.color_preset !== "none") notes.push({ t: LOOKS.find((l) => l.id === s.color_preset).en, c: "chip-ice" });
+    if (s.denoise !== "off") notes.push({ t: `denoise ${s.denoise}` });
+    if (v.hdr) notes.push(s.hdr_tonemap ? { t: "HDR → SDR" } : { t: "HDR kept", c: "chip-warn" });
+    return { W, H, fps, label, size, codec, enc: encoderFor(), notes, ab: s.audio_bitrate };
+  }
+
+  // ===================================================== files
+  function renderFiles() {
+    $("#fileCount").textContent = S.files.length;
+    const list = $("#fileList");
+    if (!S.files.length) { list.innerHTML = `<div class="empty">لا توجد ملفات</div>`; return; }
+    list.innerHTML = S.files.map((f) => {
+      if (f.uploading || f.error) {
+        return `<div class="flex items-center gap-4 px-5 py-3.5"><div class="min-w-0 flex-1">
+            <div class="truncate text-sm text-slate-200" dir="auto">${esc(f.name)}</div>
+            ${f.error ? `<div class="mt-1 text-xs text-rose-300">${esc(f.error)}</div>`
+              : `<div class="bar mt-2"><div style="width:${f.progress || 0}%"></div></div>
+                 <div class="mt-1 text-[11px] text-slate-400">${f.progress >= 100 ? "قراءة معلومات الملف…" : `رفع ${Math.round(f.progress || 0)}%`}</div>`}
+          </div>${f.error ? `<button class="btn-icon" data-remove="${f.id}" title="إزالة">${icon("x")}</button>` : ""}</div>`;
+      }
+      const i = f.info, v = i.video, a = i.audio, x = expected(i);
+      const sel = S.selected.has(f.id);
+      const row = (label, src, dst, up) => `<dt>${label}</dt><dd>${src}</dd><span class="text-slate-600">←</span><dd class="${up ? "up" : ""}">${dst}</dd>`;
+      return `
+      <div class="group flex gap-4 px-5 py-4 transition-opacity ${sel ? "" : "opacity-50"}">
+        <input type="checkbox" class="mt-1 h-4 w-4 shrink-0 accent-cyan-300" data-sel="${f.id}" ${sel ? "checked" : ""} aria-label="تحديد"/>
+        <button class="relative hidden h-36 w-20 shrink-0 overflow-hidden rounded-2xl sm:block border border-white/10 bg-black" data-preview="${f.id}" title="معاينة حية">
+          <video src="${f.blobUrl}#t=0.5" muted preload="metadata" class="h-full w-full object-contain"></video>
+          <span class="absolute inset-0 grid place-items-center bg-black/40 text-white opacity-0 transition-opacity group-hover:opacity-100">${icon("eye", "h-5 w-5")}</span>
+        </button>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-start gap-2">
+            <div class="min-w-0">
+              <div class="truncate text-sm font-medium text-white" dir="auto" title="${esc(f.name)}">${esc(f.name)}</div>
+              <div class="mt-0.5 font-mono text-[11px] text-slate-400" dir="ltr">${fmtBytes(i.size)} · ${fmtDur(i.duration)} · ${esc(v.pix_fmt || "")}${v.hdr ? " · HDR" : ""}</div>
+            </div>
+            <button class="btn btn-sm ms-auto shrink-0" data-preview="${f.id}">${icon("eye")}معاينة حية</button>
+            <button class="btn-icon shrink-0" data-remove="${f.id}" title="إزالة">${icon("x")}</button>
+          </div>
+          <dl class="spec mt-3">
+            <span></span><span class="text-right text-[11px] text-slate-500">الأصلي</span><span></span><span class="text-right text-[11px] text-slate-500">الناتج</span>
+            ${row("الدقة", `${v.width}×${v.height}`, `${x.W}×${x.H}`, x.W * x.H > v.width * v.height)}
+            ${row("FPS", fmtFps(v.fps), fmtFps(x.fps), x.fps > v.fps + 0.5)}
+            ${row("Bitrate", fmtMbps(v.bitrate), x.label, true)}
+            ${row("Codec", `${codecName(v.codec)} ${esc(v.profile || "")}`, `${x.codec} · ${x.enc.name}`, false)}
+            ${row("الصوت", a ? `${codecName(a.codec)} ${a.bitrate ? Math.round(a.bitrate / 1000) + "k" : ""}` : "—", a ? `AAC ${x.ab}k` : "—", false)}
+            ${row("الحجم", fmtBytes(i.size), "≈ " + fmtBytes(x.size), false)}
+          </dl>
+          ${x.notes.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${x.notes.map((n) => `<span class="chip ${n.c || ""}" dir="ltr">${esc(n.t)}</span>`).join("")}</div>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function addFiles(fileList) {
+    if (!S.system?.ok) { toast("ثبّت FFmpeg أولاً", "err"); return; }
+    const files = [...fileList].filter((f) => f.type.startsWith("video/") || /\.(mkv|mts|m2ts|ts|flv|wmv|avi|3gp|m4v|mov)$/i.test(f.name));
+    if (!files.length) { toast("ما فيه ملفات فيديو", "err"); return; }
+    const entries = files.map((file) => ({ id: "tmp-" + Math.random().toString(36).slice(2), name: file.name, file,
+      blobUrl: URL.createObjectURL(file), uploading: true, progress: 0 }));
+    S.files.push(...entries);
+    renderFiles();
+    (async () => { for (const e of entries) await uploadOne(e); })();
+  }
+
+  function uploadOne(entry) {
+    return new Promise((resolve) => {
+      const fd = new FormData();
+      fd.append("file", entry.file, entry.name);
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/upload");
+      let last = 0;
+      xhr.upload.onprogress = (e) => {
+        if (!e.lengthComputable) return;
+        entry.progress = (e.loaded / e.total) * 100;
+        if (Date.now() - last > 150 || entry.progress >= 100) { last = Date.now(); renderFiles(); }
+      };
+      xhr.onload = () => {
+        let data = null;
+        try { data = JSON.parse(xhr.responseText); } catch { /* not json */ }
+        if (xhr.status === 402) lockApp();
+        if (xhr.status >= 200 && xhr.status < 300 && data) {
+          Object.assign(entry, { id: data.id, info: data.info, uploading: false });
+          delete entry.file;
+          S.selected.add(data.id);
+          if (!S.previewId) openPreview(data.id);
+        } else {
+          entry.uploading = false;
+          entry.error = (data && data.detail) || `فشل الرفع (HTTP ${xhr.status})`;
+        }
+        renderAll();
+        resolve();
+      };
+      xhr.onerror = () => { entry.uploading = false; entry.error = "انقطع الاتصال بالسيرفر"; renderAll(); resolve(); };
+      xhr.send(fd);
+    });
+  }
+
+  async function removeFile(id) {
+    const f = S.files.find((x) => x.id === id);
+    if (!f) return;
+    if (!f.error && !String(id).startsWith("tmp-")) {
+      try { await api(`/api/files/${id}`, { method: "DELETE" }); } catch { /* already gone */ }
+    }
+    URL.revokeObjectURL(f.blobUrl);
+    S.files = S.files.filter((x) => x !== f);
+    S.selected.delete(id);
+    if (S.previewId === id) closePreview();
+    renderAll();
+  }
+
+  // ===================================================== live preview
+  let pvTimer = null, pvAbort = null, pvUrls = [];
+  function openPreview(id) {
+    const f = S.files.find((x) => x.id === id && x.info);
+    if (!f) return;
+    S.previewId = id;
+    $("#previewPanel").classList.remove("hidden");
+    $("#pvName").textContent = f.name;
+    $("#pvTime").value = 50;
+    fillRange($("#pvTime"));
+    bindCompare($("#pvCmp"));
+    refreshPreview(true);
+    $("#previewPanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function closePreview() {
+    S.previewId = null;
+    $("#previewPanel").classList.add("hidden");
+  }
+  function schedulePreview() {
+    if (!S.previewId) return;
+    clearTimeout(pvTimer);
+    pvTimer = setTimeout(() => refreshPreview(false), 350);
+  }
+  async function refreshPreview(withOriginal) {
+    const f = S.files.find((x) => x.id === S.previewId);
+    if (!f) return;
+    pvAbort?.abort();
+    pvAbort = new AbortController();
+    const t = (f.info.duration || 0) * ($("#pvTime").value / 100);
+    $("#pvTimeOut").textContent = fmtDur(t);
+    const st = $("#pvState");
+    st.className = "chip chip-ice";
+    st.innerHTML = `<span class="dot animate-pulse bg-ice"></span>يعالج الإطار…`;
+    const body = (original) => JSON.stringify({ file_id: f.id, settings: S.settings, t, original });
+    const get = async (original) => {
+      const r = await fetch("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: body(original), signal: pvAbort.signal });
+      if (r.status === 402) { lockApp(); throw new Error("license"); }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "preview failed");
+      return URL.createObjectURL(await r.blob());
+    };
+    try {
+      const [after, before] = await Promise.all([get(false), withOriginal ? get(true) : Promise.resolve(null)]);
+      pvUrls.forEach((u) => URL.revokeObjectURL(u));
+      pvUrls = [after];
+      $("#pvAfter").src = after;
+      if (before) { $("#pvBefore").dataset.url && URL.revokeObjectURL($("#pvBefore").dataset.url); $("#pvBefore").src = before; $("#pvBefore").dataset.url = before; }
+      st.className = "chip chip-ok";
+      st.innerHTML = `<span class="dot bg-emerald-300"></span>محدّثة`;
+      $("#pvNotes").innerHTML = expected(f.info).notes.map((n) => `<span class="chip ${n.c || ""}" dir="ltr">${esc(n.t)}</span>`).join("");
+    } catch (e) {
+      if (e.name === "AbortError") return;
+      st.className = "chip chip-bad";
+      st.textContent = "تعذرت المعاينة";
+    }
+  }
+
+  // ===================================================== jobs
+  const STATUS = {
+    queued: ["chip", "بالانتظار"], running: ["chip chip-ice", "يعالج"], done: ["chip chip-ok", "انتهى"],
+    error: ["chip chip-bad", "فشل"], canceled: ["chip chip-warn", "ملغي"],
+  };
+  const POST = {
+    queued: ["chip", "بانتظار النشر"], uploading: ["chip chip-ice", "يرفع لتيك توك"], publishing: ["chip chip-ice", "ينشر"],
+    awaiting_review: ["chip chip-warn", "بانتظار مراجعتك"], posted: ["chip chip-ok", "نُشر"],
+    posted_unconfirmed: ["chip chip-warn", "نُشر؟ تحقق"], closed: ["chip", "أُغلقت النافذة"], failed: ["chip chip-bad", "فشل النشر"],
+  };
+
+  function jobHtml(j) {
+    const pct = j.status === "done" ? 100 : j.progress || 0;
+    const [sc, st] = STATUS[j.status] || ["chip", j.status];
+    const enc = j.encoder ? `<span class="chip" dir="ltr">${j.gpu ? "GPU" : "CPU"} ${esc(j.encoder)}</span>` : "";
+    let post = "";
+    if (j.auto_post) {
+      const [pc, pt] = POST[j.post_status] || ["chip", "نشر تلقائي"];
+      post = `<div class="mt-2.5 flex flex-wrap items-center gap-2 text-xs">${icon("tiktok", "h-3.5 w-3.5 text-slate-300")}<span class="${pc}">${pt}</span>
+        ${j.post_note ? `<span class="text-slate-400" dir="auto">${esc(j.post_note)}</span>` : ""}</div>`;
+    }
+    const stats = j.status === "running" ? `
+      <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px] text-slate-400" dir="ltr">
+        <span>speed <b class="font-medium text-white">${j.speed ? j.speed.toFixed(2) + "x" : "…"}</b></span>
+        <span>fps <b class="font-medium text-white">${j.fps ?? "…"}</b></span>
+        <span>eta <b class="font-medium text-white">${j.eta != null ? fmtDur(j.eta) : "…"}</b></span>
+        <span>elapsed <b class="font-medium text-white">${fmtDur(j.elapsed)}</b></span></div>` : "";
+    let done = "";
+    if (j.status === "done") {
+      const ov = (j.out_info || {}).video || {};
+      done = `<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-slate-300" dir="ltr">
+          <span>${ov.width || "?"}×${ov.height || "?"}</span><span>${fmtFps(ov.fps)}</span><span>${fmtMbps(ov.bitrate)}</span><span>${codecName(ov.codec)}</span>
+          <span>${fmtBytes(j.src_size)} → <span class="text-ice">${fmtBytes(j.output_size)}</span></span><span>${fmtDur(j.elapsed)}</span></div>
+        <div class="mt-1 truncate font-mono text-[11px] text-slate-500" dir="ltr">${esc(j.output)}</div>`;
+    }
+    const err = j.status === "error" ? `<pre class="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded-2xl bg-black/30 p-3 font-mono text-[11px] text-rose-200 scroll-thin" dir="ltr">${esc(j.error)}</pre>` : "";
+    const notes = (j.notes || []).length ? `<ul class="mt-2 space-y-0.5 text-[11px] text-slate-400">${j.notes.map((n) => `<li dir="auto">${esc(n)}</li>`).join("")}</ul>` : "";
+    const actions = [];
+    if (j.status === "done") {
+      actions.push(`<a class="btn btn-sm" href="/api/download/${j.id}" download>${icon("download")}تحميل</a>`);
+      actions.push(`<button class="btn btn-sm" data-compare="${j.id}">${icon("split")}قبل وبعد</button>`);
+    }
+    if (j.status === "queued" || j.status === "running") actions.push(`<button class="btn btn-sm btn-danger" data-cancel="${j.id}">إلغاء</button>`);
+    if (["done", "error", "canceled"].includes(j.status)) {
+      actions.push(`<a class="btn-icon ms-auto" href="/api/jobs/${j.id}/log" target="_blank" title="سجل FFmpeg">${icon("log")}</a>`);
+      actions.push(`<button class="btn-icon" data-deljob="${j.id}" title="إزالة من القائمة">${icon("x")}</button>`);
+    }
+    return `<div class="px-5 py-4" data-job="${j.id}">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="min-w-0 flex-1 truncate text-sm text-white" dir="auto">${esc(j.filename)}</div>
+          <span class="chip" dir="ltr">${esc(j.preset)}</span>${enc}<span class="${sc}">${st}</span></div>
+        <div class="mt-3 flex items-center gap-3">
+          <div class="bar ${j.status === "done" ? "ok" : ""}"><div style="width:${pct}%"></div></div>
+          <span class="w-10 text-left font-mono text-[11px] text-slate-300" dir="ltr">${Math.floor(pct)}%</span></div>
+        ${stats}${done}${post}${err}${notes}
+        ${actions.length ? `<div class="mt-3 flex flex-wrap items-center gap-2">${actions.join("")}</div>` : ""}
+      </div>`;
+  }
+
+  function renderJobs() {
+    const jobs = [...S.jobs.values()].sort((a, b) => b.created - a.created);
+    $("#jobCount").textContent = jobs.length;
+    $("#jobList").innerHTML = jobs.length ? jobs.map(jobHtml).join("") : `<div class="empty">لا توجد مهام</div>`;
+  }
+
+  function updateJob(j) {
+    const prev = S.jobs.get(j.id);
+    S.jobs.set(j.id, j);
+    const el = $(`[data-job="${j.id}"]`);
+    if (el && prev) el.outerHTML = jobHtml(j);
+    else renderJobs();
+    if (prev && prev.status !== j.status) {
+      if (j.status === "done") toast(`انتهى: ${j.filename}`, "ok");
+      if (j.status === "error") toast(`فشل: ${j.filename}`, "err");
+    }
+    if (prev && prev.post_status !== j.post_status) {
+      if (j.post_status === "posted") toast(`نُشر على تيك توك: ${j.filename}`, "ok");
+      if (j.post_status === "awaiting_review") toast("الفيديو جاهز في تيك توك. راجعه واضغط نشر في نافذة المتصفح");
+      if (j.post_status === "failed") toast(`فشل النشر: ${j.post_note}`, "err");
+    }
+  }
+
+  function connectSSE() {
+    const es = new EventSource("/api/events");
+    const state = $("#sseState");
+    es.onopen = () => { state.className = "chip"; state.innerHTML = `<span class="dot bg-emerald-300"></span>متصل`; };
+    es.onerror = () => { state.className = "chip chip-warn"; state.innerHTML = `<span class="dot animate-pulse bg-amber-300"></span>إعادة الاتصال`; };
+    es.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === "snapshot") { S.jobs = new Map(msg.jobs.map((j) => [j.id, j])); renderJobs(); }
+      else if (msg.type === "job") updateJob(msg.job);
+      else if (msg.type === "removed") { S.jobs.delete(msg.id); renderJobs(); }
+      else if (msg.type === "license") {
+        S.app.license = msg.license;
+        if (!msg.license.active) {
+          $$(".dlg.grid").forEach(closeDlg);
+          renderLicense();
+          const why = { suspended: "تم إيقاف هذا الكود", revoked: "تم إيقاف هذا الكود", expired: "انتهت صلاحية الاشتراك",
+            device_reset: "أُلغي تفعيل هذا الجهاز من الإدارة", invalid_key: "هذا الكود لم يعد صالحاً" }[msg.license.reason];
+          toast(why ? `${why}. تواصل مع الدعم` : "تم إلغاء التفعيل", "err");
+        }
+      }
+      else if (msg.type === "tiktok") {
+        const wasLinking = S.tiktok.busy === "link";
+        S.tiktok = msg.status;
+        renderTikTok();
+        if (wasLinking && !S.tiktok.busy) toast(S.tiktok.linked ? "تم ربط حساب تيك توك" : (S.tiktok.error || "لم يكتمل الربط"), S.tiktok.linked ? "ok" : "err");
+      }
+    };
+  }
+
+  async function startProcessing() {
+    const ids = S.files.filter((f) => S.selected.has(f.id) && f.info).map((f) => f.id);
+    if (!ids.length) return;
+    $("#btnStart").disabled = true;
+    try {
+      const res = await api("/api/jobs", { method: "POST", body: JSON.stringify({ file_ids: ids, settings: S.settings }) });
+      toast(res.jobs.length > 1 ? `أُضيف ${res.jobs.length} فيديو للمعالجة` : "أُضيف الفيديو للمعالجة", "ok");
+    } catch (e) {
+      toast(e.message, "err");
+    } finally {
+      renderAction();
+    }
+  }
+
+  function renderAction() {
+    const n = S.files.filter((f) => S.selected.has(f.id) && f.info).length;
+    $("#btnStart").disabled = !n || !S.system?.ok;
+    $("#btnStartLabel").textContent = (n > 1 ? `ابدأ المعالجة (${n})` : "ابدأ المعالجة") + (S.settings.auto_post ? " والنشر" : "");
+  }
+
+  function openCompare(jobId) {
+    const j = S.jobs.get(jobId);
+    const f = S.files.find((x) => x.id === j.file_id);
+    $("#modalTitle").textContent = j.filename;
+    $("#modalBody").innerHTML = `
+      <div class="grid gap-3 ${f ? "sm:grid-cols-2" : ""}">
+        ${f ? `<div><div class="mb-1 text-xs text-slate-400">الأصلي</div><video id="cmpA" src="${f.blobUrl}" class="max-h-[70vh] w-full rounded-2xl bg-black" controls muted playsinline></video></div>` : ""}
+        <div><div class="mb-1 text-xs text-slate-400">الناتج</div><video id="cmpB" src="/api/download/${jobId}?inline=1" class="max-h-[70vh] w-full rounded-2xl bg-black" controls playsinline></video></div>
+      </div>
+      ${f ? `<div class="mt-3 flex justify-center"><button id="cmpSync" class="btn btn-sm">${icon("play")}تشغيل الاثنين معاً</button></div>` : ""}`;
+    openDlg("modal");
+    const sync = $("#cmpSync");
+    if (sync) sync.onclick = () => { const a = $("#cmpA"), b = $("#cmpB"); a.currentTime = b.currentTime = 0; a.play(); b.play(); };
+  }
+
+  // ===================================================== boot
+  function renderAll() {
+    if (!S.settings.codec) return;
+    renderPresets();
+    renderFiles();
+    renderAction();
+  }
+
+  function bindUI() {
+    document.addEventListener("click", (e) => {
+      const o = e.target.closest("[data-open]");
+      if (o) { e.preventDefault(); openDlg(o.dataset.open); return; }
+      const c = e.target.closest("[data-close]");
+      if (c) { closeDlg(c.closest(".dlg")); return; }
+      if (e.target.classList.contains("dlg")) closeDlg(e.target);
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") $$(".dlg.grid").forEach(closeDlg); });
+
+    const dz = $("#dropzone");
+    ["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); if (!$("#app").classList.contains("hidden")) dz.classList.add("drag"); }));
+    ["dragleave", "drop"].forEach((ev) => document.addEventListener(ev, (e) => {
+      e.preventDefault();
+      if (ev === "dragleave" && e.relatedTarget) return;
+      dz.classList.remove("drag");
+    }));
+    document.addEventListener("drop", (e) => {
+      if ($("#app").classList.contains("hidden")) return;
+      if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+    });
+    $("#fileInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+
+    $("#fileList").addEventListener("click", (e) => {
+      const rm = e.target.closest("[data-remove]");
+      if (rm) return removeFile(rm.dataset.remove);
+      const pv = e.target.closest("[data-preview]");
+      if (pv) openPreview(pv.dataset.preview);
+    });
+    $("#fileList").addEventListener("change", (e) => {
+      const cb = e.target.closest("[data-sel]");
+      if (!cb) return;
+      cb.checked ? S.selected.add(cb.dataset.sel) : S.selected.delete(cb.dataset.sel);
+      renderAll();
+    });
+    $("#btnSelectAll").onclick = () => {
+      const ready = S.files.filter((f) => f.info);
+      const all = ready.every((f) => S.selected.has(f.id));
+      ready.forEach((f) => (all ? S.selected.delete(f.id) : S.selected.add(f.id)));
+      renderAll();
+    };
+    $("#btnClearFiles").onclick = async () => { for (const f of [...S.files]) if (!f.uploading) await removeFile(f.id); };
+
+    $("#pvClose").onclick = closePreview;
+    $("#pvTime").addEventListener("input", (e) => { fillRange(e.target); clearTimeout(pvTimer); pvTimer = setTimeout(() => refreshPreview(true), 250); });
+
+    $("#jobList").addEventListener("click", async (e) => {
+      const c = e.target.closest("[data-cancel]"), d = e.target.closest("[data-deljob]"), cmp = e.target.closest("[data-compare]");
+      try {
+        if (c) await api(`/api/jobs/${c.dataset.cancel}/cancel`, { method: "POST" });
+        if (d) await api(`/api/jobs/${d.dataset.deljob}`, { method: "DELETE" });
+      } catch (err) { toast(err.message, "err"); }
+      if (cmp) openCompare(cmp.dataset.compare);
+    });
+    $("#btnClearDone").onclick = async () => {
+      for (const j of [...S.jobs.values()]) if (["done", "error", "canceled"].includes(j.status)) {
+        try { await api(`/api/jobs/${j.id}`, { method: "DELETE" }); } catch { /* ignore */ }
+      }
+    };
+    $("#btnOpenOut").onclick = async () => { try { await api("/api/open-output", { method: "POST" }); } catch (e) { toast(e.message, "err"); } };
+    $("#btnStart").onclick = startProcessing;
+    $("#btnRefreshSys").onclick = () => loadSystem(true);
+
+    $("#ttLink").onclick = async () => {
+      try { await api("/api/tiktok/link", { method: "POST" }); S.tiktok.busy = "link"; renderTikTok(); toast("سجّل دخولك في نافذة المتصفح التي فُتحت"); }
+      catch (e) { toast(e.message, "err"); }
+    };
+    $("#ttUnlink").onclick = async () => {
+      try { S.tiktok = await api("/api/tiktok/unlink", { method: "POST" }); renderTikTok(); } catch (e) { toast(e.message, "err"); }
+    };
+  }
+
+  let unlockedOnce = false;
+  async function afterUnlock() {
+    if (unlockedOnce) return;
+    unlockedOnce = true;
+    await loadSystem();
+    try { await loadPresets(); } catch { toast("تعذر تحميل الإعدادات الجاهزة", "err"); }
+    try { S.tiktok = await api("/api/tiktok"); } catch { /* ignore */ }
+    renderTikTok();
+    renderAll();
+    renderJobs();
+    connectSSE();
+  }
+
+  async function boot() {
+    bindSpecular();
+    bindUI();
+    bindForm();
+    bindActivation();
+    $$("[data-cmp]").forEach(bindCompare);
+    $$("[data-fps-demo]").forEach(fpsDemo);
+    try { await loadApp(); } catch { toast("السيرفر لا يستجيب", "err"); return; }
+    if (S.app.license.active) await afterUnlock();
+  }
+
+  boot();
+})();
