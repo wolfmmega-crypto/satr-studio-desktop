@@ -54,7 +54,7 @@ def _install() -> None:
             rel = json.load(r)
         asset = next((a for a in rel.get("assets", []) if a.get("name") == ASSET), None)
         if not asset:
-            raise RuntimeError("محرك الذكاء الاصطناعي غير موجود في آخر نسخة")
+            raise RuntimeError("محركات بريزم وسِلك غير موجودة في آخر نسخة")
         url = asset["browser_download_url"]
         if not url.startswith(f"https://github.com/{REPO}/releases/download/"):
             raise RuntimeError("رابط غير متوقع")
@@ -168,23 +168,23 @@ def prepare(job: dict, s, work: Path, procs: dict, emit) -> dict:
 
     # 2) Real-ESRGAN
     if model and min(v["width"], v["height"]) < 2160:
-        job["stage"] = "تكبير بالذكاء الاصطناعي"
+        job["stage"] = "💎 بريزم يعيد بناء التفاصيل"
         name, scale = model
         _run([str(ESRGAN), "-i", str(raw), "-o", str(up), "-n", name, "-s", str(scale),
               "-m", str(AI_DIR / "models"), "-f", "jpg"], job, procs, up, frames, 10, 60 if s.ai_frames else 90, emit)
         shutil.rmtree(raw, ignore_errors=True)
         w, h = w * scale, h * scale
         cur = up
-        notes.append(f"تكبير AI ({'سريع' if scale == 2 else 'أعلى جودة'}) ×{scale}")
+        notes.append(f"💎 {'بريزم' if scale == 2 else 'بريزم ألترا'} ×{scale}")
 
     # 3) RIFE
     fps = src_fps
     if s.ai_frames:
-        job["stage"] = "توليد فريمات بالذكاء الاصطناعي"
+        job["stage"] = "🪶 سِلك يولّد الفريمات"
         _run([str(RIFE), "-i", str(cur), "-o", str(mid), "-m", str(RIFE_MODEL), "-f", "jpg"],
              job, procs, mid, frames * 2, 60 if model else 10, 90, emit)
         shutil.rmtree(cur, ignore_errors=True)
         cur, fps = mid, src_fps * 2
-        notes.append(f"فريمات AI حقيقية (RIFE) {src_fps:g} → {fps:g}")
+        notes.append(f"🪶 سِلك {src_fps:g} → {fps:g} فريم")
     job["stage"] = "الترميز"
     return {"pattern": str(cur / "%08d.jpg"), "fps": fps, "width": w, "height": h, "notes": notes}

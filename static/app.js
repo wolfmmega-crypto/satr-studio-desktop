@@ -446,7 +446,7 @@
         $("#btnAiInstall").disabled = busyAi;
         $("#aiInstallState").textContent = busyAi ? `جاري التنزيل… ${st.progress}%` : st.status === "error" ? `فشل: ${st.error}` : "";
         if (busyAi) setTimeout(aiRefresh, 1000);
-        else if (st.installed && st.status === "done") toast("محرك الذكاء الاصطناعي جاهز ✨", "info");
+        else if (st.installed && st.status === "done") toast("محركات بريزم وسِلك جاهزة 💎", "info");
       } catch { /* offline */ }
     };
     $("#btnAiInstall").addEventListener("click", async () => {

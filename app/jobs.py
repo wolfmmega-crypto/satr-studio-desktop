@@ -169,7 +169,7 @@ class JobManager:
         if s.ai_upscale != "off" or s.ai_frames:
             from . import ai_engine
             if not ai_engine.installed():
-                job.update(status="error", error="محرك الذكاء الاصطناعي مو منزّل: نزّله من الإعدادات أول", finished=time.time())
+                job.update(status="error", error="محركات بريزم وسِلك مو مفعّلة: فعّلها من قسم الضبط أول", finished=time.time())
                 self._emit(job)
                 return
             try:
@@ -180,7 +180,7 @@ class JobManager:
                 return
             except Exception as e:  # noqa: BLE001
                 shutil.rmtree(work, ignore_errors=True)
-                job.update(status="error", error=f"الذكاء الاصطناعي: {e} (جرّب بدونه أو حدّث تعريف كرت الشاشة)",
+                job.update(status="error", error=f"بريزم/سِلك: {e} (جرّب بدونهم أو حدّث تعريف كرت الشاشة)",
                            finished=time.time())
                 self._emit(job)
                 return
