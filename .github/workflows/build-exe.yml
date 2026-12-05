@@ -44,24 +44,47 @@ jobs:
           if (-not ($enc | Select-String "h264_nvenc")) { throw "h264_nvenc missing from this FFmpeg build" }
           if (-not ($enc | Select-String "hevc_nvenc")) { throw "hevc_nvenc missing from this FFmpeg build" }
 
+      - name: Cache Silk engine build
+        id: silk-cache
+        uses: actions/cache@v4
+        with:
+          path: silk-build
+          key: silk-TNTwise-20250613-v1
+
+      - name: Build Silk engine (rife-ncnn-vulkan MIT, TNTwise fork 20250613, for the RIFE 4.26 models)
+        if: steps.silk-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch 20250613 https://github.com/TNTwise/rife-ncnn-vulkan silk-src
+          cd silk-src
+          git submodule update --init --depth 1 src/ncnn src/libwebp
+          git -C src/ncnn submodule update --init --depth 1 glslang
+          Invoke-WebRequest -Uri "https://sdk.lunarg.com/sdk/download/1.3.268.0/windows/VulkanSDK-1.3.268.0-Installer.exe?Human=true" -OutFile VulkanSDK.exe
+          7z x -aoa ./VulkanSDK.exe -oVulkanSDK | Out-Null
+          $env:VULKAN_SDK = "$(pwd)/VulkanSDK"
+          mkdir build; cd build
+          cmake -A x64 ../src
+          cmake --build . --config Release -j 4
+          cd ../..
+          New-Item -ItemType Directory -Force silk-build | Out-Null
+          Copy-Item silk-src/build/Release/rife-ncnn-vulkan.exe silk-build/
+          Copy-Item -Recurse silk-src/models/rife-v4.26 silk-build/
+          Copy-Item -Recurse silk-src/models/rife-v4.26-large silk-build/
+          Copy-Item silk-src/LICENSE silk-build/LICENSE-rife-ncnn-vulkan.txt
+          Copy-Item C:\windows\system32\vcomp140.dll silk-build/
+
       - name: AI engine bundle (Real-ESRGAN BSD-3 + rife-ncnn-vulkan MIT)
         shell: bash
         run: |
           set -e
           mkdir -p aitmp satr-ai/models
           curl -sSL -o aitmp/esr.zip https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip
-          curl -sSL -o aitmp/rife.zip https://github.com/nihui/rife-ncnn-vulkan/releases/download/20221029/rife-ncnn-vulkan-20221029-windows.zip
           unzip -q aitmp/esr.zip -d aitmp/esr
-          unzip -q aitmp/rife.zip -d aitmp/rife
           cp aitmp/esr/*.exe aitmp/esr/*.dll satr-ai/ 2>/dev/null || cp aitmp/esr/*.exe satr-ai/
           cp aitmp/esr/models/realesr-animevideov3-x2.* aitmp/esr/models/realesrgan-x4plus.* satr-ai/models/
-          R=$(ls -d aitmp/rife/rife-ncnn-vulkan-*-windows)
-          cp "$R"/*.exe satr-ai/
-          cp "$R"/*.dll satr-ai/ 2>/dev/null || true
-          cp -r "$R"/rife-v4.6 satr-ai/
-          cp "$R"/LICENSE satr-ai/LICENSE-rife-ncnn-vulkan.txt
+          cp -r silk-build/* satr-ai/
           curl -sSL -o satr-ai/LICENSE-Real-ESRGAN.txt https://raw.githubusercontent.com/xinntao/Real-ESRGAN/master/LICENSE
-          test -f satr-ai/realesrgan-ncnn-vulkan.exe && test -f satr-ai/rife-ncnn-vulkan.exe && test -f satr-ai/rife-v4.6/flownet.bin
+          test -f satr-ai/realesrgan-ncnn-vulkan.exe && test -f satr-ai/rife-ncnn-vulkan.exe && test -f satr-ai/rife-v4.26/flownet.bin && test -f satr-ai/rife-v4.26-large/flownet.bin
           mkdir -p aibundle
           (cd satr-ai && 7z a -tzip ../aibundle/satr-ai-windows.zip . >/dev/null)
           ls -la aibundle/satr-ai-windows.zip

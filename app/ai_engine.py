@@ -1,7 +1,7 @@
-"""AI enhancement for the Windows app: Real-ESRGAN (upscale) and RIFE (real in-between frames).
+"""Prism and Silk for the Windows app: Real-ESRGAN (upscale) and RIFE 4.26 (real in-between frames).
 
 Both run on the graphics card through Vulkan (ncnn builds: Real-ESRGAN by xinntao, BSD-3; rife-ncnn-vulkan
-by nihui, MIT). They are not inside the exe: the first time, the app downloads satr-ai-windows.zip from
+by nihui, MIT, built from the TNTwise fork for the 4.26 models). They are not inside the exe: the first time, the app downloads satr-ai-windows.zip from
 this app's own GitHub release and checks its sha256 against the digest GitHub publishes.
 
 Pipeline: source -> JPEG frames (HDR tone-map + denoise here) -> Real-ESRGAN -> RIFE -> frames dir.
@@ -31,14 +31,14 @@ EXE = ".exe" if sys.platform.startswith("win") else ""
 AI_DIR = Path(os.environ.get("SATR_AI_DIR") or user_data_dir() / "ai")
 ESRGAN = AI_DIR / f"realesrgan-ncnn-vulkan{EXE}"
 RIFE = AI_DIR / f"rife-ncnn-vulkan{EXE}"
-RIFE_MODEL = AI_DIR / "rife-v4.6"
+SILK_MODELS = {"silk": AI_DIR / "rife-v4.26", "ultra": AI_DIR / "rife-v4.26-large"}
 MODELS = {"fast": ("realesr-animevideov3", 2), "quality": ("realesrgan-x4plus", 4)}
 
 state = {"status": "idle", "progress": 0, "error": ""}
 
 
 def installed() -> bool:
-    return ESRGAN.is_file() and RIFE.is_file() and (RIFE_MODEL / "flownet.bin").is_file() \
+    return ESRGAN.is_file() and RIFE.is_file() and all((m / "flownet.bin").is_file() for m in SILK_MODELS.values()) \
         and (AI_DIR / "models" / "realesrgan-x4plus.bin").is_file()
 
 
@@ -171,7 +171,7 @@ def prepare(job: dict, s, work: Path, procs: dict, emit) -> dict:
         job["stage"] = "💎 بريزم يعيد بناء التفاصيل"
         name, scale = model
         _run([str(ESRGAN), "-i", str(raw), "-o", str(up), "-n", name, "-s", str(scale),
-              "-m", str(AI_DIR / "models"), "-f", "jpg"], job, procs, up, frames, 10, 60 if s.ai_frames else 90, emit)
+              "-m", str(AI_DIR / "models"), "-f", "jpg"], job, procs, up, frames, 10, 60 if s.silk != "off" else 90, emit)
         shutil.rmtree(raw, ignore_errors=True)
         w, h = w * scale, h * scale
         cur = up
@@ -179,12 +179,12 @@ def prepare(job: dict, s, work: Path, procs: dict, emit) -> dict:
 
     # 3) RIFE
     fps = src_fps
-    if s.ai_frames:
+    if s.silk != "off":
         job["stage"] = "🪶 سِلك يولّد الفريمات"
-        _run([str(RIFE), "-i", str(cur), "-o", str(mid), "-m", str(RIFE_MODEL), "-f", "jpg"],
+        _run([str(RIFE), "-i", str(cur), "-o", str(mid), "-m", str(SILK_MODELS[s.silk]), "-f", "jpg"],
              job, procs, mid, frames * 2, 60 if model else 10, 90, emit)
         shutil.rmtree(cur, ignore_errors=True)
         cur, fps = mid, src_fps * 2
-        notes.append(f"🪶 سِلك {src_fps:g} → {fps:g} فريم")
+        notes.append(f"🪶 {'سِلك ألترا' if s.silk == 'ultra' else 'سِلك'} {src_fps:g} → {fps:g} فريم")
     job["stage"] = "الترميز"
     return {"pattern": str(cur / "%08d.jpg"), "fps": fps, "width": w, "height": h, "notes": notes}

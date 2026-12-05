@@ -25,7 +25,7 @@
     { id: "bw", name: "أبيض وأسود", en: "Black & White", sw: "linear-gradient(135deg,#0a0a0a,#737373 50%,#fafafa)" },
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
-  const KEEP_ON_PRESET = ["color_preset", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "ai_frames"];
+  const KEEP_ON_PRESET = ["color_preset", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];

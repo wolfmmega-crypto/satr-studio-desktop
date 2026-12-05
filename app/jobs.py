@@ -166,7 +166,7 @@ class JobManager:
 
         frames = None
         work = self.output_dir.parent / "ai_tmp" / job["id"]
-        if s.ai_upscale != "off" or s.ai_frames:
+        if s.ai_upscale != "off" or s.silk != "off":
             from . import ai_engine
             if not ai_engine.installed():
                 job.update(status="error", error="محركات بريزم وسِلك مو مفعّلة: فعّلها من قسم الضبط أول", finished=time.time())
