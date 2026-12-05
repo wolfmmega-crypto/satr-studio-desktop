@@ -246,7 +246,7 @@
                 </div>
               </div>
               <div class="field">
-                <label>التنعيم وإزالة التحبب <span class="en">Denoise</span></label>
+                <label>مانع التشويش والتنعيم <span class="en">Denoise</span></label>
                 <div class="seg" data-seg="denoise">
                   <button data-v="off">إيقاف</button>
                   <button data-v="light">خفيف</button>
@@ -257,6 +257,28 @@
               <div class="field">
                 <label>الحدة <span class="en">Sharpen</span> <output data-o="sharpen"></output></label>
                 <input type="range" min="0" max="1.5" step="0.05" data-s="sharpen" class="range" />
+              </div>
+              <div class="field">
+                <label>حرارة الألوان <span class="en">Warmth</span> <output data-o="warmth"></output></label>
+                <input type="range" min="-0.5" max="0.5" step="0.02" data-s="warmth" class="range" />
+              </div>
+              <div class="field">
+                <label>الإضاءة الوسطى <span class="en">Gamma</span> <output data-o="gamma"></output></label>
+                <input type="range" min="0.6" max="1.6" step="0.02" data-s="gamma" class="range" />
+              </div>
+              <div class="field">
+                <label>حيوية الألوان <span class="en">Vibrance</span> <output data-o="vibrance"></output></label>
+                <input type="range" min="-1" max="1.5" step="0.05" data-s="vibrance" class="range" />
+              </div>
+              <div class="field">
+                <label>طريقة رفع تيك توك <span class="en">TikTok upload</span></label>
+                <div class="seg" data-seg="tiktok_mode">
+                  <button data-v="size">15Mbps · 30-40MB</button>
+                  <button data-v="slowmo60">60 سلو موشن</button>
+                  <button data-v="normal">حسب إعداداتي</button>
+                </div>
+                <p class="hint" data-show="tiktok_mode=size">1080p · 60fps حقيقي · H.264 · 15Mbps، والملف تقريباً 35MB.</p>
+                <p class="hint hidden" data-show="tiktok_mode=slowmo60">يحفظ كل فريمات الـ60، المقطع يطلع بطيء ومدته ضعف وبدون صوت. ارفعه من المتصفح زي ما هو.</p>
               </div>
               <div class="field">
                 <label>السطوع <span class="en">Brightness</span> <output data-o="brightness"></output></label>

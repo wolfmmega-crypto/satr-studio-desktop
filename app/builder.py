@@ -132,10 +132,21 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
         if s.color_preset in COLOR_LOOKS:
             post.append(COLOR_LOOKS[s.color_preset])
             notes.append(f"Color look: {COLOR_LOOK_NAMES[s.color_preset]}")
-        if abs(s.saturation - 1) > 1e-3 or abs(s.contrast - 1) > 1e-3 or abs(s.brightness) > 1e-3:
-            post.append(f"eq=contrast={s.contrast:.3f}:saturation={s.saturation:.3f}:brightness={s.brightness:.3f}")
+        if (abs(s.saturation - 1) > 1e-3 or abs(s.contrast - 1) > 1e-3 or abs(s.brightness) > 1e-3
+                or abs(s.gamma - 1) > 1e-3):
+            post.append(f"eq=contrast={s.contrast:.3f}:saturation={s.saturation:.3f}:brightness={s.brightness:.3f}"
+                        f":gamma={s.gamma:.3f}")
+        if abs(s.warmth) > 1e-3:
+            w = s.warmth
+            post.append(f"colorbalance=rs={w * 0.30:.3f}:bs={-w * 0.30:.3f}:rm={w * 0.25:.3f}:bm={-w * 0.25:.3f}"
+                        f":rh={w * 0.15:.3f}:bh={-w * 0.15:.3f}")
+        if abs(s.vibrance) > 1e-3:
+            post.append(f"vibrance=intensity={s.vibrance:.3f}")
         if s.sharpen > 0:
             post.append(f"unsharp=5:5:{s.sharpen:.2f}:5:5:0.0")
+    if s.tiktok_mode == "slowmo60" and not still:
+        post.append("setpts=2.0*PTS")  # every 60 fps frame kept, shown at 30 fps: 2x longer slow motion
+        notes.append("60 سلو موشن: المدة ×2 وكل الفريمات محفوظة")
     post.append("setsar=1")
     post.append("format=yuv420p")
 
@@ -168,7 +179,12 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
     return fc, out_fps, notes
 
 
-def video_encoder_args(s: Settings, encoder: str, out_fps: float) -> list[str]:
+def video_encoder_args(s: Settings, encoder: str, out_fps: float, dur: float = 0) -> list[str]:
+    if s.tiktok_mode != "normal" and dur > 0:
+        # 15 Mbps capped so the file lands around 35 MB, the range TikTok recompresses least
+        mb = max(4.0, min(15.0, 35 * 8.192 / dur))
+        s = s.model_copy(update={"rate_control": "vbr", "bitrate_mbps": round(mb, 2),
+                                 "maxrate_mbps": round(mb * 1.3, 2)})
     W, H = _even(s.width), _even(s.height)
     b, m = s.bitrate_mbps, max(s.maxrate_mbps, s.bitrate_mbps)
     gop = str(max(1, round(out_fps * 2)))  # 2-second GOP, friendly to TikTok's transcoder
@@ -247,17 +263,19 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
     encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)
     fc, out_fps, notes = build_filter(info, s)
 
+    slow = s.tiktok_mode == "slowmo60"
+    dur = float(info.get("duration") or 0) * (2 if slow else 1)
     cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
            "-progress", "pipe:1", "-nostats", "-i", src,
            "-filter_complex", fc, "-map", "[vout]"]
-    if info.get("audio"):
+    if info.get("audio") and not slow:
         cmd += ["-map", "0:a:0", "-c:a", "aac", "-b:a", f"{s.audio_bitrate}k", "-ar", "48000", "-ac", "2"]
         if s.audio_normalize and toolchain.has_filter("loudnorm"):
             cmd += ["-af", "loudnorm=I=-14:TP=-1.0:LRA=11"]
             notes.append("Loudness Normalization (-14 LUFS)")
     else:
         cmd += ["-an"]
-    cmd += video_encoder_args(s, encoder, out_fps)
+    cmd += video_encoder_args(s, encoder, out_fps / 2 if slow else out_fps, dur)
     if s.strip_metadata:
         cmd += ["-map_metadata", "-1", "-map_chapters", "-1"]
     cmd += ["-max_muxing_queue_size", "2048", "-movflags", "+faststart", out]

@@ -12,7 +12,7 @@ PRESETS = [
             "fps": 60, "interpolation": "mci",
             "codec": "h264", "encoder": "auto", "rate_control": "vbr",
             "bitrate_mbps": 20, "maxrate_mbps": 25, "cq": 17, "quality_preset": "max",
-            "sharpen": 0.5, "denoise": "off", "saturation": 1.05, "contrast": 1.02, "brightness": 0.0,
+            "sharpen": 0.3, "denoise": "light", "saturation": 1.05, "contrast": 1.02, "brightness": 0.0,
             "hdr_tonemap": True, "audio_bitrate": 320, "audio_normalize": False, "strip_metadata": True,
         },
     },

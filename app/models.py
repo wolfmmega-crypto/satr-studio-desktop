@@ -24,13 +24,18 @@ class Settings(BaseModel):
     cq: int = Field(18, ge=0, le=51)
     quality_preset: Literal["max", "balanced", "fast"] = "max"
     # enhancement
-    sharpen: float = Field(0.5, ge=0, le=2)
-    denoise: Literal["off", "light", "medium", "strong"] = "off"
+    sharpen: float = Field(0.3, ge=0, le=2)
+    denoise: Literal["off", "light", "medium", "strong"] = "light"
     color_preset: Literal["none", "gaming", "teal_orange", "crisp", "moody"] = "none"
     saturation: float = Field(1.0, ge=0, le=3)
     contrast: float = Field(1.0, ge=0.5, le=2)
     brightness: float = Field(0.0, ge=-0.5, le=0.5)
     hdr_tonemap: bool = True
+    warmth: float = Field(0.0, ge=-0.5, le=0.5)
+    gamma: float = Field(1.0, ge=0.6, le=1.6)
+    vibrance: float = Field(0.0, ge=-1.0, le=1.5)
+    # TikTok upload: normal (your bitrate), size (15 Mbps, ~35 MB), slowmo60 (every frame kept, 2x duration)
+    tiktok_mode: Literal["normal", "size", "slowmo60"] = "size"
     # audio / container
     audio_bitrate: int = Field(320, ge=64, le=512)
     audio_normalize: bool = False

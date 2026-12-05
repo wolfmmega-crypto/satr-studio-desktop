@@ -195,6 +195,8 @@ class JobManager:
 
     def _exec(self, job: dict, cmd: list[str]) -> tuple[int, str]:
         duration = float(job["src_info"].get("duration") or 0)
+        if "setpts=2.0*PTS" in " ".join(cmd):
+            duration *= 2  # slow-motion output is twice as long
         log_path = self.log_dir / f"{job['id']}.log"
         with open(log_path, "w", encoding="utf-8", errors="replace") as log:
             log.write(" ".join(f'"{c}"' if " " in c else c for c in cmd) + "\n\n")
