@@ -5,6 +5,7 @@ import asyncio
 import os
 import queue
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -163,9 +164,35 @@ class JobManager:
         job["started"] = time.time()
         self._emit(job)
 
+        frames = None
+        work = self.output_dir.parent / "ai_tmp" / job["id"]
+        if s.ai_upscale != "off" or s.ai_frames:
+            from . import ai_engine
+            if not ai_engine.installed():
+                job.update(status="error", error="محرك الذكاء الاصطناعي مو منزّل: نزّله من الإعدادات أول", finished=time.time())
+                self._emit(job)
+                return
+            try:
+                frames = ai_engine.prepare(job, s, work, self.procs, self._emit)
+                job["notes"] = list(dict.fromkeys(job["notes"] + frames["notes"]))
+            except InterruptedError:
+                shutil.rmtree(work, ignore_errors=True)
+                return
+            except Exception as e:  # noqa: BLE001
+                shutil.rmtree(work, ignore_errors=True)
+                job.update(status="error", error=f"الذكاء الاصطناعي: {e} (جرّب بدونه أو حدّث تعريف كرت الشاشة)",
+                           finished=time.time())
+                self._emit(job)
+                return
+        try:
+            self._encode(job, s, final, tmp, frames)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def _encode(self, job: dict, s: Settings, final, tmp, frames) -> None:
         attempts = [False, True] if s.encoder == "auto" else [False]
         for force_cpu in attempts:
-            cmd, meta = build_command(job["src_path"], str(tmp), job["src_info"], s, force_cpu=force_cpu)
+            cmd, meta = build_command(job["src_path"], str(tmp), job["src_info"], s, force_cpu=force_cpu, frames=frames)
             job["encoder"], job["gpu"] = meta["encoder"], meta["gpu"]
             job["notes"] = list(dict.fromkeys(job["notes"] + meta["notes"]))
             job["progress"] = 0.0

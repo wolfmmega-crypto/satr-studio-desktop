@@ -25,7 +25,7 @@
     { id: "bw", name: "أبيض وأسود", en: "Black & White", sw: "linear-gradient(135deg,#0a0a0a,#737373 50%,#fafafa)" },
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
-  const KEEP_ON_PRESET = ["color_preset", "auto_post", "post_mode", "caption", "fit_mode"];
+  const KEEP_ON_PRESET = ["color_preset", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "ai_frames"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -306,6 +306,7 @@
     S.presets = await api("/api/presets");
     S.settings = { ...S.presets[0].settings, preset: S.presets[0].id, color_preset: "none", auto_post: false, post_mode: "review", caption: "", lut_id: null };
     S.settings.denoise_level = { off: 0, light: 25, medium: 50, strong: 80 }[S.settings.denoise] ?? 25;
+    S.settings.ai_upscale = keep.ai_upscale ?? S.settings.ai_upscale ?? "off";
     syncForm();
   }
 
@@ -435,6 +436,25 @@
       } catch (x) { toast(`ما قدرت أحلل المقطع ${x.message || ""}`, "bad"); }
       finally { b.disabled = false; b.textContent = "✨ ضبط تلقائي ذكي"; }
     });
+    // AI engine (Real-ESRGAN + RIFE): download once, then the controls show
+    const aiRefresh = async () => {
+      try {
+        const st = await (await fetch("/api/ai")).json();
+        $("#aiInstall").classList.toggle("hidden", st.installed);
+        $("#aiControls").classList.toggle("hidden", !st.installed);
+        const busyAi = ["downloading", "installing"].includes(st.status);
+        $("#btnAiInstall").disabled = busyAi;
+        $("#aiInstallState").textContent = busyAi ? `جاري التنزيل… ${st.progress}%` : st.status === "error" ? `فشل: ${st.error}` : "";
+        if (busyAi) setTimeout(aiRefresh, 1000);
+        else if (st.installed && st.status === "done") toast("محرك الذكاء الاصطناعي جاهز ✨", "info");
+      } catch { /* offline */ }
+    };
+    $("#btnAiInstall").addEventListener("click", async () => {
+      const r = await fetch("/api/ai/install", { method: "POST" });
+      if (r.status === 402) { lockApp(); return; }
+      setTimeout(aiRefresh, 500);
+    });
+    aiRefresh();
     $("#chkPick").addEventListener("click", () => $("#chkInput").click());
     $("#chkInput").addEventListener("change", async (e) => {
       const f = e.target.files[0]; e.target.value = "";
@@ -700,6 +720,7 @@
     }
     const stats = j.status === "running" ? `
       <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px] text-slate-400" dir="ltr">
+        ${j.stage ? `<span dir="rtl" class="text-white">${esc(j.stage)}</span>` : ""}
         <span>speed <b class="font-medium text-white">${j.speed ? j.speed.toFixed(2) + "x" : "…"}</b></span>
         <span>fps <b class="font-medium text-white">${j.fps ?? "…"}</b></span>
         <span>eta <b class="font-medium text-white">${j.eta != null ? fmtDur(j.eta) : "…"}</b></span>

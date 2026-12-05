@@ -284,17 +284,26 @@ def build_preview_command(src: str, info: dict, s: Settings, t: float, original:
             "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "pipe:1"]
 
 
-def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool = False) -> tuple[list[str], dict]:
+def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool = False,
+                  frames: dict | None = None) -> tuple[list[str], dict]:
+    """frames: AI-made frames (ai_engine.prepare) to encode instead of the source's own video."""
+    if frames:
+        v = dict(info["video"], width=frames["width"], height=frames["height"], fps=frames["fps"],
+                 fps_raw=f"{frames['fps']:g}", hdr=False, rotation=0)
+        info = dict(info, video=v)
+        s = s.model_copy(update={"interpolation": "none", "denoise_level": 0, "denoise": "off",
+                                 "hdr_tonemap": False})
     encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)
     fc, out_fps, notes = build_filter(info, s)
 
     slow = s.tiktok_mode == "slowmo60"
     dur = float(info.get("duration") or 0) * (2 if slow else 1)
     cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
-           "-progress", "pipe:1", "-nostats", "-i", src,
+           "-progress", "pipe:1", "-nostats",
+           *(["-framerate", f"{frames['fps']:g}", "-i", frames["pattern"], "-i", src] if frames else ["-i", src]),
            "-filter_complex", fc, "-map", "[vout]"]
     if info.get("audio") and not slow:
-        cmd += ["-map", "0:a:0", "-c:a", "aac", "-b:a", f"{s.audio_bitrate}k", "-ar", "48000", "-ac", "2"]
+        cmd += ["-map", f"{1 if frames else 0}:a:0", "-c:a", "aac", "-b:a", f"{s.audio_bitrate}k", "-ar", "48000", "-ac", "2"]
         if s.audio_normalize and toolchain.has_filter("loudnorm"):
             cmd += ["-af", "loudnorm=I=-14:TP=-1.0:LRA=11"]
             notes.append("Loudness Normalization (-14 LUFS)")

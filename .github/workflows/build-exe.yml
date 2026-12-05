@@ -44,6 +44,28 @@ jobs:
           if (-not ($enc | Select-String "h264_nvenc")) { throw "h264_nvenc missing from this FFmpeg build" }
           if (-not ($enc | Select-String "hevc_nvenc")) { throw "hevc_nvenc missing from this FFmpeg build" }
 
+      - name: AI engine bundle (Real-ESRGAN BSD-3 + rife-ncnn-vulkan MIT)
+        shell: bash
+        run: |
+          set -e
+          mkdir -p aitmp satr-ai/models
+          curl -sSL -o aitmp/esr.zip https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip
+          curl -sSL -o aitmp/rife.zip https://github.com/nihui/rife-ncnn-vulkan/releases/download/20221029/rife-ncnn-vulkan-20221029-windows.zip
+          unzip -q aitmp/esr.zip -d aitmp/esr
+          unzip -q aitmp/rife.zip -d aitmp/rife
+          cp aitmp/esr/*.exe aitmp/esr/*.dll satr-ai/ 2>/dev/null || cp aitmp/esr/*.exe satr-ai/
+          cp aitmp/esr/models/realesr-animevideov3-x2.* aitmp/esr/models/realesrgan-x4plus.* satr-ai/models/
+          R=$(ls -d aitmp/rife/rife-ncnn-vulkan-*-windows)
+          cp "$R"/*.exe satr-ai/
+          cp "$R"/*.dll satr-ai/ 2>/dev/null || true
+          cp -r "$R"/rife-v4.6 satr-ai/
+          cp "$R"/LICENSE satr-ai/LICENSE-rife-ncnn-vulkan.txt
+          curl -sSL -o satr-ai/LICENSE-Real-ESRGAN.txt https://raw.githubusercontent.com/xinntao/Real-ESRGAN/master/LICENSE
+          test -f satr-ai/realesrgan-ncnn-vulkan.exe && test -f satr-ai/rife-ncnn-vulkan.exe && test -f satr-ai/rife-v4.6/flownet.bin
+          mkdir -p aibundle
+          (cd satr-ai && 7z a -tzip ../aibundle/satr-ai-windows.zip . >/dev/null)
+          ls -la aibundle/satr-ai-windows.zip
+
       - name: Smoke test (engine, presets, license client)
         shell: pwsh
         run: |
@@ -90,7 +112,9 @@ jobs:
           tag_name: v${{ env.APP_VERSION }}
           name: Satr Studio ${{ env.APP_VERSION }}
           make_latest: "true"
-          files: dist/SatrStudio.exe
+          files: |
+            dist/SatrStudio.exe
+            aibundle/satr-ai-windows.zip
           body: |
             سَطر · Satr Studio للويندوز
             - حمّل `SatrStudio.exe` وشغّله، ثم أدخل كود التفعيل SATR-XXXX-XXXX-XXXX.

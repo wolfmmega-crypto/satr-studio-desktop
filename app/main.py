@@ -139,6 +139,18 @@ async def analyze_clip(req: AnalyzeRequest):
     return await run_in_threadpool(analyze, f["path"], f["info"])
 
 
+@app.get("/api/ai")
+async def ai_status():
+    from . import ai_engine
+    return ai_engine.status()
+
+
+@app.post("/api/ai/install", dependencies=[Depends(require_license)])
+async def ai_install():
+    from . import ai_engine
+    return ai_engine.install()
+
+
 @app.post("/api/inspect")
 async def inspect(file: UploadFile = File(...)):
     """Read a video's specs for the file-check panel; the copy is deleted straight away."""

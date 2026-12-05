@@ -255,5 +255,5 @@
 
 /* smart auto-tune */
 .ai-box { margin-bottom: 1rem; }
-.ai-notes { margin-top: .6rem; display: grid; gap: .25rem; font-size: 13px; padding: .6rem .8rem; border-radius: 14px; background: rgba(127,127,127,.08); }
+.ai-notes:not(.hidden) { margin-top: .6rem; display: grid; gap: .25rem; font-size: 13px; padding: .6rem .8rem; border-radius: 14px; background: rgba(127,127,127,.08); }
 .ai-notes li::before { content: "✓ "; color: #16a34a; }
