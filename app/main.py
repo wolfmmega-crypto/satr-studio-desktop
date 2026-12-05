@@ -192,9 +192,10 @@ class ActivateBody(BaseModel):
 @app.get("/api/app")
 def app_info():
     info = licenses.info or licenses.fetch_info() or {}
-    purchase = info.get("purchase_url") or CONFIG["PURCHASE_URL"]
+    purchase = CONFIG["PURCHASE_URL"]  # the studio's buy popup: pay online or order on Instagram, then claim the code
+    insta = info.get("instagram_url") or CONFIG["INSTAGRAM_URL"]
     return {"name": CONFIG["APP_NAME"], "price": info.get("price_label") or CONFIG["PRICE_LABEL"],
-            "purchase_url": purchase, "contact_url": CONFIG["CONTACT_URL"] or purchase,
+            "purchase_url": purchase, "instagram_url": insta, "contact_url": CONFIG["CONTACT_URL"] or insta,
             "license": licenses.status()}
 
 

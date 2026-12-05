@@ -2,13 +2,8 @@
 module.exports = {
   content: ["./static/index.html", "./static/app.js"],
   theme: {
+    colors: require("./tw-colors.js"),
     extend: {
-      colors: {
-        void: "#07080c",
-        ice: { DEFAULT: "#7fe7ff", deep: "#38bdf8" },
-        iris: "#a78bfa",
-        abyss: "#2547d0",
-      },
       fontFamily: {
         sans: ["Readex", '"Segoe UI"', "Tahoma", "system-ui", "sans-serif"],
         mono: ['ui-monospace', '"Cascadia Mono"', "Consolas", "monospace"],

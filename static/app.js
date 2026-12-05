@@ -158,6 +158,7 @@
     $$(".app-name").forEach((e) => (e.textContent = S.app.name));
     $$(".price").forEach((e) => (e.textContent = S.app.price));
     $$(".buy-link").forEach((e) => (e.href = S.app.purchase_url));
+    $$(".ig-link").forEach((e) => (e.href = S.app.instagram_url));
     document.title = S.app.name;
     $("#actHwid").textContent = `ID ${S.app.license.hwid}`;
     renderLicense();

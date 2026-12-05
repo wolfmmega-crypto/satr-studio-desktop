@@ -15,10 +15,11 @@ DEFAULTS: dict = {
     # Satr admin API on Vercel (license checks)
     "API_BASE_URL": "https://satr-admin-teal.vercel.app",
     # Fallbacks only: the purchase link and price come from the admin's PURCHASE_URL / PRICE_LABEL
-    "PURCHASE_URL": "https://satr-studio-nine.vercel.app",
+    "PURCHASE_URL": "https://satr-studio-nine.vercel.app/#buy",
+    "INSTAGRAM_URL": "https://instagram.com/satr_kw",
     "CONTACT_URL": "",
     "APP_NAME": "سَطر · Satr Studio",
-    "PRICE_LABEL": "$5 / 1.5 د.ك",
+    "PRICE_LABEL": "1.5 د.ك",
     "OFFLINE_GRACE_DAYS": 3,
     "VERIFY_INTERVAL_MIN": 15,
     "tiktok": {

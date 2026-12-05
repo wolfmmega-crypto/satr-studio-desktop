@@ -6,6 +6,8 @@
   <title>سَطر · Satr Studio</title>
   <link rel="icon" href="/static/logo.svg" type="image/svg+xml" />
   <link rel="preload" href="/static/fonts/readex-pro-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <meta name="theme-color" content="#07080c" />
+  <script src="/static/theme.js"></script>
   <link rel="stylesheet" href="/static/app.css" />
 </head>
 <body class="min-h-screen">
@@ -36,7 +38,8 @@
       <header class="flex items-center gap-3">
         <img src="/static/logo.svg" alt="" class="h-9 w-9" />
         <span class="app-name text-sm font-medium text-white">سَطر · Satr Studio</span>
-        <button class="btn btn-sm ms-auto" data-open="activate"><svg class="ico"><use href="#i-key"/></svg>عندي كود تفعيل</button>
+        <span class="ms-auto"><div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div></span>
+        <button class="btn btn-sm" data-open="activate"><svg class="ico"><use href="#i-key"/></svg>عندي كود تفعيل</button>
       </header>
 
       <div class="rise mt-14 text-center">
@@ -49,7 +52,7 @@
         </p>
       </div>
 
-      <div class="mt-10 grid gap-5 md:grid-cols-3">
+      <div class="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <article class="lg rise overflow-hidden p-2.5" style="animation-delay:.08s">
           <div class="cmp aspect-[4/5] rounded-[22px]" data-cmp data-fps-demo>
             <img src="/static/showcase/detail_after.jpg" alt="بعد المعالجة: مدينة ليلية بتفاصيل حادة" draggable="false" />
@@ -87,6 +90,18 @@
             <p class="mt-1 text-xs leading-relaxed text-slate-400">لقطة ليلية مشوشة بعد Denoise ولون Gaming Vibrant.</p>
           </div>
         </article>
+        <article class="lg rise overflow-hidden p-2.5" style="animation-delay:.32s">
+          <div class="cmp aspect-[4/5] rounded-[22px]" data-cmp>
+            <img src="/static/showcase/game_after.jpg" alt="بعد المعالجة: لقطة لعبة سباق بألوان حيّة وتفاصيل حادة" draggable="false" />
+            <img class="top" src="/static/showcase/game_before.jpg" alt="قبل المعالجة: نفس اللقطة باهتة وضبابية" draggable="false" />
+            <span class="tag left-3">قبل</span><span class="tag right-3">بعد · Gaming</span>
+            <div class="handle"><div class="knob"><svg class="h-4 w-4"><use href="#i-arrows"/></svg></div></div>
+          </div>
+          <div class="px-3 pb-2 pt-3.5">
+            <h3 class="text-[15px] font-medium text-white">لقطات الألعاب</h3>
+            <p class="mt-1 text-xs leading-relaxed text-slate-400">تسجيل لعبة باهت وضبابي بعد قالب Gaming Vibrant والحدة: الـHUD والخطوط النيون أوضح.</p>
+          </div>
+        </article>
       </div>
 
       <div class="rise mt-12 flex flex-col items-center gap-4" style="animation-delay:.32s">
@@ -105,6 +120,7 @@
         <img src="/static/logo.svg" alt="" class="h-8 w-8" />
         <span class="app-name text-sm font-medium text-white">سَطر · Satr Studio</span>
         <div id="sysBadges" class="ms-auto flex flex-wrap items-center gap-2"></div>
+        <div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div>
         <span id="licChip" class="chip chip-ok hidden"></span>
         <button id="btnRefreshSys" class="btn-icon" title="إعادة فحص FFmpeg و NVENC" aria-label="إعادة الفحص"><svg class="ico"><use href="#i-refresh"/></svg></button>
         <button class="btn-icon" data-open="settings" title="الإعدادات" aria-label="الإعدادات"><svg class="ico"><use href="#i-gear"/></svg></button>
@@ -341,7 +357,8 @@
       <p id="actErr" class="mt-2 min-h-[1.2em] text-xs text-rose-300"></p>
       <button id="actBtn" class="btn-cta mt-2 w-full" type="submit">تفعيل</button>
       <div class="mt-5 flex items-center justify-between text-xs text-slate-400">
-        <a class="buy-link text-ice hover:underline" href="#" target="_blank" rel="noopener">ما عندك كود؟ اشترك بـ <span class="price" dir="ltr">$5</span></a>
+        <a class="buy-link text-ice hover:underline" href="#" target="_blank" rel="noopener">ما عندك كود؟ اشترك بـ <span class="price" dir="ltr">1.5 د.ك</span></a>
+        <span class="text-slate-500">·</span> <a class="ig-link text-slate-300 hover:text-white" href="#" target="_blank" rel="noopener">إنستغرام <span dir="ltr">@satr_kw</span></a>
         <span dir="ltr" class="font-mono" id="actHwid"></span>
       </div>
       <p class="mt-3 text-[11px] leading-relaxed text-slate-500">الكود يُربط بهذا الجهاز فقط. لنقله لجهاز آخر تواصل مع الدعم.</p>
