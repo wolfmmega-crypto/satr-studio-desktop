@@ -102,8 +102,9 @@ ERRORS_AR = {
     "rate_limited": "محاولات كثيرة. انتظر دقائق ثم حاول مرة أخرى",
     "offline": "تعذر الاتصال بسيرفر سَطر. تأكد من الإنترنت",
     "needs_online_check": "يحتاج البرنامج اتصال إنترنت للتحقق من الاشتراك",
+    "tier_mobile": "هذا كود باقة الجوال، يشتغل في استوديو الجوال فقط. تطبيق الويندوز ضمن باقة الكمبيوتر أو الباقة الشاملة",
 }
-LOCKING = {"invalid_key", "suspended", "expired", "trial_used", "device_reset", "bad_device"}
+LOCKING = {"invalid_key", "suspended", "expired", "trial_used", "device_reset", "bad_device", "tier_mobile"}
 
 
 class LicenseError(Exception):
