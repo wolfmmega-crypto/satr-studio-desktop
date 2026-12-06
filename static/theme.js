@@ -1,7 +1,7 @@
 // Applies the saved theme before first paint (load in <head>), then wires every .theme-pick control.
 (function () {
   var KEY = "satr.theme", THEMES = ["dark", "sand", "light"];
-  var BG = { dark: "#07080c", sand: "#EDE0C6", light: "#fafaf7" };
+  var BG = { dark: "#0f0f0d", sand: "#EDE0C6", light: "#fafaf7" };
   function get() { try { var t = localStorage.getItem(KEY); return THEMES.indexOf(t) >= 0 ? t : "dark"; } catch (e) { return "dark"; } }
   function apply(t) {
     document.documentElement.setAttribute("data-theme", t);

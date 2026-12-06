@@ -31,6 +31,14 @@
       <symbol id="i-tiktok" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></symbol>
       <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3l9.5 17h-19z" stroke-linejoin="round"/><path d="M12 10v4M12 17.5v.01"/></symbol>
       <symbol id="i-arrows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></symbol>
+      <symbol id="i-maximize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+      <symbol id="i-focus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7M5 11l9 9"/></symbol>
+      <symbol id="i-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2A5.6 5.6 0 0 0 22 10.8C22 6 17.5 2 12 2z"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
     </defs>
   </svg>
 
@@ -159,9 +167,9 @@
           </span>
         </label>
         <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
-          <button type="button" class="btn btn-sm" id="btnFolder">📁 مجلد صور أو فيديوهات كامل</button>
+          <button type="button" class="btn btn-sm" id="btnFolder"><svg class="ico"><use href="#i-folder"/></svg>اختر مجلداً كاملاً</button>
           <input id="folderInput" type="file" webkitdirectory multiple class="hidden" />
-          <span class="hint !mt-0">وضع الصور: نفس أدوات الجودة (بريزم، حدة ذكية، إزالة تشويش، قوالب الألوان) والصورة تحافظ على مقاسها.</span>
+          <span class="hint !mt-0">الصور تمر بنفس الأدوات وتحتفظ بمقاسها الأصلي.</span>
         </div>
 
         <!-- live preview -->
@@ -249,43 +257,43 @@
           <div class="lg p-5">
             <h2 class="h-title mb-4">الضبط</h2>
             <div class="ai-box">
-              <button type="button" class="btn-cta w-full" id="btnAuto">✨ ضبط تلقائي ذكي</button>
-              <p class="hint mt-1">يحلل مقطعك (التشويش، الإضاءة، الألوان، الفريمات) ويختار أفضل إعدادات لتيك توك.</p>
+              <button type="button" class="btn-cta w-full" id="btnAuto"><svg class="ico"><use href="#i-sliders"/></svg>اضبطها على مقطعي</button>
+              <p class="hint mt-1">نقرأ التشويش والإضاءة والألوان والفريمات في مقطعك، ونختار الإعدادات المناسبة له.</p>
               <ul id="autoNotes" class="ai-notes hidden"></ul>
             </div>
             <div class="field">
-              <label>تحسين بضغطة <span class="en">One-tap Enhance</span></label>
+              <label>تحسينات سريعة <span class="en">Quick fixes</span></label>
               <div class="quick-fx" id="quickFx">
-                <button type="button" data-fx="upscale"><i>💎</i><b>رفع الدقة</b><span>AI Upscale</span></button>
-                <button type="button" data-fx="sharpen"><i>✨</i><b>حدة ذكية</b><span>Smart Sharpen</span></button>
-                <button type="button" data-fx="denoise"><i>🧽</i><b>إزالة التشويش</b><span>Denoise</span></button>
-                <button type="button" data-fx="smooth"><i>🪶</i><b>نعومة 60</b><span>Frame Smoothing</span></button>
-                <button type="button" data-fx="grade"><i>🎨</i><b>تلوين سينمائي</b><span>Color Grade</span></button>
-                <button type="button" data-fx="all"><i>🚀</i><b>الكل</b><span>Max Quality</span></button>
+                <button type="button" data-fx="upscale"><i><svg class="h-[18px] w-[18px]"><use href="#i-maximize"/></svg></i><b>رفع الدقة</b><span>Upscale</span></button>
+                <button type="button" data-fx="sharpen"><i><svg class="h-[18px] w-[18px]"><use href="#i-focus"/></svg></i><b>حدة متوازنة</b><span>Sharpen</span></button>
+                <button type="button" data-fx="denoise"><i><svg class="h-[18px] w-[18px]"><use href="#i-eraser"/></svg></i><b>تنظيف التشويش</b><span>Denoise</span></button>
+                <button type="button" data-fx="smooth"><i><svg class="h-[18px] w-[18px]"><use href="#i-film"/></svg></i><b>حركة 60</b><span>Smooth 60</span></button>
+                <button type="button" data-fx="grade"><i><svg class="h-[18px] w-[18px]"><use href="#i-palette"/></svg></i><b>لون سينمائي</b><span>Grade</span></button>
+                <button type="button" data-fx="all"><i><svg class="h-[18px] w-[18px]"><use href="#i-layers"/></svg></i><b>كلها معاً</b><span>All on</span></button>
               </div>
-              <p class="hint mt-1">كل زر يشغّل ويطفي. تقدر تضبط كل وحدة بالتفصيل تحت.</p>
+              <p class="hint mt-1">ضغطة تشغّل، وضغطة ثانية تطفي. التفاصيل الدقيقة في الأسفل.</p>
             </div>
             <div class="field ai-model">
-              <label>محركات سَطر الفاخرة <span class="en">Prism · Silk</span></label>
+              <label>محركات سَطر <span class="en">Prism · Silk</span></label>
               <div id="aiInstall" class="hidden">
-                <button type="button" class="btn btn-sm w-full" id="btnAiInstall">⬇️ نزّل محركات بريزم وسِلك الحين (~58MB، مرة وحدة)</button>
-                <p class="hint mt-1">أو اختر بريزم أو سِلك مباشرة: تتنزّل تلقائياً مع أول معالجة.</p>
+                <button type="button" class="btn btn-sm w-full" id="btnAiInstall"><svg class="ico"><use href="#i-download"/></svg>نزّل محركات بريزم وسِلك (58MB، مرة واحدة)</button>
+                <p class="hint mt-1">أو اخترهما مباشرة، وتنزل المحركات مع أول معالجة.</p>
                 <p class="hint mt-1" id="aiInstallState"></p>
               </div>
               <div id="aiControls">
-                <span class="label">💎 بريزم · Prism — وضوح وتفاصيل حقيقية</span>
+                <span class="label">بريزم <span class="en">Prism</span> · يعيد بناء التفاصيل الدقيقة</span>
                 <div class="seg" data-seg="ai_upscale">
                   <button data-v="off">بدون</button>
                   <button data-v="fast">بريزم</button>
                   <button data-v="quality">بريزم ألترا</button>
                 </div>
-                <span class="label mt-3 block">🪶 سِلك · Silk — نعومة حركة فاخرة بدل MCI</span>
+                <span class="label mt-3 block">سِلك <span class="en">Silk</span> · يرسم فريمات وسطية للحركة السريعة</span>
                 <div class="seg" data-seg="silk">
                   <button data-v="off">بدون</button>
                   <button data-v="silk">سِلك</button>
                   <button data-v="ultra">سِلك ألترا</button>
                 </div>
-                <p class="hint mt-1">حصرياً في سَطر: يشتغلون على كرت الشاشة (NVIDIA أو AMD أو Intel). أبطأ من العادي لأنهم يعيدون بناء كل فريم: "بريزم ألترا" ممكن ياخذ دقايق لكل 10 ثواني، فهو أحسن للمقاطع القصيرة.</p>
+                <p class="hint mt-1">يعملان على كرت الشاشة (NVIDIA أو AMD أو Intel) ويعيدان بناء كل فريم، لذلك يأخذان وقتاً أطول. بريزم ألترا قد يحتاج دقائق لكل عشر ثوانٍ، فاحفظه للمقاطع القصيرة.</p>
               </div>
             </div>
             <div class="space-y-4">
@@ -320,7 +328,7 @@
                 <p class="hint">0 = إيقاف · 25 خفيف · 50 متوسط · 80+ قوي</p>
               </div>
               <div class="field">
-                <label class="toggle mb-2"><input type="checkbox" data-s="smart_sharpen" /><span class="sw"></span>حدة ذكية <span class="en">Smart Sharpen (CAS)</span></label>
+                <label class="toggle mb-2"><input type="checkbox" data-s="smart_sharpen" /><span class="sw"></span>حدة متوازنة <span class="en">Adaptive sharpen</span></label>
                 <label>الحدة <span class="en">Sharpen</span> <output data-o="sharpen"></output></label>
                 <input type="range" min="0" max="1.5" step="0.05" data-s="sharpen" class="range" />
               </div>
@@ -341,7 +349,7 @@
                 <div class="flex items-center gap-2">
                   <button type="button" class="btn btn-sm" id="lutPick">اختر ملف LUT</button>
                   <span id="lutName" class="hint truncate">بدون</span>
-                  <button type="button" class="btn btn-sm hidden" id="lutClear" aria-label="شيل الـLUT">✕</button>
+                  <button type="button" class="btn btn-sm hidden" id="lutClear" aria-label="شيل الـLUT"><svg class="ico"><use href="#i-x"/></svg></button>
                 </div>
                 <input type="file" id="lutInput" accept=".cube" class="hidden" />
               </div>

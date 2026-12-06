@@ -74,9 +74,9 @@
   }
   function renderReport(box, items, sizeText) {
     const bad = items.filter((i) => i.ok !== "ok").length;
-    const icon = { ok: "✅", warn: "⚠️", bad: "❌" };
-    box.innerHTML = `<p class="chk-verdict ${bad ? "warn" : "ok"}">${bad ? `فيه ${bad} ملاحظة قبل الرفع` : "جاهز لتيك توك ✅"}${sizeText ? ` · <span dir="ltr">${sizeText}</span>` : ""}</p>` +
-      `<ul class="chk-list">${items.map((i) => `<li><span>${icon[i.ok]}</span><b>${i.k}</b><span dir="ltr">${i.v}</span>${i.tip ? `<em>${i.tip}</em>` : ""}</li>`).join("")}</ul>`;
+    const mark = { ok: '<i class="mk mk-ok"></i>', warn: '<i class="mk mk-warn"></i>', bad: '<i class="mk mk-bad"></i>' };
+    box.innerHTML = `<p class="chk-verdict ${bad ? "warn" : "ok"}">${bad ? `فيه ${bad} ملاحظة قبل الرفع` : "جاهز للرفع على تيك توك"}${sizeText ? ` · <span dir="ltr">${sizeText}</span>` : ""}</p>` +
+      `<ul class="chk-list">${items.map((i) => `<li><span>${mark[i.ok]}</span><b>${i.k}</b><span dir="ltr">${i.v}</span>${i.tip ? `<em>${i.tip}</em>` : ""}</li>`).join("")}</ul>`;
   }
   
   function toast(msg, type = "info") {
@@ -422,7 +422,7 @@
       S.settings.preset = "custom";
       syncForm();
       settingsChanged(id);
-      if (turnOn && (id === "upscale" || id === "smooth" || id === "all")) toast("💎 بريزم / 🪶 سِلك يشتغلون على كرت الشاشة. لو المحركات مو منزّلة، تتنزّل تلقائياً مع أول معالجة", "info");
+      if (turnOn && (id === "upscale" || id === "smooth" || id === "all")) toast("بريزم وسِلك يعملان على كرت الشاشة. إن لم تكن المحركات منزّلة، تنزل مع أول معالجة", "info");
     });
   }
 
@@ -465,9 +465,9 @@
         const ul = $("#autoNotes");
         ul.innerHTML = d.notes.map((n) => `<li>${n}</li>`).join("");
         ul.classList.remove("hidden");
-        toast("ضبطنا الإعدادات على مقطعك ✨", "info");
+        toast("ضبطنا الإعدادات على مقطعك", "info");
       } catch (x) { toast(`ما قدرت أحلل المقطع ${x.message || ""}`, "bad"); }
-      finally { b.disabled = false; b.textContent = "✨ ضبط تلقائي ذكي"; }
+      finally { b.disabled = false; b.innerHTML = '<svg class="ico"><use href="#i-sliders"/></svg>اضبطها على مقطعي'; }
     });
     // AI engine (Real-ESRGAN + RIFE): download once, then the controls show
     const aiRefresh = async () => {
@@ -479,7 +479,7 @@
         $("#btnAiInstall").disabled = busyAi;
         $("#aiInstallState").textContent = busyAi ? `جاري التنزيل… ${st.progress}%` : st.status === "error" ? `فشل: ${st.error}` : "";
         if (busyAi) setTimeout(aiRefresh, 1000);
-        else if (st.installed && st.status === "done") toast("محركات بريزم وسِلك جاهزة 💎", "info");
+        else if (st.installed && st.status === "done") toast("محركات بريزم وسِلك جاهزة", "info");
       } catch { /* offline */ }
     };
     $("#btnAiInstall").addEventListener("click", async () => {
@@ -551,12 +551,12 @@
   function imageCard(f, sel) {
     const i = f.info, v = i.video, [tw, th] = imageTarget(v), s = S.settings;
     const ext = /\.jpe?g$/i.test(f.name) ? "JPG" : "PNG";
-    const fx = [(s.ai_upscale || "off") !== "off" && (s.ai_upscale === "quality" ? "💎 بريزم ألترا ×4" : "💎 بريزم ×2"), s.smart_sharpen && "✨ حدة ذكية",
-      (s.denoise_level ?? 0) > 0 && `🧽 تشويش ${s.denoise_level}`, s.color_preset && s.color_preset !== "none" && `🎨 ${LOOKS.find((l) => l.id === s.color_preset)?.name || s.color_preset}`, s.lut_id && "LUT"].filter(Boolean);
+    const fx = [(s.ai_upscale || "off") !== "off" && (s.ai_upscale === "quality" ? "بريزم ألترا ×4" : "بريزم ×2"), s.smart_sharpen && "حدة متوازنة",
+      (s.denoise_level ?? 0) > 0 && `تنظيف ${s.denoise_level}`, s.color_preset && s.color_preset !== "none" && `${LOOKS.find((l) => l.id === s.color_preset)?.name || s.color_preset}`, s.lut_id && "LUT"].filter(Boolean);
     const row = (label, src, dst, up) => `<dt>${label}</dt><dd>${src}</dd><span class="text-slate-600">←</span><dd class="${up ? "up" : ""}">${dst}</dd>`;
     return `
       <div class="group flex gap-4 px-5 py-4 transition-opacity ${sel ? "" : "opacity-50"}">
-        <input type="checkbox" class="mt-1 h-4 w-4 shrink-0 accent-cyan-300" data-sel="${f.id}" ${sel ? "checked" : ""} aria-label="تحديد"/>
+        <input type="checkbox" class="mt-1 h-4 w-4 shrink-0 accent-[#decca0]" data-sel="${f.id}" ${sel ? "checked" : ""} aria-label="تحديد"/>
         <button class="relative hidden h-24 w-24 shrink-0 overflow-hidden rounded-2xl sm:block border border-white/10 bg-black" data-preview="${f.id}" title="معاينة قبل وبعد">
           <img src="${f.blobUrl}" alt="" class="h-full w-full object-cover" />
           <span class="absolute inset-0 grid place-items-center bg-black/40 text-white opacity-0 transition-opacity group-hover:opacity-100">${icon("eye", "h-5 w-5")}</span>
@@ -565,7 +565,7 @@
           <div class="flex items-start gap-2">
             <div class="min-w-0">
               <div class="truncate text-sm font-medium text-white" dir="auto" title="${esc(f.name)}">${esc(f.name)}</div>
-              <div class="mt-0.5 font-mono text-[11px] text-slate-400" dir="ltr">🖼️ ${fmtBytes(i.size)} · ${v.width}×${v.height}</div>
+              <div class="mt-0.5 font-mono text-[11px] text-slate-400" dir="ltr">${icon("image", "inline h-3.5 w-3.5 align-[-2px]")} ${fmtBytes(i.size)} · ${v.width}×${v.height}</div>
             </div>
             <button class="btn btn-sm ms-auto shrink-0" data-preview="${f.id}">${icon("eye")}معاينة</button>
             <button class="btn-icon shrink-0" data-remove="${f.id}" title="إزالة">${icon("x")}</button>
@@ -575,7 +575,7 @@
             ${row("الدقة", `${v.width}×${v.height}`, `${tw}×${th}`, tw > v.width)}
             ${row("الصيغة", esc(codecName(v.codec)), ext, false)}
           </dl>
-          <div class="mt-3 flex flex-wrap gap-1.5">${fx.length ? fx.map((t) => `<span class="chip">${esc(t)}</span>`).join("") : `<span class="chip chip-warn">اختر تحسين من "تحسين بضغطة"</span>`}</div>
+          <div class="mt-3 flex flex-wrap gap-1.5">${fx.length ? fx.map((t) => `<span class="chip">${esc(t)}</span>`).join("") : `<span class="chip chip-warn">لم تختر أي تحسين بعد</span>`}</div>
         </div>
       </div>`;
   }
@@ -627,7 +627,7 @@
       const row = (label, src, dst, up) => `<dt>${label}</dt><dd>${src}</dd><span class="text-slate-600">←</span><dd class="${up ? "up" : ""}">${dst}</dd>`;
       return `
       <div class="group flex gap-4 px-5 py-4 transition-opacity ${sel ? "" : "opacity-50"}">
-        <input type="checkbox" class="mt-1 h-4 w-4 shrink-0 accent-cyan-300" data-sel="${f.id}" ${sel ? "checked" : ""} aria-label="تحديد"/>
+        <input type="checkbox" class="mt-1 h-4 w-4 shrink-0 accent-[#decca0]" data-sel="${f.id}" ${sel ? "checked" : ""} aria-label="تحديد"/>
         <button class="relative hidden h-36 w-20 shrink-0 overflow-hidden rounded-2xl sm:block border border-white/10 bg-black" data-preview="${f.id}" title="معاينة حية">
           <video src="${f.blobUrl}#t=0.5" muted preload="metadata" class="h-full w-full object-contain"></video>
           <span class="absolute inset-0 grid place-items-center bg-black/40 text-white opacity-0 transition-opacity group-hover:opacity-100">${icon("eye", "h-5 w-5")}</span>
@@ -1075,7 +1075,7 @@
           await new Promise((r) => setTimeout(r, 30000));
           const st = await api("/api/update/state");
           if (st.status === "ready") { dot.classList.remove("hidden"); btn.title = `تحديث ${st.version} جاهز: يتركب لما تسكّر البرنامج (أو اضغط للتحديث الحين)`;
-            toast(`تحديث ${st.version} جاهز ✨ يتركب تلقائياً لما تسكّر البرنامج`, "info"); return; }
+            toast(`النسخة ${st.version} جاهزة، وتُثبَّت تلقائياً عند إغلاق البرنامج`, "info"); return; }
         }
       } catch { /* offline: the button still works later */ }
     })();

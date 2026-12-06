@@ -168,23 +168,23 @@ def prepare(job: dict, s, work: Path, procs: dict, emit) -> dict:
 
     # 2) Real-ESRGAN
     if model and min(v["width"], v["height"]) < 2160:
-        job["stage"] = "💎 بريزم يعيد بناء التفاصيل"
+        job["stage"] = "بريزم يعيد بناء التفاصيل"
         name, scale = model
         _run([str(ESRGAN), "-i", str(raw), "-o", str(up), "-n", name, "-s", str(scale),
               "-m", str(AI_DIR / "models"), "-f", "jpg"], job, procs, up, frames, 10, 60 if s.silk != "off" else 90, emit)
         shutil.rmtree(raw, ignore_errors=True)
         w, h = w * scale, h * scale
         cur = up
-        notes.append(f"💎 {'بريزم' if scale == 2 else 'بريزم ألترا'} ×{scale}")
+        notes.append(f"{'بريزم' if scale == 2 else 'بريزم ألترا'} ×{scale}")
 
     # 3) RIFE
     fps = src_fps
     if s.silk != "off":
-        job["stage"] = "🪶 سِلك يولّد الفريمات"
+        job["stage"] = "سِلك يرسم الفريمات الوسطية"
         _run([str(RIFE), "-i", str(cur), "-o", str(mid), "-m", str(SILK_MODELS[s.silk]), "-f", "jpg"],
              job, procs, mid, frames * 2, 60 if model else 10, 90, emit)
         shutil.rmtree(cur, ignore_errors=True)
         cur, fps = mid, src_fps * 2
-        notes.append(f"🪶 {'سِلك ألترا' if s.silk == 'ultra' else 'سِلك'} {src_fps:g} → {fps:g} فريم")
+        notes.append(f"{'سِلك ألترا' if s.silk == 'ultra' else 'سِلك'} {src_fps:g} → {fps:g} فريم")
     job["stage"] = "الترميز"
     return {"pattern": str(cur / "%08d.jpg"), "fps": fps, "width": w, "height": h, "notes": notes}

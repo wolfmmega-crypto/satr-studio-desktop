@@ -171,7 +171,7 @@ class JobManager:
         if s.ai_upscale != "off" or s.silk != "off":
             from . import ai_engine
             if not ai_engine.installed():  # first use: fetch the engines inside the job, no extra step for the user
-                job["stage"] = "⬇️ تنزيل محركات بريزم وسِلك (مرة وحدة)…"
+                job["stage"] = "تنزيل محركات بريزم وسِلك (مرة واحدة)"
                 self._emit(job)
                 ai_engine._install()
                 if not ai_engine.installed():

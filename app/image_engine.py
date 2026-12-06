@@ -81,7 +81,7 @@ def process(job: dict, s, out: Path, work: Path, procs: dict, emit) -> list[str]
     target = target_size(w, h, s)
     if target:
         if not ai_engine.installed():
-            job["stage"] = "⬇️ تنزيل محركات بريزم (مرة وحدة)…"
+            job["stage"] = "تنزيل محركات بريزم (مرة واحدة)"
             emit(job)
             ai_engine._install()
             if not ai_engine.installed():
@@ -95,15 +95,15 @@ def process(job: dict, s, out: Path, work: Path, procs: dict, emit) -> list[str]
             ai_engine._run([toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", src,
                             "-vf", f"scale={max(2, int(w * k))}:{max(2, int(h * k))}:flags=lanczos",
                             "-frames:v", "1", inp], job, procs)
-        job["stage"] = "💎 بريزم يعيد بناء التفاصيل"
+        job["stage"] = "بريزم يعيد بناء التفاصيل"
         job["progress"] = 15.0
         emit(job)
         up = work / "up.png"
         ai_engine._run([str(ai_engine.ESRGAN), "-i", inp, "-o", str(up), "-n", "realesrgan-x4plus", "-s", "4",
                         "-m", str(ai_engine.AI_DIR / "models"), "-f", "png"], job, procs)
         src = str(up)
-        notes.append(f"💎 {'بريزم ألترا ×4' if s.ai_upscale == 'quality' else 'بريزم ×2'}: {w}x{h} → {target[0]}x{target[1]}")
-    job["stage"] = "🎨 تحسين الصورة"
+        notes.append(f"{'بريزم ألترا ×4' if s.ai_upscale == 'quality' else 'بريزم ×2'}: {w}x{h} → {target[0]}x{target[1]}")
+    job["stage"] = "تحسين الصورة"
     job["progress"] = 80.0
     emit(job)
     ext = out.suffix.lower()

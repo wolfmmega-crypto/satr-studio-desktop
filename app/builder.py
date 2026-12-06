@@ -111,7 +111,7 @@ def look_filters(s: Settings, notes: list[str]) -> list[str]:
             post.append("cas=strength=0.75")
         else:
             post.append("unsharp=5:5:0.9:3:3:0.0")
-        notes.append("حدة ذكية: تفاصيل أوضح بدون هالات")
+        notes.append("حدة متوازنة (CAS)")
     elif s.sharpen > 0:
         post.append(f"unsharp=5:5:{s.sharpen:.2f}:5:5:0.0")
     return post

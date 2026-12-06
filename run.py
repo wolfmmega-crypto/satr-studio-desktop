@@ -57,10 +57,10 @@ def wait_ready(url: str, timeout: float = 30) -> bool:
 
 
 SPLASH = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>
-html,body{margin:0;height:100%;background:#07080c;color:#e2e8f0;font-family:'Segoe UI',Tahoma,sans-serif;display:grid;place-items:center}
+html,body{margin:0;height:100%;background:#0f0f0d;color:#e2e8f0;font-family:'Segoe UI',Tahoma,sans-serif;display:grid;place-items:center}
 .b{text-align:center}.t{font-size:30px;font-weight:600;letter-spacing:.5px}.s{margin-top:8px;font-size:13px;color:#94a3b8}
 .bar{margin:22px auto 0;width:180px;height:3px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}
-.bar i{display:block;height:100%;width:40%;border-radius:9px;background:linear-gradient(90deg,#7fe7ff,#a78bfa);animation:m 1s ease-in-out infinite alternate}
+.bar i{display:block;height:100%;width:40%;border-radius:9px;background:linear-gradient(90deg,#decca0,#decca0);animation:m 1s ease-in-out infinite alternate}
 @keyframes m{from{transform:translateX(-30%)}to{transform:translateX(180%)}}</style></head>
 <body><div class="b"><div class="t">سَطر</div><div class="s">Satr Studio</div><div class="bar"><i></i></div></div></body></html>"""
 
@@ -90,7 +90,7 @@ def main() -> None:
 
             # the window opens at once with a splash; the studio loads into it as soon as the engine answers
             win = webview.create_window(TITLE, html=SPLASH, width=1440, height=900, min_size=(1024, 680),
-                                        background_color="#07080c")
+                                        background_color="#0f0f0d")
 
             def boot() -> None:
                 wait_ready(url)
@@ -109,7 +109,7 @@ def main() -> None:
     import webbrowser
 
     webbrowser.open(url)
-    print(f"  ➜ {url}   (Ctrl+C to stop)")
+    print(f"  -> {url}   (Ctrl+C to stop)")
     try:
         while True:
             time.sleep(3600)
