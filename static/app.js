@@ -158,6 +158,23 @@
     Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto", src });
     v.setAttribute("aria-label", "بعد المعالجة");
     v.addEventListener("loadeddata", () => {
+      // a real original next to the file (demo-gameplay-before.mp4) wins over the simulated one
+      const raw = document.createElement("video");
+      Object.assign(raw, { muted: true, loop: true, playsInline: true, preload: "auto", src: src.replace(/\.mp4$/, "-before.mp4"), className: "top" });
+      raw.setAttribute("aria-label", "قبل المعالجة");
+      raw.addEventListener("loadeddata", () => {
+        base.replaceWith(v); topImg.replaceWith(raw); v.currentTime = 0; raw.currentTime = 0;
+        const sync = () => { if (Math.abs(raw.currentTime - v.currentTime) > 0.06) raw.currentTime = v.currentTime; };
+        v.addEventListener("play", () => { sync(); raw.play().catch(() => {}); });
+        v.addEventListener("seeked", sync);
+        setInterval(() => { if (!v.paused) sync(); }, 500);
+        new IntersectionObserver(([en]) => { if (en.isIntersecting) { v.play().catch(() => {}); raw.play().catch(() => {}); } else { v.pause(); raw.pause(); } }, { threshold: 0.15 }).observe(el);
+        v.play().catch(() => {});
+      }, { once: true });
+      raw.addEventListener("error", () => simulate(), { once: true });
+      raw.load();
+    }, { once: true });
+    const simulate = () => {
       const cv = document.createElement("canvas"), small = document.createElement("canvas");
       cv.className = "top"; cv.setAttribute("aria-label", "قبل المعالجة");
       base.replaceWith(v); topImg.replaceWith(cv);
@@ -182,7 +199,7 @@
       };
       requestAnimationFrame(draw);
       v.play().catch(() => {});
-    }, { once: true });
+    };
     v.load();
   }
 
