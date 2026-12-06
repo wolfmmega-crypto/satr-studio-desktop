@@ -361,6 +361,7 @@
       const [k, vals] = el.dataset.show.split("=");
       el.classList.toggle("hidden", !vals.split("|").includes(String(s[k])));
     });
+    renderFx();
     $("#postBox").classList.toggle("hidden", !s.auto_post);
     $("#capCount").textContent = `${(s.caption || "").length} / 2200`;
 
@@ -394,7 +395,39 @@
     settingsChanged(k);
   }
 
+  // one-tap enhance: each button switches a real pipeline on or off (the same settings the detailed controls use)
+  const FX = {
+    upscale: { on: (s) => (s.ai_upscale || "off") !== "off", set: (v) => ({ ai_upscale: v ? "fast" : "off" }) },
+    sharpen: { on: (s) => !!s.smart_sharpen, set: (v) => ({ smart_sharpen: v }) },
+    denoise: { on: (s) => (s.denoise_level ?? 0) >= 35, set: (v) => ({ denoise_level: v ? 50 : 0 }) },
+    smooth: { on: (s) => (s.silk || "off") !== "off", set: (v) => ({ silk: v ? "silk" : "off" }) },
+    grade: { on: (s) => s.color_preset === "teal_orange", set: (v) => ({ color_preset: v ? "teal_orange" : "none" }) },
+  };
+  function renderFx() {
+    const s = S.settings;
+    $$("#quickFx [data-fx]").forEach((b) => {
+      const id = b.dataset.fx;
+      b.classList.toggle("on", id === "all" ? Object.values(FX).every((f) => f.on(s)) : FX[id].on(s));
+    });
+  }
+  function bindFx() {
+    $("#quickFx").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fx]");
+      if (!b) return;
+      const id = b.dataset.fx, s = S.settings;
+      const list = id === "all" ? Object.keys(FX) : [id];
+      const turnOn = id === "all" ? !Object.values(FX).every((f) => f.on(s)) : !FX[id].on(s);
+      for (const k of list) Object.assign(S.settings, FX[k].set(turnOn));
+      if (turnOn && (id === "smooth" || id === "all") && S.settings.fps < 60) S.settings.fps = 60;
+      S.settings.preset = "custom";
+      syncForm();
+      settingsChanged(id);
+      if (turnOn && (id === "upscale" || id === "smooth" || id === "all")) toast("💎 بريزم / 🪶 سِلك يشتغلون على كرت الشاشة. لو المحركات مو منزّلة، تتنزّل تلقائياً مع أول معالجة", "info");
+    });
+  }
+
   function bindForm() {
+    bindFx();
     $$("[data-s]").forEach((el) => {
       el.addEventListener("input", () => {
         let v;
@@ -441,7 +474,7 @@
       try {
         const st = await (await fetch("/api/ai")).json();
         $("#aiInstall").classList.toggle("hidden", st.installed);
-        $("#aiControls").classList.toggle("hidden", !st.installed);
+        $("#aiControls").classList.remove("hidden"); // always there: picking one installs the engines on first use
         const busyAi = ["downloading", "installing"].includes(st.status);
         $("#btnAiInstall").disabled = busyAi;
         $("#aiInstallState").textContent = busyAi ? `جاري التنزيل… ${st.progress}%` : st.status === "error" ? `فشل: ${st.error}` : "";
@@ -509,6 +542,44 @@
   }
 
   // ===================================================== expected output
+  // image mode: a photo keeps its shape; Prism makes it 2x / 4x bigger (max 8192 px)
+  function imageTarget(v) {
+    const f = { fast: 2, quality: 4 }[S.settings.ai_upscale] || 1;
+    const k = Math.min(f, 8192 / Math.max(v.width, v.height));
+    return f === 1 ? [v.width, v.height] : [Math.floor((v.width * k) / 2) * 2, Math.floor((v.height * k) / 2) * 2];
+  }
+  function imageCard(f, sel) {
+    const i = f.info, v = i.video, [tw, th] = imageTarget(v), s = S.settings;
+    const ext = /\.jpe?g$/i.test(f.name) ? "JPG" : "PNG";
+    const fx = [(s.ai_upscale || "off") !== "off" && (s.ai_upscale === "quality" ? "💎 بريزم ألترا ×4" : "💎 بريزم ×2"), s.smart_sharpen && "✨ حدة ذكية",
+      (s.denoise_level ?? 0) > 0 && `🧽 تشويش ${s.denoise_level}`, s.color_preset && s.color_preset !== "none" && `🎨 ${LOOKS.find((l) => l.id === s.color_preset)?.name || s.color_preset}`, s.lut_id && "LUT"].filter(Boolean);
+    const row = (label, src, dst, up) => `<dt>${label}</dt><dd>${src}</dd><span class="text-slate-600">←</span><dd class="${up ? "up" : ""}">${dst}</dd>`;
+    return `
+      <div class="group flex gap-4 px-5 py-4 transition-opacity ${sel ? "" : "opacity-50"}">
+        <input type="checkbox" class="mt-1 h-4 w-4 shrink-0 accent-cyan-300" data-sel="${f.id}" ${sel ? "checked" : ""} aria-label="تحديد"/>
+        <button class="relative hidden h-24 w-24 shrink-0 overflow-hidden rounded-2xl sm:block border border-white/10 bg-black" data-preview="${f.id}" title="معاينة قبل وبعد">
+          <img src="${f.blobUrl}" alt="" class="h-full w-full object-cover" />
+          <span class="absolute inset-0 grid place-items-center bg-black/40 text-white opacity-0 transition-opacity group-hover:opacity-100">${icon("eye", "h-5 w-5")}</span>
+        </button>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-start gap-2">
+            <div class="min-w-0">
+              <div class="truncate text-sm font-medium text-white" dir="auto" title="${esc(f.name)}">${esc(f.name)}</div>
+              <div class="mt-0.5 font-mono text-[11px] text-slate-400" dir="ltr">🖼️ ${fmtBytes(i.size)} · ${v.width}×${v.height}</div>
+            </div>
+            <button class="btn btn-sm ms-auto shrink-0" data-preview="${f.id}">${icon("eye")}معاينة</button>
+            <button class="btn-icon shrink-0" data-remove="${f.id}" title="إزالة">${icon("x")}</button>
+          </div>
+          <dl class="spec mt-3">
+            <span></span><span class="text-right text-[11px] text-slate-500">الأصلي</span><span></span><span class="text-right text-[11px] text-slate-500">الناتج</span>
+            ${row("الدقة", `${v.width}×${v.height}`, `${tw}×${th}`, tw > v.width)}
+            ${row("الصيغة", esc(codecName(v.codec)), ext, false)}
+          </dl>
+          <div class="mt-3 flex flex-wrap gap-1.5">${fx.length ? fx.map((t) => `<span class="chip">${esc(t)}</span>`).join("") : `<span class="chip chip-warn">اختر تحسين من "تحسين بضغطة"</span>`}</div>
+        </div>
+      </div>`;
+  }
+
   function expected(info) {
     const s = S.settings, v = info.video;
     const W = s.width, H = s.height;
@@ -550,8 +621,9 @@
                  <div class="mt-1 text-[11px] text-slate-400">${f.progress >= 100 ? "قراءة معلومات الملف…" : `رفع ${Math.round(f.progress || 0)}%`}</div>`}
           </div>${f.error ? `<button class="btn-icon" data-remove="${f.id}" title="إزالة">${icon("x")}</button>` : ""}</div>`;
       }
-      const i = f.info, v = i.video, a = i.audio, x = expected(i);
       const sel = S.selected.has(f.id);
+      if (f.info.image) return imageCard(f, sel);
+      const i = f.info, v = i.video, a = i.audio, x = expected(i);
       const row = (label, src, dst, up) => `<dt>${label}</dt><dd>${src}</dd><span class="text-slate-600">←</span><dd class="${up ? "up" : ""}">${dst}</dd>`;
       return `
       <div class="group flex gap-4 px-5 py-4 transition-opacity ${sel ? "" : "opacity-50"}">
@@ -586,7 +658,7 @@
 
   function addFiles(fileList) {
     if (!S.system?.ok) { toast("ثبّت FFmpeg أولاً", "err"); return; }
-    const files = [...fileList].filter((f) => f.type.startsWith("video/") || /\.(mkv|mts|m2ts|ts|flv|wmv|avi|3gp|m4v|mov)$/i.test(f.name));
+    const files = [...fileList].filter((f) => f.type.startsWith("video/") || f.type.startsWith("image/") || /\.(mkv|mts|m2ts|ts|flv|wmv|avi|3gp|m4v|mov|png|jpe?g|webp|bmp|tiff?)$/i.test(f.name));
     if (!files.length) { toast("ما فيه ملفات فيديو", "err"); return; }
     const entries = files.map((file) => ({ id: "tmp-" + Math.random().toString(36).slice(2), name: file.name, file,
       blobUrl: URL.createObjectURL(file), uploading: true, progress: 0 }));
@@ -833,6 +905,20 @@
     const j = S.jobs.get(jobId);
     const f = S.files.find((x) => x.id === j.file_id);
     $("#modalTitle").textContent = j.filename;
+    if (f && f.info?.image) {  // photos: a before/after slider on the full-size result
+      const v = f.info.video;
+      $("#modalBody").innerHTML = `
+        <div class="cmp mx-auto max-h-[72vh] rounded-[22px]" data-cmp style="aspect-ratio:${v.width}/${v.height};max-width:min(100%,calc(72vh*${v.width / v.height}))">
+          <img src="/api/download/${jobId}?inline=1" alt="بعد" draggable="false" />
+          <img class="top" src="${f.blobUrl}" alt="قبل" draggable="false" />
+          <span class="tag left-3">قبل</span><span class="tag right-3">بعد</span>
+          <div class="handle"><div class="knob"><svg class="h-4 w-4"><use href="#i-arrows"/></svg></div></div>
+        </div>
+        <div class="mt-3 flex justify-center gap-2"><a class="btn btn-sm" href="/api/download/${jobId}">${icon("download")}حفظ الصورة</a></div>`;
+      openDlg("modal");
+      bindCompare($("#modalBody [data-cmp]"));
+      return;
+    }
     $("#modalBody").innerHTML = `
       <div class="grid gap-3 ${f ? "sm:grid-cols-2" : ""}">
         ${f ? `<div><div class="mb-1 text-xs text-slate-400">الأصلي</div><video id="cmpA" src="${f.blobUrl}" class="max-h-[70vh] w-full rounded-2xl bg-black" controls muted playsinline></video></div>` : ""}
@@ -869,10 +955,25 @@
       if (ev === "dragleave" && e.relatedTarget) return;
       dz.classList.remove("drag");
     }));
-    document.addEventListener("drop", (e) => {
-      if ($("#app").classList.contains("hidden")) return;
-      if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+    // dropped folders are walked too, so a whole folder of photos or clips is one drag
+    const walk = (entry) => new Promise((res) => {
+      if (!entry) return res([]);
+      if (entry.isFile) return entry.file((f) => res([f]), () => res([]));
+      const rd = entry.createReader(), out = [];
+      const more = () => rd.readEntries(async (ents) => {
+        if (!ents.length) return res((await Promise.all(out.map(walk))).flat());
+        out.push(...ents); more();
+      }, () => res([]));
+      more();
     });
+    document.addEventListener("drop", async (e) => {
+      if ($("#app").classList.contains("hidden")) return;
+      const items = [...(e.dataTransfer?.items || [])].map((it) => it.webkitGetAsEntry?.()).filter(Boolean);
+      if (items.some((x) => x.isDirectory)) addFiles((await Promise.all(items.map(walk))).flat());
+      else if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+    });
+    $("#btnFolder").addEventListener("click", () => $("#folderInput").click());
+    $("#folderInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
     $("#fileInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
 
     $("#fileList").addEventListener("click", (e) => {
@@ -953,7 +1054,7 @@
         const u = await api("/api/update");
         if (!u.available) { toast(`البرنامج محدّث. نسختك ${u.current}`, "ok"); return; }
         if (!u.can_install) { toast(`فيه نسخة جديدة ${u.latest}. نزّلها من صفحة التحميل`, "info"); return; }
-        if (!confirm(`فيه نسخة جديدة ${u.latest} (عندك ${u.current}).\nأنزّلها الحين؟ البرنامج بيسكّر ويفتح من جديد.`)) return;
+        if (!confirm(`فيه نسخة جديدة ${u.latest} (عندك ${u.current}).\nأحدّث الحين؟ البرنامج بيسكّر ويفتح من جديد خلال ثواني.\n(أو خلّه، يتحدث لحاله لما تسكّر البرنامج)`)) return;
         await api("/api/update", { method: "POST" });
         toast("جاري تنزيل التحديث…", "info");
         for (;;) {
@@ -961,7 +1062,7 @@
           let st; try { st = await api("/api/update/state"); } catch { break; } // the app closed itself to restart
           if (st.status === "error") { toast("فشل التحديث: " + st.error, "err"); break; }
           btn.title = `تنزيل ${st.progress}%`;
-          if (st.status === "restarting") { toast("خلص التنزيل. البرنامج يعيد التشغيل…", "ok"); break; }
+          if (st.status === "installing") { toast("خلص التنزيل. البرنامج يتحدث ويفتح من جديد…", "ok"); break; }
         }
       } catch (e) { toast(e.message || "ما قدرت أتحقق من التحديثات", "err"); }
       finally { busy = false; btn.classList.remove("spin"); }
@@ -969,12 +1070,13 @@
     (async () => {
       await quiet();
       try {
-        const u = await api("/api/update");
-        if (!u.available || !u.can_install) return;
-        const jobs = await api("/api/jobs").catch(() => []);
-        if ((jobs || []).some((j) => ["queued", "running"].includes(j.status))) return;
-        toast(`تحديث جديد ${u.latest}: البرنامج يتحدث تلقائياً ويفتح من جديد…`, "info");
-        await api("/api/update", { method: "POST" });
+        // silent updates: the app downloads new versions by itself and installs them when you close it
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 30000));
+          const st = await api("/api/update/state");
+          if (st.status === "ready") { dot.classList.remove("hidden"); btn.title = `تحديث ${st.version} جاهز: يتركب لما تسكّر البرنامج (أو اضغط للتحديث الحين)`;
+            toast(`تحديث ${st.version} جاهز ✨ يتركب تلقائياً لما تسكّر البرنامج`, "info"); return; }
+        }
       } catch { /* offline: the button still works later */ }
     })();
   }

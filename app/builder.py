@@ -85,6 +85,38 @@ def denoise_filter(s) -> str:
     t = 1 + 11 * k
     return f"hqdn3d={0.5 + 6 * k:.2f}:{0.4 + 5 * k:.2f}:{t:.2f}:{t * 0.9:.2f}"
 
+def look_filters(s: Settings, notes: list[str]) -> list[str]:
+    """LUT, colour look, manual colour and sharpening: shared by video export, preview and image mode."""
+    post: list[str] = []
+    lut = (LUT_DIR / f"{s.lut_id}.cube") if (s.lut_id and LUT_DIR) else None
+    if lut and lut.is_file():
+        esc = str(lut).replace("\\", "/").replace("'", "").replace(":", "\\:")
+        post.append(f"lut3d=file='{esc}':interp=tetrahedral")
+        notes.append("LUT filter")
+    if s.color_preset in COLOR_LOOKS:
+        post.append(COLOR_LOOKS[s.color_preset])
+        notes.append(f"Color look: {COLOR_LOOK_NAMES[s.color_preset]}")
+    if (abs(s.saturation - 1) > 1e-3 or abs(s.contrast - 1) > 1e-3 or abs(s.brightness) > 1e-3
+            or abs(s.gamma - 1) > 1e-3):
+        post.append(f"eq=contrast={s.contrast:.3f}:saturation={s.saturation:.3f}:brightness={s.brightness:.3f}"
+                    f":gamma={s.gamma:.3f}")
+    if abs(s.warmth) > 1e-3:
+        w = s.warmth
+        post.append(f"colorbalance=rs={w * 0.30:.3f}:bs={-w * 0.30:.3f}:rm={w * 0.25:.3f}:bm={-w * 0.25:.3f}"
+                    f":rh={w * 0.15:.3f}:bh={-w * 0.15:.3f}")
+    if abs(s.vibrance) > 1e-3:
+        post.append(f"vibrance=intensity={s.vibrance:.3f}")
+    if s.smart_sharpen:
+        if toolchain.has_filter("cas"):
+            post.append("cas=strength=0.75")
+        else:
+            post.append("unsharp=5:5:0.9:3:3:0.0")
+        notes.append("حدة ذكية: تفاصيل أوضح بدون هالات")
+    elif s.sharpen > 0:
+        post.append(f"unsharp=5:5:{s.sharpen:.2f}:5:5:0.0")
+    return post
+
+
 def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = False) -> tuple[str, float, list[str]]:
     """Return (filter_complex, output_fps, notes).
 
@@ -149,26 +181,7 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
     if interp_after_scale:
         post.append(fps_filter)
     if not plain:
-        lut = (LUT_DIR / f"{s.lut_id}.cube") if (s.lut_id and LUT_DIR) else None
-        if lut and lut.is_file():
-            esc = str(lut).replace("\\", "/").replace("'", "").replace(":", "\\:")
-            post.append(f"lut3d=file='{esc}':interp=tetrahedral")
-            notes.append("LUT filter")
-        if s.color_preset in COLOR_LOOKS:
-            post.append(COLOR_LOOKS[s.color_preset])
-            notes.append(f"Color look: {COLOR_LOOK_NAMES[s.color_preset]}")
-        if (abs(s.saturation - 1) > 1e-3 or abs(s.contrast - 1) > 1e-3 or abs(s.brightness) > 1e-3
-                or abs(s.gamma - 1) > 1e-3):
-            post.append(f"eq=contrast={s.contrast:.3f}:saturation={s.saturation:.3f}:brightness={s.brightness:.3f}"
-                        f":gamma={s.gamma:.3f}")
-        if abs(s.warmth) > 1e-3:
-            w = s.warmth
-            post.append(f"colorbalance=rs={w * 0.30:.3f}:bs={-w * 0.30:.3f}:rm={w * 0.25:.3f}:bm={-w * 0.25:.3f}"
-                        f":rh={w * 0.15:.3f}:bh={-w * 0.15:.3f}")
-        if abs(s.vibrance) > 1e-3:
-            post.append(f"vibrance=intensity={s.vibrance:.3f}")
-        if s.sharpen > 0:
-            post.append(f"unsharp=5:5:{s.sharpen:.2f}:5:5:0.0")
+        post.extend(look_filters(s, notes))
     if s.tiktok_mode == "slowmo60" and not still:
         post.append("setpts=2.0*PTS")  # every 60 fps frame kept, shown at 30 fps: 2x longer slow motion
         notes.append("60 سلو موشن: المدة ×2 وكل الفريمات محفوظة")

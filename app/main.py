@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 import json
 import os
 import shutil
@@ -39,6 +40,7 @@ OUTPUT_DIR = WORKSPACE / "outputs"
 LUT_DIR = WORKSPACE / "luts"
 STATIC_DIR = RES_DIR / "static"
 ALLOWED_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".flv", ".wmv", ".mts", ".m2ts", ".ts", ".3gp"}
+from .image_engine import IMG_EXT, is_image  # noqa: E402  image mode: photos go through the same tools
 
 FILES: dict[str, dict] = {}
 manager = JobManager(OUTPUT_DIR, workers=max(1, int(os.environ.get("SATR_WORKERS", "1"))))
@@ -50,9 +52,13 @@ async def lifespan(app: FastAPI):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     LUT_DIR.mkdir(parents=True, exist_ok=True)
     builder.LUT_DIR = LUT_DIR
-    if not toolchain.info.get("detected"):
-        await run_in_threadpool(toolchain.detect)
+    # instant start: use the cached FFmpeg/GPU check, or run it in the background while the window opens
+    if not toolchain.load_cached():
+        threading.Thread(target=toolchain.detect, daemon=True).start()
     loop = asyncio.get_running_loop()
+    from . import updater
+
+    updater.start_background()  # silent: downloads new versions in the background, installs on close
     manager.start(loop)
     poster.on_job_update = manager._emit
     poster.on_status = lambda st: broadcast({"type": "tiktok", "status": st})
@@ -113,7 +119,7 @@ def _public_file(f: dict) -> dict:
 @app.get("/api/system")
 async def system(refresh: bool = False):
     if refresh or not toolchain.info.get("detected"):
-        await run_in_threadpool(toolchain.detect)
+        await run_in_threadpool(toolchain.detect, refresh)
     info = dict(toolchain.info)
     info["output_dir"] = str(OUTPUT_DIR)
     info["platform"] = sys.platform
@@ -154,7 +160,7 @@ async def ai_install():
 @app.post("/api/inspect")
 async def inspect(file: UploadFile = File(...)):
     """Read a video's specs for the file-check panel; the copy is deleted straight away."""
-    if not toolchain.ok:
+    if not await run_in_threadpool(lambda: toolchain.ok):
         raise HTTPException(503, "FFmpeg غير مثبت")
     ext = Path(file.filename or "v.mp4").suffix.lower()
     if ext not in ALLOWED_EXT:
@@ -193,11 +199,11 @@ async def upload_lut(file: UploadFile = File(...)):
 
 @app.post("/api/upload", dependencies=[Depends(require_license)])
 async def upload(file: UploadFile = File(...)):
-    if not toolchain.ok:
+    if not await run_in_threadpool(lambda: toolchain.ok):
         raise HTTPException(503, "FFmpeg غير مثبت – لا يمكن تحليل الفيديو")
     name = Path(file.filename or "video.mp4").name
     ext = Path(name).suffix.lower()
-    if ext not in ALLOWED_EXT:
+    if ext not in ALLOWED_EXT and ext not in IMG_EXT:
         raise HTTPException(400, f"صيغة غير مدعومة: {ext or '?'}")
     fid = uuid.uuid4().hex[:12]
     dest = UPLOAD_DIR / f"{fid}{ext}"
@@ -210,7 +216,9 @@ async def upload(file: UploadFile = File(...)):
     info = await run_in_threadpool(probe, dest)
     if not info or not info.get("video"):
         dest.unlink(missing_ok=True)
-        raise HTTPException(400, "الملف لا يحتوي على مسار فيديو صالح")
+        raise HTTPException(400, "الملف لا يحتوي على صورة أو فيديو صالح")
+    if is_image(name):
+        info.update(image=True, duration=0, audio=None)
     FILES[fid] = {"id": fid, "name": name, "path": str(dest), "info": info}
     return _public_file(FILES[fid])
 
@@ -260,7 +268,11 @@ async def preview(req: PreviewRequest):
         raise HTTPException(404, "File not found")
     dur = float(f["info"].get("duration") or 0)
     t = dur / 2 if req.t < 0 else min(req.t, max(0.0, dur - 0.1))
-    cmd = build_preview_command(f["path"], f["info"], req.settings, t, req.original)
+    if f["info"].get("image"):
+        from .image_engine import preview_command
+        cmd = preview_command(f["path"], req.settings, req.original)
+    else:
+        cmd = build_preview_command(f["path"], f["info"], req.settings, t, req.original)
 
     def run() -> subprocess.CompletedProcess:
         return subprocess.run(cmd, capture_output=True, timeout=60, stdin=subprocess.DEVNULL,
@@ -387,9 +399,10 @@ def download(job_id: str, inline: bool = False):
     path = Path(job["output_path"])
     if not path.exists():
         raise HTTPException(410, "Output file was removed")
+    mt = {".jpg": "image/jpeg", ".png": "image/png"}.get(path.suffix.lower(), "video/mp4")
     if inline:
-        return FileResponse(path, media_type="video/mp4")
-    return FileResponse(path, media_type="video/mp4", filename=path.name)
+        return FileResponse(path, media_type=mt)
+    return FileResponse(path, media_type=mt, filename=path.name)
 
 
 @app.post("/api/open-output")

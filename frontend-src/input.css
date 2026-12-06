@@ -257,3 +257,15 @@
 .ai-box { margin-bottom: 1rem; }
 .ai-notes:not(.hidden) { margin-top: .6rem; display: grid; gap: .25rem; font-size: 13px; padding: .6rem .8rem; border-radius: 14px; background: rgba(127,127,127,.08); }
 .ai-notes li::before { content: "✓ "; color: #16a34a; }
+
+/* one-tap enhance */
+.quick-fx { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.quick-fx button { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border-radius: 16px; text-align: center;
+  background: rgba(127,127,127,.07); box-shadow: inset 0 0 0 1px rgba(127,127,127,.16); transition: transform .35s var(--spring), background .25s, box-shadow .25s; }
+.quick-fx button:hover { transform: translateY(-2px); }
+.quick-fx button:active { transform: scale(.96); }
+.quick-fx i { font-style: normal; font-size: 18px; line-height: 1.2; }
+.quick-fx b { font-size: 12px; font-weight: 600; }
+.quick-fx span { font-size: 10px; opacity: .6; direction: ltr; }
+.quick-fx button.on { background: linear-gradient(160deg, rgba(127,231,255,.18), rgba(167,139,250,.14)); box-shadow: inset 0 0 0 1.5px rgba(127,231,255,.6), 0 8px 22px -12px rgba(127,231,255,.6); }
+[data-theme="sand"] .quick-fx button.on, [data-theme="light"] .quick-fx button.on { background: rgba(255,255,255,.85); box-shadow: inset 0 0 0 1.5px #43461F; }

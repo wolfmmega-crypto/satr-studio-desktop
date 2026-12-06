@@ -1,4 +1,6 @@
-# PyInstaller spec: one-file windowed SatrStudio.exe with the UI and FFmpeg (bin/) bundled.
+# PyInstaller spec, two outputs from one analysis:
+#  dist/SatrStudio/            folder build (instant start, nothing to unpack): packed by installer/SatrStudio.iss
+#  dist/SatrStudio-Portable.exe one-file build, kept so old copies can update themselves into the installed app
 # Build: pyinstaller SatrStudio.spec --noconfirm   (GitHub Actions does this on every push to main)
 from PyInstaller.utils.hooks import collect_submodules
 
@@ -13,5 +15,11 @@ hiddenimports = (["app.updater", "app.ai_engine", "app.autotune"] + collect_subm
 a = Analysis(["run.py"], pathex=["."], datas=datas, hiddenimports=hiddenimports,
              excludes=["tkinter", "matplotlib", "numpy", "PIL"], noarchive=False)
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name="SatrStudio", icon="icon.ico",
-          console=False, upx=False, version="version.txt" if os.path.exists("version.txt") else None)
+ver = "version.txt" if os.path.exists("version.txt") else None
+
+app_exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="SatrStudio", icon="icon.ico",
+              console=False, upx=False, version=ver)
+COLLECT(app_exe, a.binaries, a.datas, name="SatrStudio", upx=False)
+
+portable = EXE(pyz, a.scripts, a.binaries, a.datas, [], name="SatrStudio-Portable", icon="icon.ico",
+               console=False, upx=False, version=ver)

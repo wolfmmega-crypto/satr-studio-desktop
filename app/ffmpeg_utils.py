@@ -56,7 +56,34 @@ class Toolchain:
     # convenience accessors -------------------------------------------------
     @property
     def ok(self) -> bool:
+        if not self.info.get("detected"):
+            self.detect()  # waits for the start-up check if it is still running
         return bool(self.info.get("ok"))
+
+    # start-up cache: the GPU test encodes take seconds, so they run once per FFmpeg build, not every launch
+    @staticmethod
+    def _cache_file() -> Path:
+        root = Path(os.environ.get("APPDATA") or Path.home() / ".config")
+        return Path(os.environ.get("SATR_DATA_DIR") or root / "SatrStudio") / "toolchain.json"
+
+    @staticmethod
+    def _signature(path: str | None) -> str:
+        try:
+            st = Path(path).stat()  # type: ignore[arg-type]
+            return f"{path}|{st.st_size}|{int(st.st_mtime)}"
+        except (OSError, TypeError):
+            return ""
+
+    def load_cached(self) -> bool:
+        try:
+            data = json.loads(self._cache_file().read_text(encoding="utf-8"))
+            if data.get("ok") and data.get("cache_v") == 2 and data.get("sig") and data["sig"] == self._signature(find_binary("ffmpeg")) \
+                    and Path(data.get("ffprobe") or "").is_file():
+                self.info = data
+                return True
+        except (OSError, ValueError, TypeError):
+            pass
+        return False
 
     @property
     def ffmpeg(self) -> str | None:
@@ -76,8 +103,10 @@ class Toolchain:
         return name in self.info.get("filters", [])
 
     # detection ---------------------------------------------------------------
-    def detect(self) -> dict:
+    def detect(self, force: bool = False) -> dict:
         with self._lock:
+            if not force and (self.info.get("detected") or self.load_cached()):
+                return self.info
             info: dict = {
                 "ok": False,
                 "detected": True,
@@ -104,7 +133,7 @@ class Toolchain:
                 info["encoders"] = [w for w in wanted if f" {w} " in enc_out]
 
                 flt_out = run([info["ffmpeg"], "-hide_banner", "-filters"]).stdout
-                wanted_f = ("minterpolate", "zscale", "tonemap", "gblur", "loudnorm", "unsharp", "hqdn3d")
+                wanted_f = ("minterpolate", "zscale", "tonemap", "gblur", "loudnorm", "unsharp", "hqdn3d", "cas")
                 info["filters"] = [f for f in wanted_f if f" {f} " in flt_out]
 
                 # NVENC compiled in != NVENC usable. Do a real 1-frame test encode.
@@ -128,6 +157,14 @@ class Toolchain:
                     except Exception:
                         pass
                 info["ok"] = True
+                info["sig"] = self._signature(info["ffmpeg"])
+                info["cache_v"] = 2
+                try:
+                    f = self._cache_file()
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_text(json.dumps(info), encoding="utf-8")
+                except OSError:
+                    pass
             except Exception as exc:  # pragma: no cover - defensive
                 info["error"] = f"FFmpeg check failed: {exc}"
             self.info = info

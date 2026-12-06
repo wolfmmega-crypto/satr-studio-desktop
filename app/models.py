@@ -25,6 +25,7 @@ class Settings(BaseModel):
     quality_preset: Literal["max", "balanced", "fast"] = "max"
     # enhancement
     sharpen: float = Field(0.3, ge=0, le=2)
+    smart_sharpen: bool = False  # contrast-adaptive sharpening (cas): crisp edges, no halos on flat areas
     denoise: Literal["off", "light", "medium", "strong"] = "light"
     denoise_level: Optional[float] = Field(None, ge=0, le=100)  # slider; wins over the steps
     ai_upscale: Literal["off", "fast", "quality"] = "off"  # Real-ESRGAN on the graphics card

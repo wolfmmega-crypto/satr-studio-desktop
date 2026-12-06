@@ -149,15 +149,20 @@
     <main class="mx-auto grid max-w-[1480px] gap-5 px-4 py-5 lg:grid-cols-12">
       <section class="min-w-0 space-y-5 lg:col-span-8">
         <label id="dropzone" for="fileInput" class="dropzone lg">
-          <input id="fileInput" type="file" accept="video/*,.mkv,.mts,.m2ts,.ts" multiple class="hidden" />
+          <input id="fileInput" type="file" accept="video/*,image/*,.mkv,.mts,.m2ts,.ts,.webp,.tif,.tiff" multiple class="hidden" />
           <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-white" style="box-shadow:var(--glass-hi)">
             <svg class="h-5 w-5"><use href="#i-upload"/></svg>
           </span>
           <span>
-            <span class="block text-[15px] font-medium text-white">اسحب الفيديوهات هنا أو اضغط للاختيار</span>
-            <span class="mt-0.5 block text-xs text-slate-400">ملف واحد أو عدة ملفات · <span dir="ltr">MP4, MOV, MKV, WEBM, AVI</span></span>
+            <span class="block text-[15px] font-medium text-white">اسحب فيديوهات أو صور (أو مجلد كامل) هنا، أو اضغط للاختيار</span>
+            <span class="mt-0.5 block text-xs text-slate-400">فيديو <span dir="ltr">MP4, MOV, MKV, WEBM</span> · صور <span dir="ltr">JPG, PNG, WEBP, TIFF</span></span>
           </span>
         </label>
+        <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
+          <button type="button" class="btn btn-sm" id="btnFolder">📁 مجلد صور أو فيديوهات كامل</button>
+          <input id="folderInput" type="file" webkitdirectory multiple class="hidden" />
+          <span class="hint !mt-0">وضع الصور: نفس أدوات الجودة (بريزم، حدة ذكية، إزالة تشويش، قوالب الألوان) والصورة تحافظ على مقاسها.</span>
+        </div>
 
         <!-- live preview -->
         <div data-st id="previewPanel" class="lg hidden overflow-hidden">
@@ -248,10 +253,23 @@
               <p class="hint mt-1">يحلل مقطعك (التشويش، الإضاءة، الألوان، الفريمات) ويختار أفضل إعدادات لتيك توك.</p>
               <ul id="autoNotes" class="ai-notes hidden"></ul>
             </div>
+            <div class="field">
+              <label>تحسين بضغطة <span class="en">One-tap Enhance</span></label>
+              <div class="quick-fx" id="quickFx">
+                <button type="button" data-fx="upscale"><i>💎</i><b>رفع الدقة</b><span>AI Upscale</span></button>
+                <button type="button" data-fx="sharpen"><i>✨</i><b>حدة ذكية</b><span>Smart Sharpen</span></button>
+                <button type="button" data-fx="denoise"><i>🧽</i><b>إزالة التشويش</b><span>Denoise</span></button>
+                <button type="button" data-fx="smooth"><i>🪶</i><b>نعومة 60</b><span>Frame Smoothing</span></button>
+                <button type="button" data-fx="grade"><i>🎨</i><b>تلوين سينمائي</b><span>Color Grade</span></button>
+                <button type="button" data-fx="all"><i>🚀</i><b>الكل</b><span>Max Quality</span></button>
+              </div>
+              <p class="hint mt-1">كل زر يشغّل ويطفي. تقدر تضبط كل وحدة بالتفصيل تحت.</p>
+            </div>
             <div class="field ai-model">
               <label>محركات سَطر الفاخرة <span class="en">Prism · Silk</span></label>
               <div id="aiInstall" class="hidden">
-                <button type="button" class="btn btn-sm w-full" id="btnAiInstall">⬇️ فعّل محركات بريزم وسِلك (~46MB، مرة وحدة)</button>
+                <button type="button" class="btn btn-sm w-full" id="btnAiInstall">⬇️ نزّل محركات بريزم وسِلك الحين (~58MB، مرة وحدة)</button>
+                <p class="hint mt-1">أو اختر بريزم أو سِلك مباشرة: تتنزّل تلقائياً مع أول معالجة.</p>
                 <p class="hint mt-1" id="aiInstallState"></p>
               </div>
               <div id="aiControls">
@@ -302,6 +320,7 @@
                 <p class="hint">0 = إيقاف · 25 خفيف · 50 متوسط · 80+ قوي</p>
               </div>
               <div class="field">
+                <label class="toggle mb-2"><input type="checkbox" data-s="smart_sharpen" /><span class="sw"></span>حدة ذكية <span class="en">Smart Sharpen (CAS)</span></label>
                 <label>الحدة <span class="en">Sharpen</span> <output data-o="sharpen"></output></label>
                 <input type="range" min="0" max="1.5" step="0.05" data-s="sharpen" class="range" />
               </div>

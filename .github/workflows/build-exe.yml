@@ -121,20 +121,44 @@ jobs:
           )
           "@ | Set-Content version.txt -Encoding utf8
 
-      - name: Build SatrStudio.exe
+      - name: Build SatrStudio (folder app + portable exe)
         run: pyinstaller SatrStudio.spec --noconfirm
 
-      - name: Check the exe
+      - name: Check the builds
         shell: pwsh
         run: |
+          if (-not (Test-Path dist\SatrStudio\SatrStudio.exe)) { throw "folder build missing" }
+          if (-not (Test-Path dist\SatrStudio\_internal\bin\ffmpeg.exe)) { throw "ffmpeg not bundled in the folder build" }
+          Move-Item dist\SatrStudio-Portable.exe dist\SatrStudio.exe -Force
           $f = Get-Item dist\SatrStudio.exe
-          "{0:N1} MB" -f ($f.Length / 1MB)
+          "portable {0:N1} MB" -f ($f.Length / 1MB)
           if ($f.Length -lt 20MB) { throw "exe is unexpectedly small" }
+
+      - name: Build installer (Inno Setup, per-user, silent-update ready)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Qp "/DAppVer=$env:APP_VERSION" installer\SatrStudio.iss
+          if ($LASTEXITCODE) { throw "iscc failed" }
+          "setup {0:N1} MB" -f ((Get-Item dist\SatrStudio-Setup.exe).Length / 1MB)
+
+      - name: Test silent install
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\SatrStudio-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          if ($p.ExitCode) { throw "installer exit $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\Satr Studio\SatrStudio.exe"
+          if (-not (Test-Path $exe)) { throw "not installed at $exe" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Satr Studio\unins000.exe")) { throw "no uninstaller" }
+          "installed OK: $exe"
 
       - uses: actions/upload-artifact@v4
         with:
           name: SatrStudio
-          path: dist/SatrStudio.exe
+          path: |
+            dist/SatrStudio-Setup.exe
+            dist/SatrStudio.exe
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -143,10 +167,12 @@ jobs:
           name: Satr Studio ${{ env.APP_VERSION }}
           make_latest: "true"
           files: |
+            dist/SatrStudio-Setup.exe
             dist/SatrStudio.exe
             aibundle/satr-ai-windows.zip
           body: |
             سَطر · Satr Studio للويندوز
-            - حمّل `SatrStudio.exe` وشغّله، ثم أدخل كود التفعيل SATR-XXXX-XXXX-XXXX.
+            - حمّل `SatrStudio-Setup.exe` وثبّته (بدون صلاحيات أدمن)، يطلع له اختصار على سطح المكتب وقائمة ابدأ، ويفتح فوراً ويتحدث لحاله.
+            - `SatrStudio.exe` نسخة محمولة للي عندهم النسخة القديمة: تثبّت البرنامج السريع تلقائياً.
             - يستخدم كرت NVIDIA (NVENC) تلقائياً، ويتحول للمعالج إذا لم يتوفر.
             - FFmpeg مضمّن (بناء GPL من BtbN/FFmpeg-Builds).

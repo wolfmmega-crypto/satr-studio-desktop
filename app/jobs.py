@@ -18,7 +18,7 @@ from .models import Settings
 
 PUBLIC_KEYS = ("id", "file_id", "filename", "status", "progress", "speed", "fps", "eta", "elapsed",
                "encoder", "gpu", "notes", "output", "output_size", "out_info", "error", "preset",
-               "created", "started", "finished", "src_size", "auto_post", "post_status", "post_note")
+               "created", "started", "finished", "src_size", "auto_post", "post_status", "post_note", "stage")
 
 
 def _safe_stem(name: str) -> str:
@@ -147,17 +147,19 @@ class JobManager:
                 job["finished"] = time.time()
                 self._emit(job)
 
-    def _unique_output(self, job: dict) -> Path:
+    def _unique_output(self, job: dict, ext: str = ".mp4") -> Path:
         base = f"{_safe_stem(job['filename'])}_satr_{job['preset']}"
-        out = self.output_dir / f"{base}.mp4"
+        out = self.output_dir / f"{base}{ext}"
         i = 2
         while out.exists():
-            out = self.output_dir / f"{base}_{i}.mp4"
+            out = self.output_dir / f"{base}_{i}{ext}"
             i += 1
         return out
 
     def _run(self, job: dict) -> None:
         s: Settings = job["settings"]
+        if job["src_info"].get("image"):
+            return self._run_image(job, s)
         final = self._unique_output(job)
         tmp = final.with_name(final.stem + ".part.mp4")
         job["status"] = "running"
@@ -168,10 +170,16 @@ class JobManager:
         work = self.output_dir.parent / "ai_tmp" / job["id"]
         if s.ai_upscale != "off" or s.silk != "off":
             from . import ai_engine
-            if not ai_engine.installed():
-                job.update(status="error", error="محركات بريزم وسِلك مو مفعّلة: فعّلها من قسم الضبط أول", finished=time.time())
+            if not ai_engine.installed():  # first use: fetch the engines inside the job, no extra step for the user
+                job["stage"] = "⬇️ تنزيل محركات بريزم وسِلك (مرة وحدة)…"
                 self._emit(job)
-                return
+                ai_engine._install()
+                if not ai_engine.installed():
+                    err = ai_engine.state.get("error") or "ما قدرت أنزّل المحركات"
+                    job.update(status="error", error=f"محركات بريزم وسِلك: {err}. تأكد من الإنترنت وجرّب مرة ثانية",
+                               finished=time.time())
+                    self._emit(job)
+                    return
             try:
                 frames = ai_engine.prepare(job, s, work, self.procs, self._emit)
                 job["notes"] = list(dict.fromkeys(job["notes"] + frames["notes"]))
@@ -188,6 +196,32 @@ class JobManager:
             self._encode(job, s, final, tmp, frames)
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+    def _run_image(self, job: dict, s: Settings) -> None:
+        from . import image_engine
+
+        final = self._unique_output(job, image_engine.out_ext(job["src_path"]))
+        tmp = final.with_name(final.stem + ".part" + final.suffix)
+        work = self.output_dir.parent / "ai_tmp" / job["id"]
+        job.update(status="running", started=time.time(), encoder="image", gpu=s.ai_upscale != "off")
+        self._emit(job)
+        try:
+            notes = image_engine.process(job, s, tmp, work, self.procs, self._emit)
+            os.replace(tmp, final)
+            job["notes"] = list(dict.fromkeys(job["notes"] + notes))
+            job.update(status="done", progress=100.0, eta=0, finished=time.time(), stage="",
+                       output=final.name, output_path=str(final), output_size=final.stat().st_size)
+            job["elapsed"] = round(job["finished"] - job["started"], 1)
+            job["out_info"] = probe(final)
+        except InterruptedError:
+            tmp.unlink(missing_ok=True)
+            return
+        except Exception as e:  # noqa: BLE001
+            tmp.unlink(missing_ok=True)
+            job.update(status="error", error=f"الصورة: {e}", finished=time.time())
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        self._emit(job)
 
     def _encode(self, job: dict, s: Settings, final, tmp, frames) -> None:
         attempts = [False, True] if s.encoder == "auto" else [False]
