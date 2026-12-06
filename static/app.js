@@ -121,20 +121,71 @@
   }
 
   // before/after slider: before on the left, after on the right
-  function bindCompare(el) {
-    if (el.dataset.bound) return;
+  function bindCompare(el, i = 0) {
+    if (!el || el.dataset.bound) return;
     el.dataset.bound = "1";
     el.style.setProperty("--pos", "50%");
+    let drag = false, userUntil = 0, visible = true;
+    const put = (p) => { el.style.setProperty("--pos", `${p}%`); el._pos = p / 100; };
     const set = (x) => {
       const r = el.getBoundingClientRect();
-      const p = Math.max(0, Math.min(100, ((x - r.left) / r.width) * 100));
-      el.style.setProperty("--pos", `${p}%`);
-      el._pos = p / 100;
+      put(Math.max(0, Math.min(100, ((x - r.left) / r.width) * 100)));
+      userUntil = performance.now() + 3500; // the sweep comes back after a short pause
     };
     el._pos = 0.5;
-    el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); set(e.clientX); });
+    el.addEventListener("pointerdown", (e) => { drag = true; el.setPointerCapture(e.pointerId); set(e.clientX); });
     el.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "mouse") set(e.clientX); });
+    el.addEventListener("pointerup", () => { drag = false; });
+    el.addEventListener("pointercancel", () => { drag = false; });
+    new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(el);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const period = el.hasAttribute("data-auto") ? 6200 : 7400, phase = (typeof i === "number" ? i : 0) * 1700;
+    const tick = (t) => {
+      if (!el.isConnected) return;
+      requestAnimationFrame(tick);
+      if (!visible || drag || t < userUntil || !el.offsetParent) return;
+      put(50 + 30 * Math.sin(((t + phase) / period) * Math.PI * 2));
+    };
+    requestAnimationFrame(tick);
   }
+
+  // Gameplay demo: a real clip dropped at DEMO_SRC drives both halves. The right half is the clip itself;
+  // the left half redraws the same frames at quarter size, 30 fps and washed out, like a compressed upload.
+  // Until the file exists, the still photos stay in place (no broken video).
+  function gameDemo(el) {
+    const src = el.dataset.demo, base = el.querySelector("img:not(.top)"), topImg = el.querySelector("img.top");
+    const v = document.createElement("video");
+    Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto", src });
+    v.setAttribute("aria-label", "بعد المعالجة");
+    v.addEventListener("loadeddata", () => {
+      const cv = document.createElement("canvas"), small = document.createElement("canvas");
+      cv.className = "top"; cv.setAttribute("aria-label", "قبل المعالجة");
+      base.replaceWith(v); topImg.replaceWith(cv);
+      const sx = small.getContext("2d"), cx = cv.getContext("2d");
+      let n = 0, visible = true;
+      new IntersectionObserver(([en]) => { visible = en.isIntersecting; visible ? v.play().catch(() => {}) : v.pause(); }, { threshold: 0.15 }).observe(el);
+      const draw = () => {
+        requestAnimationFrame(draw);
+        if (!visible || v.readyState < 2 || n++ % 2) return; // every other frame: 30 fps
+        const w = el.clientWidth, h = el.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+        if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+        // crop like object-fit: cover
+        const vr = v.videoWidth / v.videoHeight, er = w / h;
+        let cw = v.videoWidth, ch = v.videoHeight;
+        if (vr > er) cw = ch * er; else ch = cw / er;
+        const ox = (v.videoWidth - cw) / 2, oy = (v.videoHeight - ch) / 2;
+        small.width = Math.max(2, Math.round(w / 4)); small.height = Math.max(2, Math.round(h / 4));
+        sx.filter = "saturate(.7) contrast(.9) brightness(1.03)";
+        sx.drawImage(v, ox, oy, cw, ch, 0, 0, small.width, small.height);
+        cx.imageSmoothingEnabled = true;
+        cx.drawImage(small, 0, 0, cv.width, cv.height);
+      };
+      requestAnimationFrame(draw);
+      v.play().catch(() => {});
+    }, { once: true });
+    v.load();
+  }
+
 
   // card 1: the same moving light drawn at 30 fps on the left and 60 fps on the right
   function fpsDemo(el) {
@@ -153,7 +204,7 @@
         ctx.save();
         ctx.beginPath(); ctx.rect(x0, 0, x1 - x0, h); ctx.clip();
         const g = ctx.createRadialGradient(x, y, 0, x, y, 26 * devicePixelRatio);
-        g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(127,231,255,.95)"); g.addColorStop(1, "rgba(127,231,255,0)");
+        g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(236,224,191,.95)"); g.addColorStop(1, "rgba(236,224,191,0)");
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 26 * devicePixelRatio, 0, 7); ctx.fill();
         ctx.restore();
       };
@@ -1087,7 +1138,8 @@
     bindForm();
     bindActivation();
     bindUpdate();
-    $$("[data-cmp]").forEach(bindCompare);
+    $$("[data-cmp]").forEach((el, i) => bindCompare(el, i));
+    $$("[data-demo]").forEach(gameDemo);
     $$("[data-fps-demo]").forEach(fpsDemo);
     try { await loadApp(); } catch { toast("السيرفر لا يستجيب", "err"); return; }
     if (S.app.license.active) await afterUnlock();

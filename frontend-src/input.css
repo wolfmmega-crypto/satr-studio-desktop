@@ -130,10 +130,10 @@
 
   /* ---------- before / after ---------- */
   .cmp { @apply relative select-none overflow-hidden; touch-action: pan-y; cursor: ew-resize; }
-  .cmp > img, .cmp > canvas.base { @apply block h-full w-full object-cover; }
+  .cmp > img, .cmp > video, .cmp > canvas.base { @apply block h-full w-full object-cover; }
   .cmp .top { @apply absolute inset-0 h-full w-full object-cover; clip-path: inset(0 calc(100% - var(--pos, 50%)) 0 0); }
   .cmp .fx { @apply pointer-events-none absolute inset-0 h-full w-full; }
-  .cmp .handle { @apply pointer-events-none absolute inset-y-0 w-0.5 bg-white/90; left: var(--pos, 50%); box-shadow: 0 0 18px rgba(222,204,160,.8); }
+  .cmp .handle { @apply pointer-events-none absolute inset-y-0 w-0.5 bg-white/90; left: var(--pos, 50%); box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
   .cmp .knob { @apply absolute left-1/2 top-1/2 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/40 text-white; background: rgba(255,255,255,.18); backdrop-filter: blur(12px); box-shadow: var(--glass-hi), 0 6px 20px rgba(0,0,0,.4); }
   .cmp .tag { @apply pointer-events-none absolute top-3 rounded-full border border-white/20 bg-black/40 px-2.5 py-0.5 text-[11px] text-white backdrop-blur-md; }
 
