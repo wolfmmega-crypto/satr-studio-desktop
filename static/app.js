@@ -25,7 +25,7 @@
     { id: "bw", name: "أبيض وأسود", en: "Black & White", sw: "linear-gradient(135deg,#0a0a0a,#737373 50%,#fafafa)" },
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
-  const KEEP_ON_PRESET = ["color_preset", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk"];
+  const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -457,7 +457,7 @@
     }
     if (k === "bitrate_mbps" && S.settings.maxrate_mbps < v) S.settings.maxrate_mbps = v;
     if (k === "maxrate_mbps" && S.settings.bitrate_mbps > v) S.settings.bitrate_mbps = v;
-    const presetIndependent = ["color_preset", "auto_post", "post_mode", "caption"];
+    const presetIndependent = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption"];
     if (!presetIndependent.includes(k)) S.settings.preset = "custom";
     syncForm();
     settingsChanged(k);
@@ -879,6 +879,8 @@
     if (j.status === "done") {
       actions.push(`<a class="btn btn-sm" href="/api/download/${j.id}" download>${icon("download")}تحميل</a>`);
       actions.push(`<button class="btn btn-sm" data-compare="${j.id}">${icon("split")}قبل وبعد</button>`);
+      const posting = ["queued", "uploading", "publishing", "awaiting_review"].includes(j.post_status);
+      if (!posting) actions.push(`<button class="btn btn-sm" data-post="${j.id}">${icon("tiktok")}نشر تلقائي في تيك توك</button>`);
     }
     if (j.status === "queued" || j.status === "running") actions.push(`<button class="btn btn-sm btn-danger" data-cancel="${j.id}">إلغاء</button>`);
     if (["done", "error", "canceled"].includes(j.status)) {
@@ -1069,12 +1071,45 @@
 
     $("#jobList").addEventListener("click", async (e) => {
       const c = e.target.closest("[data-cancel]"), d = e.target.closest("[data-deljob]"), cmp = e.target.closest("[data-compare]");
+      const pb = e.target.closest("[data-post]");
+      if (pb) { openPost(pb.dataset.post); return; }
       try {
         if (c) await api(`/api/jobs/${c.dataset.cancel}/cancel`, { method: "POST" });
         if (d) await api(`/api/jobs/${d.dataset.deljob}`, { method: "DELETE" });
       } catch (err) { toast(err.message, "err"); }
       if (cmp) openCompare(cmp.dataset.compare);
     });
+    // posting a finished video on request: caption, then review or publish right away
+    let postJob = null;
+    function openPost(id) {
+      const j = S.jobs.get(id);
+      if (!j) return;
+      postJob = id;
+      $("#postFile").textContent = j.filename;
+      if (!$("#postCaption").value) $("#postCaption").value = S.settings?.caption || "";
+      $("#postCapCount").textContent = `${$("#postCaption").value.length} / 2200`;
+      const linked = !!S.tiktok?.linked;
+      $("#postNotLinked").classList.toggle("hidden", linked);
+      $("#postBtn").disabled = !linked;
+      openDlg("post");
+    }
+    $("#postCaption").addEventListener("input", (e) => { $("#postCapCount").textContent = `${e.target.value.length} / 2200`; });
+    $("#postMode").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-v]");
+      if (b) $$("#postMode button").forEach((x) => x.classList.toggle("on", x === b));
+    });
+    $("#postForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!postJob) return;
+      const mode = $("#postMode button.on")?.dataset.v || "review";
+      $("#postBtn").disabled = true;
+      try {
+        await api(`/api/jobs/${postJob}/post`, { method: "POST", body: JSON.stringify({ caption: $("#postCaption").value, post_mode: mode }) });
+        closeDlg($("#dlg-post"));
+        toast(mode === "publish" ? "يفتح كروم ويرفع الفيديو وينشره" : "يفتح كروم ويرفع الفيديو، وأنت تضغط نشر");
+      } catch (err) { toast(err.message, "err"); } finally { $("#postBtn").disabled = false; }
+    });
+
     $("#btnClearDone").onclick = async () => {
       for (const j of [...S.jobs.values()]) if (["done", "error", "canceled"].includes(j.status)) {
         try { await api(`/api/jobs/${j.id}`, { method: "DELETE" }); } catch { /* ignore */ }

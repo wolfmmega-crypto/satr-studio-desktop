@@ -59,6 +59,12 @@ class TikTokPoster:
         shutil.rmtree(SESSION_DIR, ignore_errors=True)
         self.on_status(self.status())
 
+    def post_now(self, job: dict, caption: str, post_mode: str) -> None:
+        """A finished video posted on request, with the caption and mode chosen at that moment."""
+        job["settings"] = job["settings"].model_copy(update={"caption": caption, "post_mode": post_mode})
+        job["auto_post"] = True  # the job card shows the posting status from here on
+        self.enqueue_post(job)
+
     def enqueue_post(self, job: dict) -> None:
         self._set(job, "queued", "بانتظار دوره في النشر")
         self.q.put(("post", job))
@@ -109,9 +115,7 @@ class TikTokPoster:
         if exe:
             return pw.chromium.launch_persistent_context(executable_path=exe, **opts)
         channel = self.cfg.get("browser_channel", "auto")
-        channels = ["msedge", "chrome"] if channel == "auto" else [channel]
-        if channel == "auto" and not sys.platform.startswith("win"):
-            channels = ["chrome", "msedge"]
+        channels = ["chrome", "msedge"] if channel == "auto" else [channel]  # Google Chrome first, Edge if it isn't installed
         last: Exception | None = None
         for ch in channels:
             try:

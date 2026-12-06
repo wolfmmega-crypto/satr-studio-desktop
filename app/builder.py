@@ -117,6 +117,15 @@ def look_filters(s: Settings, notes: list[str]) -> list[str]:
     return post
 
 
+# Motion blur in three strengths: each output frame is a weighted mix of its neighbours (tmix
+# normalises the weights), the smear a fast camera or game move has on film.
+MOTION_BLUR = {
+    "light": ("tmix=frames=3:weights='1 2 1'", "موشن بلور خفيف"),
+    "medium": ("tmix=frames=4:weights='1 2 2 1'", "موشن بلور متوسط"),
+    "cinematic": ("tmix=frames=5:weights='1 2 3 2 1'", "موشن بلور سينمائي"),
+}
+
+
 def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = False) -> tuple[str, float, list[str]]:
     """Return (filter_complex, output_fps, notes).
 
@@ -180,6 +189,10 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
     post: list[str] = []
     if interp_after_scale:
         post.append(fps_filter)
+    if s.motion_blur != "off" and not plain and not still:
+        f, name = MOTION_BLUR[s.motion_blur]
+        post.append(f)
+        notes.append(name)
     if not plain:
         post.extend(look_filters(s, notes))
     if s.tiktok_mode == "slowmo60" and not still:
@@ -325,7 +338,8 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
     cmd += video_encoder_args(s, encoder, out_fps / 2 if slow else out_fps, dur)
     if s.strip_metadata:
         cmd += ["-map_metadata", "-1", "-map_chapters", "-1"]
-    cmd += ["-max_muxing_queue_size", "2048", "-movflags", "+faststart", out]
+    # index first, and a 60000 timescale: exact for 60, 30, 25, 24 and the 1001 rates
+    cmd += ["-max_muxing_queue_size", "2048", "-movflags", "+faststart", "-video_track_timescale", "60000", out]
 
     meta = {"encoder": encoder, "gpu": is_gpu, "out_fps": out_fps, "notes": enc_notes + notes}
     return cmd, meta

@@ -366,6 +366,15 @@
                 <p class="hint" data-show="tiktok_mode=size">1080p · 60fps حقيقي · H.264 · 15Mbps، والملف تقريباً 35MB.</p>
                 <p class="hint hidden" data-show="tiktok_mode=slowmo60">يحفظ كل فريمات الـ60، المقطع يطلع بطيء ومدته ضعف وبدون صوت. ارفعه من المتصفح زي ما هو.</p>
               </div>
+              <div class="field">
+                <label>موشن بلور <span class="en">Motion Blur</span></label>
+                <div class="seg" data-seg="motion_blur">
+                  <button data-v="off">بدون</button><button data-v="light">خفيف</button><button data-v="medium">متوسط</button><button data-v="cinematic">سينمائي</button>
+                </div>
+                <p class="hint hidden" data-show="motion_blur=light">يدمج كل فريم مع جيرانه (3 فريمات) لنعومة حركة خفيفة.</p>
+                <p class="hint hidden" data-show="motion_blur=medium">4 فريمات: نعومة واضحة في حركة الكاميرا والألعاب.</p>
+                <p class="hint hidden" data-show="motion_blur=cinematic">5 فريمات: سحبة سينمائية قوية، الأفضل للمقاطع السريعة بـ60 فريم.</p>
+              </div>
               <button type="button" class="btn btn-sm w-full" id="btnReset">↺ رجّع الإعدادات الافتراضية</button>
               <div class="field">
                 <label>السطوع <span class="en">Brightness</span> <output data-o="brightness"></output></label>
@@ -474,6 +483,29 @@
         <span dir="ltr" class="font-mono" id="actHwid"></span>
       </div>
       <p class="mt-3 text-[11px] leading-relaxed text-slate-500">الكود يُربط بهذا الجهاز فقط. لنقله لجهاز آخر تواصل مع الدعم.</p>
+    </form>
+  </div>
+
+  <div id="dlg-post" class="dlg fixed inset-0 z-50 hidden place-items-center bg-black/50 p-4 backdrop-blur-sm">
+    <form id="postForm" class="lg modal-in w-full max-w-md p-6" autocomplete="off">
+      <div class="flex items-center gap-3">
+        <span class="grid h-10 w-10 place-items-center rounded-2xl bg-white/10 text-ice"><svg class="h-5 w-5"><use href="#i-tiktok"/></svg></span>
+        <h2 class="text-lg font-medium text-white">نشر تلقائي في تيك توك</h2>
+        <button type="button" class="btn-icon ms-auto" data-close aria-label="إغلاق"><svg class="ico"><use href="#i-x"/></svg></button>
+      </div>
+      <p id="postFile" class="mt-3 truncate text-xs text-slate-400" dir="auto"></p>
+      <div id="postNotLinked" class="mt-4 hidden rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-3 text-xs text-amber-100">
+        حساب تيك توك غير مربوط. <button type="button" class="underline underline-offset-4" data-open="settings">اربطه من الإعدادات</button>
+      </div>
+      <label for="postCaption" class="mt-4 block text-xs text-slate-300">الكابشن والهاشتاقات (اختياري) <output id="postCapCount" class="ms-1 font-mono text-slate-500" dir="ltr"></output></label>
+      <textarea id="postCaption" rows="4" maxlength="2200" class="input mt-2" placeholder="وصف الفيديو… #fyp #gaming"></textarea>
+      <label class="mt-4 block text-xs text-slate-300">بعد اكتمال الرفع</label>
+      <div class="seg mt-2" id="postMode">
+        <button type="button" data-v="review" class="on">أراجع وأنشر بنفسي</button>
+        <button type="button" data-v="publish">انشر فوراً</button>
+      </div>
+      <p class="hint mt-2">يفتح جوجل كروم على صفحة الرفع في تيك توك، يرفع الفيديو ويلصق الكابشن. في وضع المراجعة يوقف قبل زر النشر لين تضغطه بنفسك.</p>
+      <button id="postBtn" class="btn-cta mt-4 w-full" type="submit"><svg class="ico"><use href="#i-tiktok"/></svg>ابدأ النشر</button>
     </form>
   </div>
 

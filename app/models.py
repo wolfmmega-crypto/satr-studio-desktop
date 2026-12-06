@@ -29,7 +29,9 @@ class Settings(BaseModel):
     denoise: Literal["off", "light", "medium", "strong"] = "light"
     denoise_level: Optional[float] = Field(None, ge=0, le=100)  # slider; wins over the steps
     ai_upscale: Literal["off", "fast", "quality"] = "off"  # Real-ESRGAN on the graphics card
-    silk: Literal["off", "silk", "ultra"] = "off"  # RIFE 4.26 / 4.26-large in-between frames instead of MCI
+    silk: Literal["off", "silk", "ultra"] = "off"
+    # motion blur: neighbouring frames blended (tmix) after the frame rate is set
+    motion_blur: Literal["off", "light", "medium", "cinematic"] = "off"  # RIFE 4.26 / 4.26-large in-between frames instead of MCI
     lut_id: Optional[str] = Field(None, pattern=r"^[a-f0-9]{12}$")
     color_preset: Literal["none", "gaming", "teal_orange", "crisp", "moody", "vivid", "golden", "night", "bw", "pastel"] = "none"
     saturation: float = Field(1.0, ge=0, le=3)
@@ -49,6 +51,11 @@ class Settings(BaseModel):
     auto_post: bool = False
     post_mode: Literal["review", "publish"] = "review"
     caption: str = Field("", max_length=2200)
+
+
+class PostRequest(BaseModel):
+    caption: str = Field("", max_length=2200)
+    post_mode: Literal["review", "publish"] = "review"
 
 
 class PreviewRequest(BaseModel):

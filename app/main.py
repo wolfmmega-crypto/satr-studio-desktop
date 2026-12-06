@@ -24,7 +24,7 @@ from .config import CONFIG
 from .ffmpeg_utils import BASE_DIR, CREATE_NO_WINDOW, RES_DIR, probe, toolchain
 from .jobs import JobManager
 from .license import LicenseError, licenses
-from .models import JobRequest, PreviewRequest
+from .models import JobRequest, PostRequest, PreviewRequest
 from .presets import PRESETS
 from .tiktok import TikTokError, poster
 
@@ -362,6 +362,19 @@ def tiktok_unlink():
     except TikTokError:
         raise HTTPException(409, "المتصفح مشغول بمهمة أخرى")
     return poster.status()
+
+
+@app.post("/api/jobs/{job_id}/post", dependencies=[Depends(require_license)])
+def post_job(job_id: str, req: PostRequest):
+    job = manager.get(job_id)
+    if not job or job["status"] != "done" or not job.get("output_path"):
+        raise HTTPException(404, "الفيديو غير جاهز")
+    if not poster.status()["linked"]:
+        raise HTTPException(409, "اربط حساب تيك توك أولاً من الإعدادات")
+    if job.get("post_status") in ("queued", "uploading", "publishing", "awaiting_review"):
+        raise HTTPException(409, "هذا الفيديو قيد النشر الحين")
+    poster.post_now(job, req.caption.strip(), req.post_mode)
+    return {"ok": True}
 
 
 @app.get("/api/jobs")
