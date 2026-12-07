@@ -31,7 +31,7 @@ class Settings(BaseModel):
     ai_upscale: Literal["off", "fast", "quality"] = "off"  # Real-ESRGAN on the graphics card
     silk: Literal["off", "silk", "ultra"] = "off"
     # motion blur: neighbouring frames blended (tmix) after the frame rate is set
-    motion_blur: Literal["off", "light", "medium", "cinematic"] = "off"  # RIFE 4.26 / 4.26-large in-between frames instead of MCI
+    motion_blur: Literal["off", "on", "light", "medium", "cinematic"] = "off"  # old saved levels all mean "on"  # RIFE 4.26 / 4.26-large in-between frames instead of MCI
     lut_id: Optional[str] = Field(None, pattern=r"^[a-f0-9]{12}$")
     color_preset: Literal["none", "gaming", "teal_orange", "crisp", "moody", "vivid", "golden", "night", "bw", "pastel"] = "none"
     saturation: float = Field(1.0, ge=0, le=3)
@@ -41,8 +41,9 @@ class Settings(BaseModel):
     warmth: float = Field(0.0, ge=-0.5, le=0.5)
     gamma: float = Field(1.0, ge=0.6, le=1.6)
     vibrance: float = Field(0.0, ge=-1.0, le=1.5)
-    # TikTok upload: normal (your settings), size (fixed TikTok spec: 1080x1920 CFR 60, H.264 High@4.2, 15/18 Mbps), slowmo60 (same spec, every frame kept, 2x duration)
-    tiktok_mode: Literal["normal", "size", "slowmo60"] = "size"
+    # TikTok upload: size = Satr Core (1080x1920 CFR 60, H.264 High@4.2, CRF 16 / 16 Mbps), max = Satr Max (picture copied),
+    # slowmo60 (Core spec, every frame kept, 2x duration), normal (your own settings)
+    tiktok_mode: Literal["normal", "size", "max", "slowmo60"] = "size"
     # audio / container
     audio_bitrate: int = Field(320, ge=64, le=512)
     audio_normalize: bool = False

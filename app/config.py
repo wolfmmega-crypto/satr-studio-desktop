@@ -24,9 +24,9 @@ DEFAULTS: dict = {
     "VERIFY_INTERVAL_MIN": 15,
     "tiktok": {
         "login_url": "https://www.tiktok.com/login",
-        "upload_url": "https://www.tiktok.com/tiktokstudio/upload",
+        "upload_url": "https://www.tiktok.com/creator-center/upload",
         "cookie_url": "https://www.tiktok.com",
-        # "auto" tries Microsoft Edge, then Google Chrome. Or set "msedge", "chrome", or a full path in browser_executable.
+        # "auto" opens Google Chrome, or Microsoft Edge if Chrome is not installed. Or set "msedge", "chrome", or a full path in browser_executable.
         "browser_channel": "auto",
         "browser_executable": "",
         "upload_timeout_min": 20,

@@ -119,11 +119,8 @@ def look_filters(s: Settings, notes: list[str]) -> list[str]:
 
 # Motion blur in three strengths: each output frame is a weighted mix of its neighbours (tmix
 # normalises the weights), the smear a fast camera or game move has on film.
-MOTION_BLUR = {
-    "light": ("tmix=frames=3:weights='1 2 1'", "موشن بلور خفيف"),
-    "medium": ("tmix=frames=4:weights='1 2 2 1'", "موشن بلور متوسط"),
-    "cinematic": ("tmix=frames=5:weights='1 2 3 2 1'", "موشن بلور سينمائي"),
-}
+# Motion blur (off unless the user turns it on): each frame mixed with its two neighbours, centre weighted.
+MOTION_BLUR = "tmix=frames=3:weights='1 2 1'"
 
 
 def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = False) -> tuple[str, float, list[str]]:
@@ -190,9 +187,8 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
     if interp_after_scale:
         post.append(fps_filter)
     if s.motion_blur != "off" and not plain and not still:
-        f, name = MOTION_BLUR[s.motion_blur]
-        post.append(f)
-        notes.append(name)
+        post.append(MOTION_BLUR)
+        notes.append("موشن بلور (3 فريمات 1-2-1)")
     if not plain:
         post.extend(look_filters(s, notes))
     if s.tiktok_mode == "slowmo60" and not still:
@@ -230,34 +226,34 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
     return fc, out_fps, notes
 
 
-# TikTok mode: one fixed delivery spec, whatever the source (VFR phone clips, 10-bit HEVC, 100+ Mbps game captures).
-# 1080x1920, constant 60 fps, H.264 High@4.2, 15 Mbps (peak 18, buffer 30), closed 2-second GOP, BT.709, AAC 192k 48 kHz.
-TIKTOK_SPEC = {"width": 1080, "height": 1920, "fps": 60, "codec": "h264", "rate_control": "vbr",
-               "bitrate_mbps": 15, "maxrate_mbps": 18, "audio_bitrate": 192}
-TIKTOK_BUFSIZE_M = 30
+# Satr Core (tiktok_mode "size"): one fixed TikTok delivery spec, whatever the source (VFR phone clips,
+# 10-bit HEVC, 100+ Mbps game captures): 1080x1920, constant 60 fps, H.264 High@4.2, CRF 16 capped at 16 Mbps
+# (buffer 32), closed 2-second GOP with no scene-cut keyframes, BT.709, AAC 192k 48 kHz, index first.
+TIKTOK_SPEC = {"width": 1080, "height": 1920, "fps": 60, "codec": "h264", "audio_bitrate": 192}
+CORE_X264 = ["-preset", "slow", "-crf", "16", "-maxrate", "16M", "-bufsize", "32M"]
+CORE_NVENC = ["-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", "17", "-b:v", "15M", "-maxrate", "16M", "-bufsize", "32M"]
+AAC_192 = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
+MUX = ["-movflags", "+faststart", "-video_track_timescale", "60000"]
 
 
 def tiktok_settings(s: Settings) -> Settings:
     """The settings an export really uses: TikTok mode pins the delivery spec, the look stays the user's."""
-    return s.model_copy(update=TIKTOK_SPEC) if s.tiktok_mode != "normal" else s
+    return s.model_copy(update=TIKTOK_SPEC) if s.tiktok_mode in ("size", "slowmo60") else s
 
 
 def video_encoder_args(s: Settings, encoder: str, out_fps: float, dur: float = 0) -> list[str]:
-    tt = s.tiktok_mode != "normal"
+    tt = s.tiktok_mode in ("size", "slowmo60")
     W, H = _even(s.width), _even(s.height)
     b, m = s.bitrate_mbps, max(s.maxrate_mbps, s.bitrate_mbps)
     gop = str(max(1, round(out_fps * 2)))  # 2-second GOP, friendly to TikTok's transcoder
     args: list[str] = ["-c:v", encoder]
 
     if tt and encoder in ("libx264", "h264_nvenc"):
-        buf = f"{TIKTOK_BUFSIZE_M}M"
         if encoder == "libx264":
-            args += ["-preset", "slow", "-profile:v", "high", "-level:v", "4.2",
-                     "-b:v", f"{b:g}M", "-maxrate", f"{m:g}M", "-bufsize", buf,
+            args += [*CORE_X264, "-profile:v", "high", "-level:v", "4.2",
                      "-g", gop, "-keyint_min", str(max(1, round(out_fps))), "-sc_threshold", "0"]
         else:
-            args += ["-preset", "p7", "-tune", "hq", "-profile:v", "high", "-level:v", "4.2",
-                     "-rc", "vbr", "-multipass", "fullres", "-b:v", f"{b:g}M", "-maxrate", f"{m:g}M", "-bufsize", buf,
+            args += [*CORE_NVENC, "-profile:v", "high", "-level:v", "4.2",
                      "-g", gop, "-strict_gop", "1", "-no-scenecut", "1", "-forced-idr", "1",
                      "-bf", "3", "-coder", "cabac", "-spatial-aq", "1", "-temporal-aq", "1", "-rc-lookahead", "32"]
         return args + ["-fps_mode", "cfr", "-r", f"{out_fps:g}", "-pix_fmt", "yuv420p",
@@ -341,6 +337,8 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
         info = dict(info, video=v)
         s = s.model_copy(update={"interpolation": "none", "denoise_level": 0, "denoise": "off",
                                  "hdr_tonemap": False})
+    if s.tiktok_mode == "max":
+        return build_max_command(src, out, info)
     s = tiktok_settings(s)
     encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)
     fc, out_fps, notes = build_filter(info, s)
@@ -362,7 +360,22 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
     if s.strip_metadata:
         cmd += ["-map_metadata", "-1", "-map_chapters", "-1"]
     # index first, and a 60000 timescale: exact for 60, 30, 25, 24 and the 1001 rates
-    cmd += ["-max_muxing_queue_size", "2048", "-movflags", "+faststart", "-video_track_timescale", "60000", out]
+    cmd += ["-max_muxing_queue_size", "2048", *MUX, out]
 
     meta = {"encoder": encoder, "gpu": is_gpu, "out_fps": out_fps, "notes": enc_notes + notes}
     return cmd, meta
+
+
+def build_max_command(src: str, out: str, info: dict) -> tuple[list[str], dict]:
+    """Satr Max: the picture is copied untouched (4K, HDR, every frame as recorded); only the sound is made
+    AAC 192k 48 kHz and the MP4 rewritten with its index first and a 60000 timescale."""
+    v = info["video"]
+    cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
+           "-i", src, "-map", "0:v:0", "-c:v", "copy"]
+    if str(v.get("codec", "")).lower() in ("hevc", "h265"):
+        cmd += ["-tag:v", "hvc1"]
+    cmd += ["-map", "0:a:0", *AAC_192] if info.get("audio") else ["-an"]
+    cmd += ["-map_metadata", "-1", "-map_chapters", "-1", *MUX, out]
+    notes = ["سَطر ماكس: الصورة منسوخة بدون إعادة ترميز",
+             f"{v.get('width')}x{v.get('height')} · {float(v.get('fps') or 0):g}fps" + (" · HDR محفوظ" if v.get("hdr") else "")]
+    return cmd, {"encoder": "copy", "gpu": False, "out_fps": float(v.get("fps") or 0), "notes": notes}
