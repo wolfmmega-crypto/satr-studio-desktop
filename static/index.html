@@ -359,12 +359,14 @@
               <div class="field">
                 <label>طريقة رفع تيك توك <span class="en">TikTok upload</span></label>
                 <div class="seg" data-seg="tiktok_mode">
+                  <button data-v="direct">تمرير البث الخام</button>
                   <button data-v="size">سَطر الأساسي</button>
                   <button data-v="max">سَطر ماكس</button>
                   <button data-v="slowmo60">60 سلو موشن</button>
                   <button data-v="normal">حسب إعداداتي</button>
                 </div>
                 <p class="hint" data-show="tiktok_mode=size">الموصى به: 1080×1920 · 60 فريم ثابت · H.264 High@4.2 · CRF 16 بحد أعلى 16Mbps · صوت AAC 192k. الدقة والبت ريت فوق ما تنطبق هنا، والألوان والحدّة تبقى زي ما ضبطتها.</p>
+                <p class="hint hidden" data-show="tiktok_mode=direct">للمقاطع H.264 أو HEVC بـ60 فريم ثابت وبت ريت حتى 20M: ينسخ الصورة بدون أي إعادة ترميز في حاوية MP4 نظيفة (mp42، الفهرس أولاً، timescale 60000) وصوت AAC 192k. المقطع اللي ما ينطبق عليه (فريمات متغيرة، 30 فريم، HDR، بت ريت عالي) يتحوّل تلقائياً لسَطر الأساسي. تيك توك يعيد ضغط أي مقطع على سيرفره، فهذا الوضع يمنع الخسارة من جهتنا بس.</p>
                 <p class="hint hidden" data-show="tiktok_mode=max">ينسخ الصورة الأصلية بدون أي إعادة ترميز (4K وHDR وكل الفريمات زي ما صوّرتها)، ويصلح الصوت والحاوية بس. الألوان والقص والموشن بلور ما تنطبق.</p>
                 <p class="hint hidden" data-show="tiktok_mode=slowmo60">يحفظ كل فريمات الـ60، المقطع يطلع بطيء ومدته ضعف وبدون صوت. ارفعه من المتصفح زي ما هو.</p>
               </div>

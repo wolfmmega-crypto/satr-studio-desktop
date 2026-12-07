@@ -43,7 +43,7 @@ class Settings(BaseModel):
     vibrance: float = Field(0.0, ge=-1.0, le=1.5)
     # TikTok upload: size = Satr Core (1080x1920 CFR 60, H.264 High@4.2, CRF 16 / 16 Mbps), max = Satr Max (picture copied),
     # slowmo60 (Core spec, every frame kept, 2x duration), normal (your own settings)
-    tiktok_mode: Literal["normal", "size", "max", "slowmo60"] = "size"
+    tiktok_mode: Literal["normal", "size", "direct", "max", "slowmo60"] = "size"
     # audio / container
     audio_bitrate: int = Field(320, ge=64, le=512)
     audio_normalize: bool = False

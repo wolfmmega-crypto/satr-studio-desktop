@@ -337,8 +337,16 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
         info = dict(info, video=v)
         s = s.model_copy(update={"interpolation": "none", "denoise_level": 0, "denoise": "off",
                                  "hdr_tonemap": False})
+    pre_notes: list[str] = []
     if s.tiktok_mode == "max":
         return build_max_command(src, out, info)
+    if s.tiktok_mode == "direct":
+        ok, why = direct_eligible(info)
+        if ok and not frames:
+            return build_direct_command(src, out, info)
+        # stage 2: a source that cannot be passed through is made CFR 60 / BT.709 by Satr Core instead
+        s = s.model_copy(update={"tiktok_mode": "size"})
+        pre_notes.append(f"تمرير البث الخام غير ممكن ({why}): تحوّل إلى سَطر الأساسي")
     s = tiktok_settings(s)
     encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)
     fc, out_fps, notes = build_filter(info, s)
@@ -362,7 +370,7 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
     # index first, and a 60000 timescale: exact for 60, 30, 25, 24 and the 1001 rates
     cmd += ["-max_muxing_queue_size", "2048", *MUX, out]
 
-    meta = {"encoder": encoder, "gpu": is_gpu, "out_fps": out_fps, "notes": enc_notes + notes}
+    meta = {"encoder": encoder, "gpu": is_gpu, "out_fps": out_fps, "notes": pre_notes + enc_notes + notes}
     return cmd, meta
 
 
@@ -378,4 +386,55 @@ def build_max_command(src: str, out: str, info: dict) -> tuple[list[str], dict]:
     cmd += ["-map_metadata", "-1", "-map_chapters", "-1", *MUX, out]
     notes = ["سَطر ماكس: الصورة منسوخة بدون إعادة ترميز",
              f"{v.get('width')}x{v.get('height')} · {float(v.get('fps') or 0):g}fps" + (" · HDR محفوظ" if v.get("hdr") else "")]
+    return cmd, {"encoder": "copy", "gpu": False, "out_fps": float(v.get("fps") or 0), "notes": notes}
+
+
+# Raw Stream Pass-Through (tiktok_mode "direct"): the H.264/HEVC stream is copied bit for bit into a fresh
+# MP4 (mp42 brand, index first, 60000 timescale, timestamps regenerated from zero). Only clean sources
+# qualify: constant ~60 fps, SDR, at most DIRECT_MAX_BPS. Everything else goes through Satr Core.
+DIRECT_CODECS = ("h264", "hevc")
+DIRECT_FPS = (59.5, 60.5)
+DIRECT_MAX_BPS = 20_000_000
+DIRECT_VFR_TOLERANCE = 0.5  # fps between the average rate and the stream's base rate
+_BT709_OK = ("", "unknown", "bt709")  # tags we may stamp as BT.709 without changing what the colours mean
+
+
+def direct_eligible(info: dict) -> tuple[bool, str]:
+    v = (info or {}).get("video") or {}
+    codec = str(v.get("codec") or "").lower()
+    fps, tbr = float(v.get("fps") or 0), float(v.get("tbr") or 0)
+    if codec not in DIRECT_CODECS:
+        return False, f"الترميز {codec or 'غير معروف'} وليس H.264 أو HEVC"
+    if v.get("hdr"):
+        return False, "ألوان HDR تحتاج تحويل إلى BT.709"
+    if not DIRECT_FPS[0] <= fps <= DIRECT_FPS[1]:
+        return False, f"{fps:g} فريم وليس 60"
+    if tbr and abs(tbr - fps) > DIRECT_VFR_TOLERANCE:
+        return False, "معدل الفريمات متغير (VFR)"
+    if (v.get("bitrate") or 0) > DIRECT_MAX_BPS:
+        return False, f"البت ريت {v['bitrate'] / 1e6:.1f}M فوق 20M"
+    return True, ""
+
+
+def direct_color_bsf(v: dict) -> list[str]:
+    """Stamp BT.709 into the stream's own VUI (no re-encode) only where the source is SDR and already BT.709
+    or untagged; a BT.601 or BT.2020 source keeps its tags, since relabelling would shift its colours."""
+    tags = [str(v.get(k) or "").lower() for k in ("color_primaries", "color_transfer", "color_space")]
+    if v.get("hdr") or any(t not in _BT709_OK for t in tags):
+        return []
+    name = "hevc_metadata" if str(v.get("codec")).lower() == "hevc" else "h264_metadata"
+    return ["-bsf:v", f"{name}=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"]
+
+
+def build_direct_command(src: str, out: str, info: dict) -> tuple[list[str], dict]:
+    v = info["video"]
+    cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
+           "-fflags", "+genpts", "-i", src, "-map", "0:v:0", "-c:v", "copy", *direct_color_bsf(v)]
+    if str(v.get("codec", "")).lower() == "hevc":
+        cmd += ["-tag:v", "hvc1"]
+    cmd += ["-map", "0:a:0", *AAC_192] if info.get("audio") else ["-an"]
+    cmd += ["-map_metadata", "-1", "-map_chapters", "-1", "-avoid_negative_ts", "make_zero",
+            "-brand", "mp42", *MUX, out]
+    notes = ["تمرير البث الخام: الصورة منسوخة كما هي بدون إعادة ترميز",
+             f"{v.get('width')}x{v.get('height')} · {float(v.get('fps') or 0):g}fps · حاوية mp42"]
     return cmd, {"encoder": "copy", "gpu": False, "out_fps": float(v.get("fps") or 0), "notes": notes}
