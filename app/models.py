@@ -49,6 +49,8 @@ class Settings(BaseModel):
     audio_bitrate: int = Field(320, ge=64, le=512)
     audio_normalize: bool = False
     strip_metadata: bool = True
+    # container enhancement (optional post-processing)
+    container_boost: bool = False
     # publishing
     auto_post: bool = False
     post_mode: Literal["review", "publish"] = "review"

@@ -532,6 +532,25 @@ def chrome_upload(job_id: str):
     return {"ok": True, "chrome": bool(_chrome_exe())}
 
 
+@app.post("/api/open-ext-folder")
+def open_ext_folder():
+    """Open the Chrome extension folder in the OS file manager."""
+    ext_dir = RES_DIR / "satr-chrome-extension"
+    if not ext_dir.is_dir():
+        ext_dir = BASE_DIR / "satr-chrome-extension"
+    path = str(ext_dir)
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(path)  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+    except Exception as exc:
+        raise HTTPException(500, f"Could not open folder: {exc}")
+    return {"ok": True, "path": path}
+
+
 @app.post("/api/open-output")
 def open_output():
     """Open the outputs folder in the OS file manager (works because the server is local)."""

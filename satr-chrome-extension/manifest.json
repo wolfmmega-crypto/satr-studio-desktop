@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Satr Studio Upload Helper",
+  "description": "Auto-enables Upload HD on TikTok upload pages and shows the Satr Studio badge.",
+  "version": "1.0.0",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.tiktok.com/creator-center/upload*",
+        "https://www.tiktok.com/tiktokstudio/upload*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

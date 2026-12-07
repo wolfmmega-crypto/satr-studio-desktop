@@ -25,7 +25,7 @@
     { id: "bw", name: "أبيض وأسود", en: "Black & White", sw: "linear-gradient(135deg,#0a0a0a,#737373 50%,#fafafa)" },
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
-  const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk"];
+  const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -947,6 +947,7 @@
     if (j.status === "done") {
       actions.push(`<a class="btn btn-sm" href="/api/download/${j.id}" download>${icon("download")}تحميل</a>`);
       actions.push(`<button class="btn btn-sm btn-gold" data-chrome="${j.id}">${icon("tiktok")}انتقال للرفع عبر Chrome</button>`);
+      actions.push(`<button class="btn btn-sm" data-ext-guide="1" title="إضافة المتصفح للرفع التلقائي">${icon("gear")}إضافة المتصفح</button>`);
       actions.push(`<button class="btn btn-sm" data-openout="1">${icon("download")}فتح مجلد الناتج</button>`);
       actions.push(`<button class="btn btn-sm" data-compare="${j.id}">${icon("split")}قبل وبعد</button>`);
       const posting = ["queued", "uploading", "publishing", "awaiting_review"].includes(j.post_status);
@@ -1039,6 +1040,23 @@
     const n = S.files.filter((f) => S.selected.has(f.id) && f.info).length;
     $("#btnStart").disabled = !n || !S.system?.ok;
     $("#btnStartLabel").textContent = (n > 1 ? `ابدأ المعالجة (${n})` : "ابدأ المعالجة") + (S.settings.auto_post ? " والنشر" : "");
+  }
+
+  function showExtGuide() {
+    const title = "إضافة المتصفح للرفع التلقائي";
+    const body = `<div class="space-y-3 text-sm text-slate-200">
+      <p>إضافة <b>Satr Studio Upload Helper</b> تفعّل خيار "Upload HD" تلقائياً عند فتح صفحة الرفع في تيك توك.</p>
+      <ol class="list-decimal space-y-2 ps-5">
+        <li>افتح <code class="code">chrome://extensions</code> في متصفح Chrome (أو Edge)</li>
+        <li>فعّل <b>وضع المطوّر (Developer mode)</b> من الزاوية العلوية</li>
+        <li>اضغط <b>"تحميل إضافة غير مضغوطة" (Load unpacked)</b> واختر مجلد <code class="code">satr-chrome-extension</code> داخل مجلد البرنامج</li>
+      </ol>
+      <p class="text-xs text-slate-400">بعد التثبيت، كل مرة تفتح صفحة رفع تيك توك تشوف شارة سَطر ستوديو ويتفعّل Upload HD تلقائياً.</p>
+    </div>`;
+    $("#modalTitle").textContent = title;
+    $("#modalBody").innerHTML = body;
+    $("#modal").classList.remove("hidden");
+    try { api("/api/open-ext-folder", { method: "POST" }).catch(() => {}); } catch {}
   }
 
   function openCompare(jobId) {
@@ -1152,6 +1170,7 @@
       if (pb) { openPost(pb.dataset.post); return; }
       const cr = e.target.closest("[data-chrome]");
       if (cr) { try { await api(`/api/jobs/${cr.dataset.chrome}/chrome-upload`, { method: "POST" }); toast("فُتحت صفحة الرفع في Chrome ومجلد الملف، اسحب الملف للصفحة"); } catch (err) { toast(err.message, "err"); } return; }
+      if (e.target.closest("[data-ext-guide]")) { showExtGuide(); return; }
       if (e.target.closest("[data-openout]")) { try { await api("/api/open-output", { method: "POST" }); } catch (err) { toast(err.message, "err"); } return; }
       try {
         if (c) await api(`/api/jobs/${c.dataset.cancel}/cancel`, { method: "POST" });
