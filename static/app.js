@@ -25,7 +25,7 @@
     { id: "bw", name: "أبيض وأسود", en: "Black & White", sw: "linear-gradient(135deg,#0a0a0a,#737373 50%,#fafafa)" },
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
-  const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost"];
+  const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost", "quick_boost"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -1180,13 +1180,6 @@
     $("#btnClearFiles").onclick = async () => { for (const f of [...S.files]) if (!f.uploading) await removeFile(f.id); };
 
     $("#pvClose").onclick = closePreview;
-    $("#ttCheckBtn") && ($("#ttCheckBtn").onclick = async () => {
-      const url = $("#ttCheckUrl").value.trim(), out = $("#ttCheckOut");
-      if (!url) return;
-      out.textContent = "جاري الفحص..."; $("#ttCheckBtn").disabled = true;
-      try { const r = await api("/api/tiktok-check", { method: "POST", body: JSON.stringify({ url }) }); out.textContent = r.report; }
-      catch (err) { out.textContent = err.message; } finally { $("#ttCheckBtn").disabled = false; }
-    });
     $("#pvTime").addEventListener("input", (e) => { fillRange(e.target); clearTimeout(pvTimer); pvTimer = setTimeout(() => refreshPreview(true), 250); });
 
     $("#jobList").addEventListener("click", async (e) => {
@@ -1310,12 +1303,178 @@
     })();
   }
 
+  // ===================================================== audio tools
+  function bindAudioTools() {
+    const pickBtn = $("#audioPick"), nameEl = $("#audioName"), fileInput = $("#audioInput");
+    const processBtn = $("#btnAudioProcess"), resultBox = $("#audioResult"), dlLink = $("#audioDownload");
+    const reverbCb = $("#audioReverb");
+    let audioFile = null, audioSpeed = "1.0";
+
+    if (!pickBtn) return;
+    pickBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) {
+        audioFile = fileInput.files[0];
+        nameEl.textContent = audioFile.name;
+        processBtn.disabled = false;
+      }
+    });
+    const speedSeg = document.querySelector('[data-seg="audio_speed"]');
+    if (speedSeg) {
+      speedSeg.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-v]");
+        if (!btn) return;
+        audioSpeed = btn.dataset.v;
+        speedSeg.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+      const def = speedSeg.querySelector('[data-v="1.0"]');
+      if (def) def.classList.add("active");
+    }
+
+    processBtn.addEventListener("click", async () => {
+      if (!audioFile) return;
+      processBtn.disabled = true;
+      processBtn.textContent = "جاري المعالجة...";
+      resultBox.classList.add("hidden");
+      try {
+        const fd = new FormData();
+        fd.append("file", audioFile);
+        fd.append("speed", audioSpeed);
+        fd.append("reverb", reverbCb && reverbCb.checked ? "true" : "false");
+        const resp = await fetch("/api/audio-process?speed=" + audioSpeed + "&reverb=" + (reverbCb && reverbCb.checked), {
+          method: "POST", body: fd
+        });
+        if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "فشلت المعالجة");
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        dlLink.href = url;
+        dlLink.download = "satr_audio_" + audioSpeed + "x" + (reverbCb && reverbCb.checked ? "_reverb" : "") + ".mp3";
+        resultBox.classList.remove("hidden");
+        toast("تم معالجة الصوت بنجاح");
+      } catch (err) { toast(err.message || "خطأ في المعالجة", "err"); }
+      finally { processBtn.disabled = false; processBtn.textContent = "معالجة وتصدير"; }
+    });
+  }
+
+  // ===================================================== beat detector (Web Audio API)
+  function bindBeatDetector() {
+    const pickBtn = $("#beatPick"), nameEl = $("#beatName"), fileInput = $("#beatInput");
+    const detectBtn = $("#btnBeatDetect"), resultBox = $("#beatResult"), timesEl = $("#beatTimes"), copyBtn = $("#btnBeatCopy");
+    let beatFile = null;
+
+    if (!pickBtn) return;
+    pickBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) {
+        beatFile = fileInput.files[0];
+        nameEl.textContent = beatFile.name;
+        detectBtn.disabled = false;
+      }
+    });
+
+    detectBtn.addEventListener("click", async () => {
+      if (!beatFile) return;
+      detectBtn.disabled = true;
+      detectBtn.textContent = "جاري التحليل...";
+      resultBox.classList.add("hidden");
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = await beatFile.arrayBuffer();
+        const audio = await ctx.decodeAudioData(buf);
+        const data = audio.getChannelData(0);
+        const sr = audio.sampleRate;
+        const winSize = Math.round(sr * 0.02);
+        var energies = [];
+        for (var i = 0; i < data.length; i += winSize) {
+          var sum = 0;
+          for (var j = i; j < Math.min(i + winSize, data.length); j++) sum += data[j] * data[j];
+          energies.push(sum / winSize);
+        }
+        var avgWin = 43;
+        var beats = [];
+        var minGap = Math.round(0.3 * sr / winSize);
+        var lastBeat = -minGap;
+        for (var k = avgWin; k < energies.length; k++) {
+          var localAvg = 0;
+          for (var m = k - avgWin; m < k; m++) localAvg += energies[m];
+          localAvg /= avgWin;
+          if (energies[k] > localAvg * 1.5 && (k - lastBeat) >= minGap) {
+            beats.push(+((k * winSize / sr).toFixed(3)));
+            lastBeat = k;
+          }
+        }
+        ctx.close();
+        timesEl.value = beats.join("\n");
+        resultBox.classList.remove("hidden");
+        toast("تم استخراج " + beats.length + " ضربة إيقاع");
+      } catch (err) { toast(err.message || "فشل تحليل الصوت", "err"); }
+      finally { detectBtn.disabled = false; detectBtn.textContent = "تحليل الإيقاع"; }
+    });
+
+    if (copyBtn) {
+      copyBtn.addEventListener("click", () => {
+        timesEl.select();
+        navigator.clipboard.writeText(timesEl.value).then(() => toast("تم نسخ الأوقات")).catch(() => { document.execCommand("copy"); toast("تم النسخ"); });
+      });
+    }
+  }
+
+  // ===================================================== upgraded quality checker
+  function bindQualityChecker() {
+    const btn = $("#ttCheckBtn"), out = $("#ttCheckOut");
+    if (!btn || !out) return;
+    btn.onclick = async () => {
+      const url = $("#ttCheckUrl").value.trim();
+      if (!url) return;
+      out.innerHTML = '<p class="text-slate-400">جاري الفحص...</p>';
+      btn.disabled = true;
+      try {
+        const r = await api("/api/tiktok-check", { method: "POST", body: JSON.stringify({ url }) });
+        var report = r.report || "";
+        var html = '<div class="space-y-2">';
+        html += '<p class="font-medium text-white">' + esc(report.split("\n")[0] || "نتائج الفحص") + '</p>';
+        var lines = report.split("\n").slice(1);
+        if (lines.length) {
+          html += '<table class="w-full text-xs"><tbody>';
+          for (var i = 0; i < lines.length; i++) {
+            var l = lines[i].trim();
+            if (!l) continue;
+            var parts = l.split(/:\s*/);
+            if (parts.length >= 2) {
+              html += '<tr class="border-b border-white/5"><td class="py-1 text-slate-400">' + esc(parts[0]) + '</td><td class="py-1 text-white font-mono" dir="ltr">' + esc(parts.slice(1).join(": ")) + '</td></tr>';
+            } else {
+              html += '<tr><td colspan="2" class="py-1 text-slate-300">' + esc(l) + '</td></tr>';
+            }
+          }
+          html += '</tbody></table>';
+        }
+        var score = 0;
+        if (/1080|1920|2160|3840/i.test(report)) score += 30;
+        if (/60\s*(fps|فريم)/i.test(report)) score += 25;
+        if (/h\.?264|hevc|avc/i.test(report)) score += 20;
+        if (/[5-9]\d?\s*mbps|[1-9]\d\s*mbps/i.test(report)) score += 25;
+        else if (/[2-4]\s*mbps/i.test(report)) score += 10;
+        var label = score >= 80 ? "ممتاز" : score >= 50 ? "جيد" : score >= 25 ? "متوسط" : "ضعيف";
+        var color = score >= 80 ? "text-emerald-400" : score >= 50 ? "text-amber-300" : "text-rose-400";
+        html += '<div class="mt-2 flex items-center gap-3"><span class="text-xs text-slate-400">تقييم الجاهزية:</span>';
+        html += '<div class="flex-1 h-2 rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full ' + (score >= 80 ? "bg-emerald-400" : score >= 50 ? "bg-amber-300" : "bg-rose-400") + '" style="width:' + score + '%"></div></div>';
+        html += '<span class="text-sm font-medium ' + color + '">' + label + ' (' + score + '/100)</span></div>';
+        html += '</div>';
+        out.innerHTML = html;
+      } catch (err) { out.innerHTML = '<p class="text-rose-300">' + esc(err.message) + '</p>'; }
+      finally { btn.disabled = false; }
+    };
+  }
+
   async function boot() {
     bindSpecular();
     bindUI();
     bindForm();
     bindActivation();
     bindUpdate();
+    bindAudioTools();
+    bindBeatDetector();
+    bindQualityChecker();
     $$("[data-cmp]").forEach((el, i) => bindCompare(el, i));
     $$("[data-demo]").forEach(gameDemo);
     $$("[data-fps-demo]").forEach(fpsDemo);

@@ -51,6 +51,8 @@ class Settings(BaseModel):
     strip_metadata: bool = True
     # container enhancement (optional post-processing)
     container_boost: bool = False
+    # quick header-only fix: adjust MP4 container without re-encoding
+    quick_boost: bool = False
     # publishing
     auto_post: bool = False
     post_mode: Literal["review", "publish"] = "review"

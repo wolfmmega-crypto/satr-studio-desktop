@@ -160,6 +160,9 @@ class JobManager:
         s: Settings = job["settings"]
         if job["src_info"].get("image"):
             return self._run_image(job, s)
+        # Quick boost: header-only fix, no re-encoding
+        if s.quick_boost:
+            return self._run_quick_boost(job, s)
         final = self._unique_output(job)
         tmp = final.with_name(final.stem + ".part.mp4")
         job["status"] = "running"
@@ -196,6 +199,32 @@ class JobManager:
             self._encode(job, s, final, tmp, frames)
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+    def _run_quick_boost(self, job: dict, s: Settings) -> None:
+        """Header-only MP4 fix: copy file and adjust container without re-encoding."""
+        from .mp4_enhance import enhance_mp4_container
+
+        final = self._unique_output(job)
+        job.update(status="running", started=time.time(), encoder="copy", gpu=False,
+                   stage="التجهيز الفوري السريع")
+        self._emit(job)
+        try:
+            shutil.copy2(job["src_path"], str(final))
+            result = enhance_mp4_container(final, target_fps=60.0)
+            if result.get("ok"):
+                job["notes"].extend(result.get("notes", []))
+            else:
+                job["notes"].append(result.get("error", "فشل تعديل الحاوية"))
+            job.update(status="done", progress=100.0, eta=0, finished=time.time(), stage="",
+                       output=final.name, output_path=str(final), output_size=final.stat().st_size)
+            job["elapsed"] = round(job["finished"] - job["started"], 1)
+            job["out_info"] = probe(final)
+            self._emit(job)
+            self.on_done(job)
+        except Exception as e:  # noqa: BLE001
+            final.unlink(missing_ok=True)
+            job.update(status="error", error=f"التجهيز الفوري: {e}", finished=time.time())
+            self._emit(job)
 
     def _run_image(self, job: dict, s: Settings) -> None:
         from . import image_engine

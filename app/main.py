@@ -557,6 +557,50 @@ def ext_download():
     )
 
 
+class AudioProcessRequest(BaseModel):
+    speed: float = Field(1.0, ge=0.5, le=2.0)
+    reverb: bool = False
+
+
+@app.post("/api/audio-process")
+async def audio_process(speed: float = 1.0, reverb: bool = False, file: UploadFile = File(...)):
+    """Process audio: speed change and optional reverb via FFmpeg."""
+    from .ffmpeg_utils import toolchain
+
+    ffmpeg = toolchain().get("ffmpeg")
+    if not ffmpeg:
+        raise HTTPException(500, "FFmpeg not found")
+
+    tmp_dir = Path(CONFIG.get("output_dir", "output")) / "audio_tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    uid = uuid.uuid4().hex[:8]
+    ext = Path(file.filename or "audio.mp3").suffix or ".mp3"
+    src = tmp_dir / f"src_{uid}{ext}"
+    out = tmp_dir / f"satr_audio_{uid}.mp3"
+
+    content = await file.read()
+    src.write_bytes(content)
+
+    try:
+        filters = []
+        if speed != 1.0:
+            filters.append(f"atempo={speed}")
+        if reverb:
+            filters.append("aecho=0.8:0.88:60:0.4")
+        af = ",".join(filters) if filters else "anull"
+        cmd = [ffmpeg, "-y", "-i", str(src), "-vn", "-af", af, "-c:a", "libmp3lame", "-b:a", "192k", str(out)]
+        proc = await run_in_threadpool(
+            lambda: subprocess.run(cmd, capture_output=True, timeout=120,
+                                   creationflags=CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        )
+        if proc.returncode != 0:
+            raise HTTPException(500, f"FFmpeg error: {proc.stderr.decode(errors='replace')[-300:]}")
+        return FileResponse(str(out), filename=out.name, media_type="audio/mpeg",
+                            headers={"Content-Disposition": f'attachment; filename="{out.name}"'})
+    finally:
+        src.unlink(missing_ok=True)
+
+
 @app.post("/api/open-ext-folder")
 def open_ext_folder():
     """Open the Chrome extension folder in the OS file manager."""
