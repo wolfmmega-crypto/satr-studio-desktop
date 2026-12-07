@@ -26,6 +26,7 @@
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
   const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost", "quick_boost"];
+  const ENGINE_LABELS = { off: "", auto: "تلقائي ذكي", obx: "OBX Stealth", max: "Max", safe: "Safe" };
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -423,6 +424,8 @@
       const v = k === "res" ? `${s.width}x${s.height}` : String(s[k]);
       $$("button", seg).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     });
+    const el = $("#engineLabel");
+    if (el) el.textContent = ENGINE_LABELS[s.container_boost] || "";
     $$("[data-o]").forEach((o) => {
       const v = s[o.dataset.o];
       o.textContent = (typeof v === "number" && !Number.isInteger(v) ? v.toFixed(2) : v) + (o.dataset.unit || "");

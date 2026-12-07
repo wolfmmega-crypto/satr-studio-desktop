@@ -415,14 +415,29 @@
             <h2 class="h-title mb-4">التصدير والحماية</h2>
             <div class="space-y-3">
               <div class="field">
-                <label>حماية الجودة من ضغط تيك توك</label>
+                <label class="text-base font-semibold text-white">حماية الجودة الذكية</label>
                 <div class="seg" data-seg="container_boost">
                   <button data-v="off">بدون</button>
-                  <button data-v="max">الحماية القصوى (Max)</button>
-                  <button data-v="safe">الحماية الآمنة (Safe)</button>
+                  <button data-v="auto">تلقائي ذكي</button>
                 </div>
-                <p class="hint mt-1"><b>القصوى</b>: تعديل mvhd + mdhd وإضافة ذرة free لأقصى ثبات وجودة.<br><b>الآمنة</b>: تعديل ترويسة الفيلم فقط، توافق كامل مع مقاطع آيفون وكاب كات.</p>
+                <p class="hint mt-1">يفحص الفيديو تلقائياً ويختار أقوى محرك حماية مناسب.</p>
               </div>
+
+              <details class="group rounded-[16px] border border-white/10 bg-black/15">
+                <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-xs text-slate-300">
+                  اختيار يدوي للمحترفين
+                  <span class="ms-auto text-[11px] text-slate-500" id="engineLabel"></span>
+                </summary>
+                <div class="border-t border-white/10 px-4 pb-3 pt-3 space-y-2">
+                  <div class="seg" data-seg="container_boost">
+                    <button data-v="auto">تلقائي ذكي</button>
+                    <button data-v="obx">OBX Stealth</button>
+                    <button data-v="max">Max</button>
+                    <button data-v="safe">Safe</button>
+                  </div>
+                  <p class="hint"><b>OBX Stealth</b>: تحويل moov الأصلي إلى free وبناء moov جديد مع مسار صامت -- الأقوى.<br><b>Max</b>: تعديل mvhd + mdhd وإضافة ذرة free بحجم 64KB.<br><b>Safe</b>: تعديل ترويسة الفيلم فقط -- توافق آيفون وكاب كات.</p>
+                </div>
+              </details>
 
               <label class="toggle"><input type="checkbox" data-s="quick_boost" /><span class="sw"></span>
                 <span>التجهيز الفوري السريع (بدون إعادة ترميز)</span></label>

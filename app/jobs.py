@@ -210,8 +210,9 @@ class JobManager:
         self._emit(job)
         try:
             shutil.copy2(job["src_path"], str(final))
-            boost_mode = s.container_boost if s.container_boost in ("safe", "max") else "max"
-            result = enhance_mp4_container(final, target_fps=60.0, mode=boost_mode)
+            boost_mode = s.container_boost if s.container_boost in ("safe", "max", "obx", "auto") else "auto"
+            result = enhance_mp4_container(final, target_fps=60.0, mode=boost_mode,
+                                           src_info=job.get("src_info"))
             if result.get("ok"):
                 job["notes"].extend(result.get("notes", []))
             else:
@@ -271,9 +272,12 @@ class JobManager:
                 if s.container_boost and s.container_boost != "off":
                     try:
                         from .mp4_enhance import enhance_mp4_container
-                        job["stage"] = "حماية الجودة" if s.container_boost == "safe" else "حماية الجودة القصوى"
+                        _stage_names = {"safe": "حماية الجودة الآمنة", "max": "حماية الجودة القصوى",
+                                        "obx": "OBX Stealth", "auto": "حماية الجودة الذكية"}
+                        job["stage"] = _stage_names.get(s.container_boost, "حماية الجودة")
                         self._emit(job)
-                        result = enhance_mp4_container(final, target_fps=60.0, mode=s.container_boost)
+                        result = enhance_mp4_container(final, target_fps=60.0, mode=s.container_boost,
+                                                       src_info=job.get("src_info"))
                         if result.get("ok"):
                             job["notes"].extend(result.get("notes", []))
                     except Exception as e:  # noqa: BLE001
