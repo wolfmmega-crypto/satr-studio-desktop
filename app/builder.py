@@ -338,9 +338,7 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
         s = s.model_copy(update={"interpolation": "none", "denoise_level": 0, "denoise": "off",
                                  "hdr_tonemap": False})
     pre_notes: list[str] = []
-    if s.tiktok_mode == "max":
-        return build_max_command(src, out, info)
-    if s.tiktok_mode in ("size", "direct"):  # "direct" (the removed pass-through) is read as Safe-Pass
+    if s.tiktok_mode in ("size", "direct", "max"):  # the removed copy modes are read as Safe-Pass
         return build_safepass_command(src, out, info, frames)
     s = tiktok_settings(s)
     encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)

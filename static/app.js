@@ -411,7 +411,7 @@
   function syncForm() {
     const s = S.settings;
     if (s.motion_blur && s.motion_blur !== "off" && s.motion_blur !== "on") s.motion_blur = "on"; // old saved levels
-    if (s.tiktok_mode === "direct") s.tiktok_mode = "size"; // the removed pass-through mode
+    if (s.tiktok_mode === "direct" || s.tiktok_mode === "max") s.tiktok_mode = "size"; // removed copy modes
     $$("[data-s]").forEach((el) => {
       const k = el.dataset.s;
       if (el.type === "checkbox") el.checked = !!s[k];
