@@ -22,3 +22,11 @@
   font-size: .72rem; color: var(--satr-gold); border: 1px solid rgba(201,169,106,.45); background: rgba(201,169,106,.08); }
 .sp-guide { font-size: .76rem; line-height: 1.6; color: rgb(203 213 225); padding: .65rem .8rem; border-radius: 12px;
   border: 1px solid rgba(201,169,106,.35); background: rgba(201,169,106,.06); }
+
+.btn-gold{background:linear-gradient(135deg,#e2c88f,var(--satr-gold));color:#14110b;border-color:transparent;font-weight:700}
+.btn-gold:hover{filter:brightness(1.08)}
+.sp-result{border:1px solid rgba(201,169,106,.35);border-radius:14px;padding:12px;background:rgba(201,169,106,.06)}
+.sp-result table{width:100%;font-size:12px}.sp-result th,.sp-result td{padding:3px 6px;text-align:right}.sp-result td.out{color:var(--satr-gold)}
+.sp-score{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;font-family:ui-monospace,monospace}
+.sp-score span{color:#94a3b8;font-size:18px}.sp-score i{font-style:normal;color:#64748b;font-size:12px}.sp-score b{color:var(--satr-gold);font-size:26px}
+.sp-check input{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px 12px;color:#fff}

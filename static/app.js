@@ -512,7 +512,7 @@
         const b = e.target.closest("button");
         if (!b) return;
         const raw = b.dataset.v;
-        setSetting(seg.dataset.seg, seg.dataset.seg !== "res" && /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw);
+        setSetting(seg.dataset.seg, !["res", "out_res"].includes(seg.dataset.seg) && /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw);
       });
     });
     $("#presetList").addEventListener("click", (e) => {
@@ -615,7 +615,7 @@
     if (v.fps && v.fps < 50) { if (s.interpolation === "none") s.interpolation = "blend"; }
     else s.interpolation = "none";
     s.hdr_tonemap = true;
-    if (isHdr(v) || (v.bit_depth || 0) > 8) toast("تم ضبط ألوان HDR تلقائياً");
+    if (isHdr(v) || (v.bit_depth || 0) > 8) toast("تم ضبط ألوان HDR تلقائياً لمنع البهتان");
     syncForm();
     settingsChanged();
   }
@@ -631,6 +631,20 @@
     settingsChanged();
     toast(`تم تطبيق قالب: ${b.querySelector("b").textContent}`);
   }));
+  // estimated quality score /100 (same formula as the web)
+  function qScore(o) {
+    const m = Math.min(o.w || 0, o.h || 0), fps = o.fps || 0;
+    let s = m >= 1080 ? 30 : m >= 720 ? 22 : 14;
+    s += fps >= 59 ? 30 : fps >= 50 ? 26 : fps >= 30 ? 16 : 10;
+    s += 25 * Math.min(1, (o.rate || 0) / 8e6);
+    if (o.w && o.h && Math.abs(o.w / o.h - 9 / 16) < 0.02) s += 5;
+    if (o.sdr8) s += 5;
+    if (o.cfr) s += 5;
+    return Math.min(98, Math.round(s));
+  }
+  const srcScore = (v) => qScore({ w: v.width, h: v.height, fps: v.fps, rate: v.bitrate, sdr8: !isHdr(v) && (v.bit_depth || 8) <= 8 && /h264|avc/i.test(v.codec || ""), cfr: !v.tbr || Math.abs((v.tbr || 0) - (v.fps || 0)) < 0.5 });
+  const outRes = () => (S.settings.out_res === "2160" ? [2160, 3840] : [1080, 1920]);
+  const outScore = (ov) => qScore({ w: ov.width || outRes()[0], h: ov.height || outRes()[1], fps: 60, rate: Math.max(ov.bitrate || 0, (S.settings.out_res === "2160" ? 18e6 : 13e6) * 0.8), sdr8: true, cfr: true });
   function renderSpecs() {
     const el = $("#pvSpecs");
     const f = S.files.find((x) => x.id === S.previewId);
@@ -638,10 +652,11 @@
     if (!el || !v) { if (el) el.innerHTML = ""; return; }
     const mb = (b) => (b ? `${(b / 1e6).toFixed(1)}M` : "—");
     el.innerHTML = `<table><thead><tr><th></th><th>الأصل</th><th>الناتج</th></tr></thead><tbody>
-      <tr><th>الدقة</th><td>${v.width}×${v.height}</td><td class="out">1080×1920</td></tr>
+      <tr><th>الدقة</th><td>${v.width}×${v.height}</td><td class="out">${outRes().join("×")}</td></tr>
       <tr><th>الفريمات</th><td>${fmtFps(v.fps)}</td><td class="out">60fps CFR</td></tr>
-      <tr><th>البت ريت</th><td>${mb(v.bitrate)}</td><td class="out">13M · BT.709</td></tr></tbody></table>
-      ${isHdr(v) || (v.bit_depth || 0) > 8 ? '<span class="sp-badge">تم ضبط ألوان HDR تلقائياً</span>' : ""}
+      <tr><th>البت ريت</th><td>${mb(v.bitrate)}</td><td class="out">${S.settings.out_res === "2160" ? "18M" : "13M"} · BT.709</td></tr>
+      <tr><th>تقييم الجودة</th><td>${srcScore(v)}/100</td><td class="out">${outScore({})}/100</td></tr></tbody></table>
+      ${isHdr(v) || (v.bit_depth || 0) > 8 ? '<span class="sp-badge">تم ضبط ألوان HDR تلقائياً لمنع البهتان</span>' : ""}
       ${v.fps && v.fps < 50 && S.settings.interpolation !== "none" ? `<span class="sp-badge">تنعيم تلقائي ${Math.round(v.fps)} إلى 60 فريم</span>` : ""}`;
   }
 
@@ -916,12 +931,23 @@
           <span>${ov.width || "?"}×${ov.height || "?"}</span><span>${fmtFps(ov.fps)}</span><span>${fmtMbps(ov.bitrate)}</span><span>${codecName(ov.codec)}</span>
           <span>${fmtBytes(j.src_size)} → <span class="text-ice">${fmtBytes(j.output_size)}</span></span><span>${fmtDur(j.elapsed)}</span></div>
         <div class="mt-1 truncate font-mono text-[11px] text-slate-500" dir="ltr">${esc(j.output)}</div>`;
+      const sv = (j.src_info || {}).video || {};
+      if (sv.width) {
+        const a = srcScore(sv), b = Math.max(a, outScore(ov));
+        done += `<div class="sp-result mt-3"><div class="sp-score"><span>${a}</span><i>إلى</i><b>${b}/100</b></div>
+          <table><thead><tr><th></th><th>الأصل</th><th>الناتج</th></tr></thead><tbody>
+          <tr><th>الدقة</th><td>${sv.width}×${sv.height}</td><td class="out">${ov.width || "?"}×${ov.height || "?"}</td></tr>
+          <tr><th>الفريمات</th><td>${fmtFps(sv.fps)}</td><td class="out">60fps CFR</td></tr>
+          <tr><th>الألوان</th><td>${esc(sv.color_primaries || (isHdr(sv) ? "HDR" : "—"))}</td><td class="out">BT.709</td></tr></tbody></table></div>`;
+      }
     }
     const err = j.status === "error" ? `<pre class="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded-2xl bg-black/30 p-3 font-mono text-[11px] text-rose-200 scroll-thin" dir="ltr">${esc(j.error)}</pre>` : "";
     const notes = (j.notes || []).length ? `<ul class="mt-2 space-y-0.5 text-[11px] text-slate-400">${j.notes.map((n) => `<li dir="auto">${esc(n)}</li>`).join("")}</ul>` : "";
     const actions = [];
     if (j.status === "done") {
       actions.push(`<a class="btn btn-sm" href="/api/download/${j.id}" download>${icon("download")}تحميل</a>`);
+      actions.push(`<button class="btn btn-sm btn-gold" data-chrome="${j.id}">${icon("tiktok")}انتقال للرفع عبر Chrome</button>`);
+      actions.push(`<button class="btn btn-sm" data-openout="1">${icon("download")}فتح مجلد الناتج</button>`);
       actions.push(`<button class="btn btn-sm" data-compare="${j.id}">${icon("split")}قبل وبعد</button>`);
       const posting = ["queued", "uploading", "publishing", "awaiting_review"].includes(j.post_status);
       if (!posting) actions.push(`<button class="btn btn-sm" data-post="${j.id}">${icon("tiktok")}نشر تلقائي في تيك توك</button>`);
@@ -1111,12 +1137,22 @@
     $("#btnClearFiles").onclick = async () => { for (const f of [...S.files]) if (!f.uploading) await removeFile(f.id); };
 
     $("#pvClose").onclick = closePreview;
+    $("#ttCheckBtn") && ($("#ttCheckBtn").onclick = async () => {
+      const url = $("#ttCheckUrl").value.trim(), out = $("#ttCheckOut");
+      if (!url) return;
+      out.textContent = "جاري الفحص..."; $("#ttCheckBtn").disabled = true;
+      try { const r = await api("/api/tiktok-check", { method: "POST", body: JSON.stringify({ url }) }); out.textContent = r.report; }
+      catch (err) { out.textContent = err.message; } finally { $("#ttCheckBtn").disabled = false; }
+    });
     $("#pvTime").addEventListener("input", (e) => { fillRange(e.target); clearTimeout(pvTimer); pvTimer = setTimeout(() => refreshPreview(true), 250); });
 
     $("#jobList").addEventListener("click", async (e) => {
       const c = e.target.closest("[data-cancel]"), d = e.target.closest("[data-deljob]"), cmp = e.target.closest("[data-compare]");
       const pb = e.target.closest("[data-post]");
       if (pb) { openPost(pb.dataset.post); return; }
+      const cr = e.target.closest("[data-chrome]");
+      if (cr) { try { await api(`/api/jobs/${cr.dataset.chrome}/chrome-upload`, { method: "POST" }); toast("فُتحت صفحة الرفع في Chrome ومجلد الملف، اسحب الملف للصفحة"); } catch (err) { toast(err.message, "err"); } return; }
+      if (e.target.closest("[data-openout]")) { try { await api("/api/open-output", { method: "POST" }); } catch (err) { toast(err.message, "err"); } return; }
       try {
         if (c) await api(`/api/jobs/${c.dataset.cancel}/cancel`, { method: "POST" });
         if (d) await api(`/api/jobs/${d.dataset.deljob}`, { method: "DELETE" });

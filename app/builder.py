@@ -347,6 +347,9 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
 # in-between frames (blend = fps 60 + tmix 1:1, fast; mci = minterpolate, high); 50 fps and up keeps its own
 # frames, pinned to 60 CFR. Then 1080x1920 keeping proportions on black, the user's look and sharpness.
 SAFEPASS_SCALE = "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black"
+SAFEPASS_SCALE_4K = ("scale=2160:3840:force_original_aspect_ratio=decrease:flags=lanczos,"
+                     "pad=2160:3840:(ow-iw)/2:(oh-ih)/2:black")
+SAFEPASS_4K_SHARPEN = 0.15  # 4K adds this to the sharpness slider: 0.6 -> 0.75
 SAFEPASS_TONEMAP = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
                     "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
 SAFEPASS_BLEND = "fps=60,tmix=frames=2:weights='1 1'"
@@ -370,14 +373,17 @@ def safepass_filter(v: dict, s: Settings | None, notes: list[str], frames: bool 
     chain: list[str] = []
     if is_hdr(v) and not frames and toolchain.has_filter("zscale") and toolchain.has_filter("tonemap"):
         chain.append(SAFEPASS_TONEMAP)
-        notes.append("تم ضبط ألوان HDR تلقائياً")
+        notes.append("تم ضبط ألوان HDR تلقائياً لمنع البهتان")
     src_fps = float(v.get("fps") or 0)
     interp = s.interpolation if s else "blend"
     if not frames and 0 < src_fps < 50 and interp != "none":
         chain.append(SAFEPASS_MCI if interp == "mci" and toolchain.has_filter("minterpolate") else SAFEPASS_BLEND)
         notes.append(f"تنعيم {src_fps:g} إلى 60 فريم ({'توليد فريمات' if interp == 'mci' else 'دمج الحركة'})")
-    chain.append(SAFEPASS_SCALE)
+    uhd = bool(s) and s.out_res == "2160"
+    chain.append(SAFEPASS_SCALE_4K if uhd else SAFEPASS_SCALE)
     if s:
+        if uhd and not s.smart_sharpen and s.sharpen > 0:
+            s = s.model_copy(update={"sharpen": min(2.0, s.sharpen + SAFEPASS_4K_SHARPEN)})
         chain += look_filters(s, notes)
         if s.motion_blur != "off":
             chain += ["fps=60", MOTION_BLUR]
@@ -393,11 +399,18 @@ def build_safepass_command(src: str, out: str, info: dict, frames: dict | None =
     notes: list[str] = []
     vf = safepass_filter(v, s, notes, bool(frames))
     gpu = bool(s) and s.encoder != "cpu" and not force_cpu and toolchain.nvenc_ok("h264")
+    uhd = bool(s) and s.out_res == "2160"
+    enc = list(SAFEPASS_NVENC if gpu else SAFEPASS_X264)
+    if uhd:  # 2160x3840: High@5.1, up to 18 Mbps
+        swap = {"13M": "18M", "26M": "36M", "12M": "16M", "4.2": "5.1"}
+        enc = [swap.get(a, a) for a in enc]
     cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
            *(["-framerate", f"{frames['fps']:g}", "-i", frames["pattern"], "-i", src] if frames else ["-i", src]),
-           "-map", "0:v:0", "-vf", vf, "-r", "60", "-fps_mode", "cfr", *(SAFEPASS_NVENC if gpu else SAFEPASS_X264)]
+           "-map", "0:v:0", "-vf", vf, "-r", "60", "-fps_mode", "cfr", *enc]
     cmd += ["-map", f"{1 if frames else 0}:a:0", *AAC_192] if info.get("audio") else ["-an"]
     cmd += ["-map_metadata", "-1", "-max_muxing_queue_size", "2048", *MUX, out]
-    head = ("NVENC p6 CQ 19 · 12-13 Mbps" if gpu else "x264 medium CRF 18 بحد 13 Mbps")
+    cap = "18" if uhd else "13"
+    head = (f"NVENC p6 CQ 19 · بحد {cap} Mbps" if gpu else f"x264 medium CRF 18 بحد {cap} Mbps")
+    size = "2160x3840 (تكبير lanczos)" if uhd else "1080x1920"
     return cmd, {"encoder": "h264_nvenc" if gpu else "libx264", "gpu": gpu, "out_fps": 60.0,
-                 "notes": [f"معالجة سَطر القياسية: 1080x1920 · 60fps ثابت · {head}", *notes]}
+                 "notes": [f"معالجة سَطر {'4K' if uhd else 'القياسية'}: {size} · 60fps ثابت · {head}", *notes]}

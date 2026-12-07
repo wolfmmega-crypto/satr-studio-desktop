@@ -5,6 +5,7 @@ import asyncio
 import threading
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -416,6 +417,74 @@ def download(job_id: str, inline: bool = False):
     if inline:
         return FileResponse(path, media_type=mt)
     return FileResponse(path, media_type=mt, filename=path.name)
+
+
+TIKTOK_UPLOAD_URL = "https://www.tiktok.com/creator-center/upload"
+
+
+def _chrome_exe() -> str | None:
+    import shutil
+    for c in (os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
+              os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
+              os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe")):
+        if c and os.path.isfile(c):
+            return c
+    return shutil.which("google-chrome") or shutil.which("chrome")
+
+
+class TikTokCheck(BaseModel):
+    url: str
+
+
+@app.post("/api/tiktok-check")
+def tiktok_check(body: TikTokCheck):
+    """Read what TikTok actually serves for a published video (resolution, fps, bitrate) via yt-dlp."""
+    url = body.url.strip()
+    if not re.match(r"^https?://([a-z0-9-]+\.)*tiktok\.com/", url, re.I):
+        raise HTTPException(400, "الرابط لازم يكون من tiktok.com")
+    try:
+        import yt_dlp
+        with yt_dlp.YoutubeDL({"quiet": True, "skip_download": True, "no_warnings": True}) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"تعذر قراءة المقطع: {str(exc)[:200]}")
+    fmts = [f for f in (info.get("formats") or []) if f.get("vcodec") not in (None, "none")] or [info]
+    best = max(fmts, key=lambda f: ((f.get("height") or 0) * (f.get("width") or 0), f.get("tbr") or 0))
+    w, h = best.get("width") or info.get("width"), best.get("height") or info.get("height")
+    fps = best.get("fps") or info.get("fps")
+    tbr = best.get("tbr") or best.get("vbr")
+    parts = [f"المقطع يعمل الآن على سيرفر تيك توك بدقة {w}x{h}" if w and h else "لم تظهر الدقة"]
+    if fps:
+        parts.append(f"ومعدل {round(fps)}fps" + (" ثابت" if round(fps) >= 59 else ""))
+    if tbr:
+        parts.append(f"وبت ريت تقريبي {tbr / 1000:.1f}Mbps")
+    return {"report": " ".join(parts), "width": w, "height": h, "fps": fps, "tbr": tbr,
+            "codec": best.get("vcodec"), "formats": len(fmts)}
+
+
+@app.post("/api/jobs/{job_id}/chrome-upload")
+def chrome_upload(job_id: str):
+    """Open TikTok's upload page in Chrome and show the finished file in its folder, ready to drag in."""
+    job = manager.get(job_id)
+    if not job or job.get("status") != "done" or not job.get("output"):
+        raise HTTPException(404, "الملف غير جاهز")
+    out = str(job["output"])
+    try:
+        if sys.platform.startswith("win"):
+            subprocess.Popen(["explorer", "/select,", out])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", out])
+        else:
+            subprocess.Popen(["xdg-open", os.path.dirname(out)])
+        exe = _chrome_exe()
+        if exe:
+            subprocess.Popen([exe, TIKTOK_UPLOAD_URL])
+        else:
+            import webbrowser
+            webbrowser.open(TIKTOK_UPLOAD_URL)
+    except Exception as exc:
+        raise HTTPException(500, f"تعذر فتح Chrome: {exc}")
+    return {"ok": True, "chrome": bool(_chrome_exe())}
 
 
 @app.post("/api/open-output")

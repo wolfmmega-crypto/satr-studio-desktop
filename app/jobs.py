@@ -18,7 +18,7 @@ from .models import Settings
 
 PUBLIC_KEYS = ("id", "file_id", "filename", "status", "progress", "speed", "fps", "eta", "elapsed",
                "encoder", "gpu", "notes", "output", "output_size", "out_info", "error", "preset",
-               "created", "started", "finished", "src_size", "auto_post", "post_status", "post_note", "stage")
+               "created", "started", "finished", "src_size", "auto_post", "post_status", "post_note", "stage", "src_info")
 
 
 def _safe_stem(name: str) -> str:
