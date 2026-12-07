@@ -14,3 +14,4 @@ client_config.json
 .env*
 graphify-out/
 replica/screens/
+.vercel

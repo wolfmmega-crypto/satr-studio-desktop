@@ -238,6 +238,16 @@ class JobManager:
                 return
             if rc == 0:
                 os.replace(tmp, final)
+                if s.container_boost:
+                    try:
+                        from .mp4_enhance import enhance_mp4_container
+                        job["stage"] = "تعزيز حاوية الرفع"
+                        self._emit(job)
+                        result = enhance_mp4_container(final, target_fps=60.0)
+                        if result.get("ok"):
+                            job["notes"].extend(result.get("notes", []))
+                    except Exception as e:  # noqa: BLE001
+                        job["notes"].append(f"تعزيز الحاوية تخطّى: {e}")
                 job.update(status="done", progress=100.0, eta=0, finished=time.time(),
                            output=final.name, output_path=str(final),
                            output_size=final.stat().st_size)

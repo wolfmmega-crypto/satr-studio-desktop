@@ -413,6 +413,9 @@
           <!-- export -->
           <div class="lg p-5">
             <h2 class="h-title mb-4">التصدير</h2>
+            <label class="toggle"><input type="checkbox" data-s="container_boost" /><span class="sw"></span>
+              <span>تعزيز حاوية الرفع <span class="en">Container &amp; Timescale Boost</span></span></label>
+            <p class="hint mt-1 mb-3">يضبط مقياس التوقيت في ذرات mvhd/mdhd ويضيف ذرة free بحجم 64KB لاستقرار التدفق عند الرفع. اختياري ومطفأ افتراضياً.</p>
             <label class="toggle"><input type="checkbox" data-s="auto_post" /><span class="sw"></span>
               <span>نشر تلقائي على تيك توك فور الانتهاء <span class="en">Auto Post to TikTok</span></span></label>
             <div id="postBox" class="mt-4 hidden space-y-3">
@@ -541,6 +544,7 @@
   </div>
 
   <div id="toasts" class="fixed bottom-5 left-5 z-[60] flex flex-col gap-2"></div>
+  <script src="/static/mp4enhance.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

@@ -532,6 +532,50 @@ def chrome_upload(job_id: str):
     return {"ok": True, "chrome": bool(_chrome_exe())}
 
 
+@app.get("/api/ext-download")
+def ext_download():
+    """Serve the Chrome extension folder as a ZIP file for browser-based installs."""
+    import io
+    import zipfile
+
+    ext_dir = RES_DIR / "satr-chrome-extension"
+    if not ext_dir.is_dir():
+        ext_dir = BASE_DIR / "satr-chrome-extension"
+    if not ext_dir.is_dir():
+        raise HTTPException(404, "Chrome extension folder not found")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in ext_dir.rglob("*"):
+            if f.is_file():
+                zf.write(f, f"satr-chrome-extension/{f.relative_to(ext_dir)}")
+    buf.seek(0)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="satr-chrome-extension.zip"'},
+    )
+
+
+@app.post("/api/open-ext-folder")
+def open_ext_folder():
+    """Open the Chrome extension folder in the OS file manager."""
+    ext_dir = RES_DIR / "satr-chrome-extension"
+    if not ext_dir.is_dir():
+        ext_dir = BASE_DIR / "satr-chrome-extension"
+    path = str(ext_dir)
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(path)  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+    except Exception as exc:
+        raise HTTPException(500, f"Could not open folder: {exc}")
+    return {"ok": True, "path": path}
+
+
 @app.post("/api/open-output")
 def open_output():
     """Open the outputs folder in the OS file manager (works because the server is local)."""

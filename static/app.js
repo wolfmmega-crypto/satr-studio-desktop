@@ -25,7 +25,7 @@
     { id: "bw", name: "أبيض وأسود", en: "Black & White", sw: "linear-gradient(135deg,#0a0a0a,#737373 50%,#fafafa)" },
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
-  const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk"];
+  const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -945,8 +945,9 @@
     const notes = (j.notes || []).length ? `<ul class="mt-2 space-y-0.5 text-[11px] text-slate-400">${j.notes.map((n) => `<li dir="auto">${esc(n)}</li>`).join("")}</ul>` : "";
     const actions = [];
     if (j.status === "done") {
-      actions.push(`<a class="btn btn-sm" href="/api/download/${j.id}" download>${icon("download")}تحميل</a>`);
+      actions.push(`<button class="btn btn-sm" data-dl="${j.id}">${icon("download")}تحميل</button>`);
       actions.push(`<button class="btn btn-sm btn-gold" data-chrome="${j.id}">${icon("tiktok")}انتقال للرفع عبر Chrome</button>`);
+      actions.push(`<button class="btn btn-sm" data-ext-guide="1" title="إضافة المتصفح للرفع التلقائي">${icon("gear")}إضافة المتصفح</button>`);
       actions.push(`<button class="btn btn-sm" data-openout="1">${icon("download")}فتح مجلد الناتج</button>`);
       actions.push(`<button class="btn btn-sm" data-compare="${j.id}">${icon("split")}قبل وبعد</button>`);
       const posting = ["queued", "uploading", "publishing", "awaiting_review"].includes(j.post_status);
@@ -1039,6 +1040,48 @@
     const n = S.files.filter((f) => S.selected.has(f.id) && f.info).length;
     $("#btnStart").disabled = !n || !S.system?.ok;
     $("#btnStartLabel").textContent = (n > 1 ? `ابدأ المعالجة (${n})` : "ابدأ المعالجة") + (S.settings.auto_post ? " والنشر" : "");
+  }
+
+  async function downloadEnhanced(jobId) {
+    const j = S.jobs.get(jobId);
+    const fname = (j && j.filename) ? j.filename.replace(/\.[^.]+$/, "") + ".mp4" : jobId + ".mp4";
+    const boost = S.settings && S.settings.container_boost;
+    try {
+      const resp = await fetch("/api/download/" + jobId);
+      if (!resp.ok) { toast("فشل تحميل الملف", "err"); return; }
+      var buf = new Uint8Array(await resp.arrayBuffer());
+      if (boost && typeof enhanceMp4Container === "function") {
+        var r = enhanceMp4Container(buf, 60);
+        if (r.ok) {
+          buf = r.data;
+          if (r.notes.length) toast(r.notes.join(" / "));
+        }
+      }
+      var blob = new Blob([buf], { type: "video/mp4" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    } catch (err) { toast(err.message || "خطأ في التحميل", "err"); }
+  }
+
+  function showExtGuide() {
+    const title = "إضافة المتصفح للرفع التلقائي";
+    const body = `<div class="space-y-3 text-sm text-slate-200">
+      <p>إضافة <b>Satr Studio Upload Helper</b> تفعّل خيار "Upload HD" تلقائياً عند فتح صفحة الرفع في تيك توك.</p>
+      <ol class="list-decimal space-y-2 ps-5">
+        <li><a class="underline text-gold" href="/api/ext-download" download="satr-chrome-extension.zip">حمّل ملف الإضافة (ZIP)</a> وفُكّ الضغط في أي مجلد</li>
+        <li>افتح <code class="code">chrome://extensions</code> في متصفح Chrome (أو Edge) وفعّل <b>وضع المطوّر (Developer mode)</b></li>
+        <li>اضغط <b>"تحميل إضافة غير مضغوطة" (Load unpacked)</b> واختر المجلد المفكوك</li>
+      </ol>
+      <p class="text-xs text-slate-400">بعد التثبيت، كل مرة تفتح صفحة رفع تيك توك تشوف شارة سَطر ستوديو ويتفعّل Upload HD تلقائياً.</p>
+    </div>`;
+    $("#modalTitle").textContent = title;
+    $("#modalBody").innerHTML = body;
+    $("#modal").classList.remove("hidden");
+    try { api("/api/open-ext-folder", { method: "POST" }).catch(() => {}); } catch {}
   }
 
   function openCompare(jobId) {
@@ -1150,8 +1193,11 @@
       const c = e.target.closest("[data-cancel]"), d = e.target.closest("[data-deljob]"), cmp = e.target.closest("[data-compare]");
       const pb = e.target.closest("[data-post]");
       if (pb) { openPost(pb.dataset.post); return; }
+      const dl = e.target.closest("[data-dl]");
+      if (dl) { downloadEnhanced(dl.dataset.dl); return; }
       const cr = e.target.closest("[data-chrome]");
       if (cr) { try { await api(`/api/jobs/${cr.dataset.chrome}/chrome-upload`, { method: "POST" }); toast("فُتحت صفحة الرفع في Chrome ومجلد الملف، اسحب الملف للصفحة"); } catch (err) { toast(err.message, "err"); } return; }
+      if (e.target.closest("[data-ext-guide]")) { showExtGuide(); return; }
       if (e.target.closest("[data-openout]")) { try { await api("/api/open-output", { method: "POST" }); } catch (err) { toast(err.message, "err"); } return; }
       try {
         if (c) await api(`/api/jobs/${c.dataset.cancel}/cancel`, { method: "POST" });
