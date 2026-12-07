@@ -230,16 +230,38 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
     return fc, out_fps, notes
 
 
+# TikTok mode: one fixed delivery spec, whatever the source (VFR phone clips, 10-bit HEVC, 100+ Mbps game captures).
+# 1080x1920, constant 60 fps, H.264 High@4.2, 15 Mbps (peak 18, buffer 30), closed 2-second GOP, BT.709, AAC 192k 48 kHz.
+TIKTOK_SPEC = {"width": 1080, "height": 1920, "fps": 60, "codec": "h264", "rate_control": "vbr",
+               "bitrate_mbps": 15, "maxrate_mbps": 18, "audio_bitrate": 192}
+TIKTOK_BUFSIZE_M = 30
+
+
+def tiktok_settings(s: Settings) -> Settings:
+    """The settings an export really uses: TikTok mode pins the delivery spec, the look stays the user's."""
+    return s.model_copy(update=TIKTOK_SPEC) if s.tiktok_mode != "normal" else s
+
+
 def video_encoder_args(s: Settings, encoder: str, out_fps: float, dur: float = 0) -> list[str]:
-    if s.tiktok_mode != "normal" and dur > 0:
-        # 15 Mbps capped so the file lands around 35 MB, the range TikTok recompresses least
-        mb = max(4.0, min(15.0, 35 * 8.192 / dur))
-        s = s.model_copy(update={"rate_control": "vbr", "bitrate_mbps": round(mb, 2),
-                                 "maxrate_mbps": round(mb * 1.3, 2)})
+    tt = s.tiktok_mode != "normal"
     W, H = _even(s.width), _even(s.height)
     b, m = s.bitrate_mbps, max(s.maxrate_mbps, s.bitrate_mbps)
     gop = str(max(1, round(out_fps * 2)))  # 2-second GOP, friendly to TikTok's transcoder
     args: list[str] = ["-c:v", encoder]
+
+    if tt and encoder in ("libx264", "h264_nvenc"):
+        buf = f"{TIKTOK_BUFSIZE_M}M"
+        if encoder == "libx264":
+            args += ["-preset", "slow", "-profile:v", "high", "-level:v", "4.2",
+                     "-b:v", f"{b:g}M", "-maxrate", f"{m:g}M", "-bufsize", buf,
+                     "-g", gop, "-keyint_min", str(max(1, round(out_fps))), "-sc_threshold", "0"]
+        else:
+            args += ["-preset", "p7", "-tune", "hq", "-profile:v", "high", "-level:v", "4.2",
+                     "-rc", "vbr", "-multipass", "fullres", "-b:v", f"{b:g}M", "-maxrate", f"{m:g}M", "-bufsize", buf,
+                     "-g", gop, "-strict_gop", "1", "-no-scenecut", "1", "-forced-idr", "1",
+                     "-bf", "3", "-coder", "cabac", "-spatial-aq", "1", "-temporal-aq", "1", "-rc-lookahead", "32"]
+        return args + ["-fps_mode", "cfr", "-r", f"{out_fps:g}", "-pix_fmt", "yuv420p",
+                       "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
 
     if encoder.endswith("_nvenc"):
         args += ["-preset", NVENC_PRESET[s.quality_preset], "-tune", "hq",
@@ -304,7 +326,7 @@ def video_encoder_args(s: Settings, encoder: str, out_fps: float, dur: float = 0
 
 def build_preview_command(src: str, info: dict, s: Settings, t: float, original: bool) -> list[str]:
     """One JPEG frame through the same filter graph the export uses (minus frame-rate changes)."""
-    fc, _, _ = build_filter(info, s, plain=original, still=True)
+    fc, _, _ = build_filter(info, tiktok_settings(s), plain=original, still=True)
     return [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error",
             "-ss", f"{max(0.0, t):.3f}", "-i", src, "-filter_complex", fc, "-map", "[vout]",
             "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "pipe:1"]
@@ -319,6 +341,7 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
         info = dict(info, video=v)
         s = s.model_copy(update={"interpolation": "none", "denoise_level": 0, "denoise": "off",
                                  "hdr_tonemap": False})
+    s = tiktok_settings(s)
     encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)
     fc, out_fps, notes = build_filter(info, s)
 

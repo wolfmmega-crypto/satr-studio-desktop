@@ -41,7 +41,7 @@ class Settings(BaseModel):
     warmth: float = Field(0.0, ge=-0.5, le=0.5)
     gamma: float = Field(1.0, ge=0.6, le=1.6)
     vibrance: float = Field(0.0, ge=-1.0, le=1.5)
-    # TikTok upload: normal (your bitrate), size (15 Mbps, ~35 MB), slowmo60 (every frame kept, 2x duration)
+    # TikTok upload: normal (your settings), size (fixed TikTok spec: 1080x1920 CFR 60, H.264 High@4.2, 15/18 Mbps), slowmo60 (same spec, every frame kept, 2x duration)
     tiktok_mode: Literal["normal", "size", "slowmo60"] = "size"
     # audio / container
     audio_bitrate: int = Field(320, ge=64, le=512)

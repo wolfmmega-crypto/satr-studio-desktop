@@ -223,21 +223,20 @@ class TikTokPoster:
                     page.keyboard.press("Backspace")
                     self._type_caption(page, caption)
 
-                # wait until TikTok has the whole file: the Post button becomes enabled
+                # wait until TikTok has the whole file: upload at 100%, nothing processing, Post enabled
                 _, button = self._find_in_frames(page, sel["post_button"], 120)
                 if not button:
                     raise TikTokError("لم يتم العثور على زر النشر")
-                deadline = time.time() + float(self.cfg.get("upload_timeout_min", 20)) * 60
-                while time.time() < deadline:
-                    ready = (button.is_enabled() and button.get_attribute("aria-disabled") != "true"
-                             and button.get_attribute("data-disabled") != "true")
-                    if ready or self._any_visible(frame, sel.get("uploaded_markers", [])):
-                        break
-                    page.wait_for_timeout(1000)
-                else:
-                    raise TikTokError("انتهت مهلة رفع الفيديو إلى تيك توك")
+                self._wait_uploaded(page, frame, button,
+                                    float(self.cfg.get("upload_timeout_min", 20)) * 60)
+                if self._switch_on(page, sel.get("hq_toggles", [])):
+                    self._set(job, "uploading", "تم تفعيل الرفع بجودة عالية")
+                checked = self._switch_on(page, sel.get("check_toggles", []))
+                problem = self._wait_checks(page, float(self.cfg.get("check_timeout_min", 5)) * 60, job, checked)
+                # the checks can briefly disable Post again: confirm it is ready right before clicking
+                self._wait_uploaded(page, frame, button, 120)
 
-                if settings.post_mode == "publish":
+                if settings.post_mode == "publish" and not problem:
                     self._set(job, "publishing", "نشر الفيديو")
                     button.click()
                     end = time.time() + 180
@@ -250,7 +249,8 @@ class TikTokPoster:
                     return
 
                 # review mode: leave the window for the user and watch for the post or the window closing
-                self._set(job, "awaiting_review", "الفيديو جاهز في تيك توك. راجعه واضغط «نشر» في نافذة المتصفح")
+                self._set(job, "awaiting_review", f"ما نشرته تلقائياً: {problem}. راجعه في نافذة المتصفح" if problem
+                          and settings.post_mode == "publish" else "الفيديو جاهز في تيك توك. راجعه واضغط «نشر» في نافذة المتصفح")
                 end = time.time() + float(self.cfg.get("review_timeout_min", 30)) * 60
                 while time.time() < end:
                     if page.is_closed() or not ctx.pages:
@@ -266,6 +266,68 @@ class TikTokPoster:
                     ctx.close()
                 except Exception:
                     pass
+
+    # ------------------------------------------------------------------ waiting helpers
+    def _busy(self, page) -> bool:
+        return any(self._any_visible(f, self.cfg["selectors"].get("busy_markers", [])) for f in page.frames)
+
+    @staticmethod
+    def _enabled(button) -> bool:
+        try:
+            return (button.is_enabled() and button.get_attribute("aria-disabled") != "true"
+                    and button.get_attribute("data-disabled") != "true")
+        except Exception:
+            return False
+
+    def _wait_uploaded(self, page, frame, button, timeout_s: float) -> None:
+        """Post must be enabled with no progress bar or "processing" label left, held for 3 seconds in a row.
+        An "Uploaded" label alone is not enough: TikTok keeps processing the file after it."""
+        deadline, stable = time.time() + timeout_s, 0
+        while time.time() < deadline:
+            if self._enabled(button) and not self._busy(page):
+                stable += 1
+                if stable >= 3:
+                    return
+            else:
+                stable = 0
+            page.wait_for_timeout(1000)
+        raise TikTokError("انتهت مهلة رفع الفيديو إلى تيك توك")
+
+    def _switch_on(self, page, selectors: list[str]) -> bool:
+        """Turn on a switch / checkbox TikTok shows (high quality, copyright check). Returns True if one is on."""
+        for f in page.frames:
+            for sel in selectors:
+                try:
+                    loc = f.locator(sel).first
+                    if not loc.count() or not loc.is_visible():
+                        continue
+                    on = loc.get_attribute("aria-checked") == "true" or (
+                        loc.get_attribute("type") == "checkbox" and loc.is_checked())
+                    if not on:
+                        loc.click()
+                        page.wait_for_timeout(600)
+                    return True
+                except Exception:
+                    continue
+        return False
+
+    def _wait_checks(self, page, timeout_s: float, job: dict, started: bool) -> str:
+        """Wait for TikTok's content / copyright checks. Returns a problem description, or "" when clear."""
+        sel = self.cfg["selectors"]
+        checking = lambda: any(self._any_visible(f, sel.get("checking_markers", [])) for f in page.frames)
+        if started:
+            page.wait_for_timeout(2000)  # give the check time to show its "checking" label
+        deadline, said = time.time() + timeout_s, False
+        while time.time() < deadline and checking():
+            if not said:
+                self._set(job, "uploading", "بانتظار فحص تيك توك للمحتوى وحقوق النشر")
+                said = True
+            page.wait_for_timeout(1000)
+        if checking():
+            return "فحص تيك توك ما خلص في الوقت المحدد"
+        if any(self._any_visible(f, sel.get("check_problem_markers", [])) for f in page.frames):
+            return "فحص تيك توك لقى مشكلة في المحتوى أو حقوق النشر"
+        return ""
 
     @staticmethod
     def _type_caption(page, caption: str) -> None:

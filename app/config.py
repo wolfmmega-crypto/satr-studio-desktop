@@ -31,6 +31,7 @@ DEFAULTS: dict = {
         "browser_executable": "",
         "upload_timeout_min": 20,
         "review_timeout_min": 30,
+        "check_timeout_min": 5,
         # TikTok changes its markup from time to time; update these without rebuilding the app.
         "selectors": {
             "file_input": "input[type=\"file\"]",
@@ -41,6 +42,13 @@ DEFAULTS: dict = {
             # any one of these appearing (or the URL below) means the post went through
             "success_markers": ["[data-e2e=\"post_success\"]", "text=/your video (has been|is being) (uploaded|posted)/i",
                                 "text=/(تم نشر|تم تحميل) الفيديو/"],
+            # while any of these is visible TikTok is still receiving / processing the file
+            "busy_markers": ["[data-e2e=\"upload_progress\"]", "[role=\"progressbar\"]:not([aria-valuenow=\"100\"])", "text=/^(Uploading|Processing|جارٍ التحميل|جاري التحميل|جارٍ المعالجة|جاري المعالجة)/i"],
+            # switched on if TikTok shows them: high-quality upload, and its copyright check before posting
+            "hq_toggles": ["[role=\"switch\"]:near(:text-matches(\"high.?quality|جودة عالية|الجودة العالية\", \"i\"))", "input[type=\"checkbox\"]:near(:text-matches(\"high.?quality|جودة عالية|الجودة العالية\", \"i\"))"],
+            "check_toggles": ["[role=\"switch\"]:near(:text-matches(\"copyright check|فحص حقوق\", \"i\"))"],
+            "checking_markers": ["text=/(Checking|Check in progress|جارٍ الفحص|جاري الفحص|جارٍ التحقق|جاري التحقق)/i"],
+            "check_problem_markers": ["text=/(?<!no )(issues? found|copyright issue)|تم العثور على مشكل|مشكلة في حقوق/i"],
             "success_url_part": "/tiktokstudio/content",
             "login_url_part": "/login",
         },
