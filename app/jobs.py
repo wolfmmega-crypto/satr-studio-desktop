@@ -148,7 +148,7 @@ class JobManager:
                 self._emit(job)
 
     def _unique_output(self, job: dict, ext: str = ".mp4") -> Path:
-        base = f"{_safe_stem(job['filename'])}_satr_{job['preset']}"
+        base = f"SatrStudio_60fps_{_safe_stem(job['filename'])}"
         out = self.output_dir / f"{base}{ext}"
         i = 2
         while out.exists():
@@ -168,7 +168,7 @@ class JobManager:
 
         frames = None
         work = self.output_dir.parent / "ai_tmp" / job["id"]
-        if (s.ai_upscale != "off" or s.silk != "off") and s.tiktok_mode not in ("max", "direct"):  # Max copies the picture as it is
+        if (s.ai_upscale != "off" or s.silk != "off"):  # Max copies the picture as it is
             from . import ai_engine
             if not ai_engine.installed():  # first use: fetch the engines inside the job, no extra step for the user
                 job["stage"] = "تنزيل محركات بريزم وسِلك (مرة واحدة)"

@@ -322,183 +322,82 @@ def video_encoder_args(s: Settings, encoder: str, out_fps: float, dur: float = 0
 
 def build_preview_command(src: str, info: dict, s: Settings, t: float, original: bool) -> list[str]:
     """One JPEG frame through the same filter graph the export uses (minus frame-rate changes)."""
-    fc, _, _ = build_filter(info, tiktok_settings(s), plain=original, still=True)
+    v = info.get("video") or {}
+    vf = SAFEPASS_SCALE if original else safepass_filter(
+        v, s.model_copy(update={"interpolation": "none", "motion_blur": "off"}), [])
     return [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error",
-            "-ss", f"{max(0.0, t):.3f}", "-i", src, "-filter_complex", fc, "-map", "[vout]",
+            "-ss", f"{max(0.0, t):.3f}", "-i", src, "-vf", vf, "-map", "0:v:0",
             "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "pipe:1"]
 
 
 def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool = False,
                   frames: dict | None = None) -> tuple[list[str], dict]:
-    """frames: AI-made frames (ai_engine.prepare) to encode instead of the source's own video."""
+    """Every export goes through TikTok Safe-Pass 1080p. frames: AI-made frames (ai_engine.prepare) to encode
+    instead of the source's own video; they are already at the target rate, so no in-between frames are added."""
     if frames:
         v = dict(info["video"], width=frames["width"], height=frames["height"], fps=frames["fps"],
                  fps_raw=f"{frames['fps']:g}", hdr=False, rotation=0)
         info = dict(info, video=v)
-        s = s.model_copy(update={"interpolation": "none", "denoise_level": 0, "denoise": "off",
-                                 "hdr_tonemap": False})
-    pre_notes: list[str] = []
-    if s.tiktok_mode in ("size", "direct", "max"):  # the removed copy modes are read as Safe-Pass
-        return build_safepass_command(src, out, info, frames)
-    s = tiktok_settings(s)
-    encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)
-    fc, out_fps, notes = build_filter(info, s)
-
-    slow = s.tiktok_mode == "slowmo60"
-    dur = float(info.get("duration") or 0) * (2 if slow else 1)
-    cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
-           "-progress", "pipe:1", "-nostats",
-           *(["-framerate", f"{frames['fps']:g}", "-i", frames["pattern"], "-i", src] if frames else ["-i", src]),
-           "-filter_complex", fc, "-map", "[vout]"]
-    if info.get("audio") and not slow:
-        cmd += ["-map", f"{1 if frames else 0}:a:0", "-c:a", "aac", "-b:a", f"{s.audio_bitrate}k", "-ar", "48000", "-ac", "2"]
-        if s.audio_normalize and toolchain.has_filter("loudnorm"):
-            cmd += ["-af", "loudnorm=I=-14:TP=-1.0:LRA=11"]
-            notes.append("Loudness Normalization (-14 LUFS)")
-    else:
-        cmd += ["-an"]
-    cmd += video_encoder_args(s, encoder, out_fps / 2 if slow else out_fps, dur)
-    if s.strip_metadata:
-        cmd += ["-map_metadata", "-1", "-map_chapters", "-1"]
-    # index first, and a 60000 timescale: exact for 60, 30, 25, 24 and the 1001 rates
-    cmd += ["-max_muxing_queue_size", "2048", *MUX, out]
-
-    meta = {"encoder": encoder, "gpu": is_gpu, "out_fps": out_fps, "notes": pre_notes + enc_notes + notes}
-    return cmd, meta
+        s = s.model_copy(update={"denoise_level": 0, "denoise": "off", "hdr_tonemap": False})
+    return build_safepass_command(src, out, info, frames, s, force_cpu)
 
 
-def build_max_command(src: str, out: str, info: dict) -> tuple[list[str], dict]:
-    """Satr Max: the picture is copied untouched (4K, HDR, every frame as recorded); only the sound is made
-    AAC 192k 48 kHz and the MP4 rewritten with its index first and a 60000 timescale."""
-    v = info["video"]
-    cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
-           "-i", src, "-map", "0:v:0", "-c:v", "copy"]
-    if str(v.get("codec", "")).lower() in ("hevc", "h265"):
-        cmd += ["-tag:v", "hvc1"]
-    cmd += ["-map", "0:a:0", *AAC_192] if info.get("audio") else ["-an"]
-    cmd += ["-map_metadata", "-1", "-map_chapters", "-1", *MUX, out]
-    notes = ["سَطر ماكس: الصورة منسوخة بدون إعادة ترميز",
-             f"{v.get('width')}x{v.get('height')} · {float(v.get('fps') or 0):g}fps" + (" · HDR محفوظ" if v.get("hdr") else "")]
-    return cmd, {"encoder": "copy", "gpu": False, "out_fps": float(v.get("fps") or 0), "notes": notes}
-
-
-# Ultra Pass-Through (tiktok_mode "direct"): the H.264/HEVC stream is copied bit for bit into a fresh
-# MP4 (mp42 brand, index first, 60000 timescale, timestamps regenerated from zero). Only clean sources
-# qualify: constant ~60 fps, SDR, at most DIRECT_MAX_BPS. Everything else goes through Satr Core.
-DIRECT_CODECS = ("h264", "hevc")
-DIRECT_FPS = (59.5, 60.5)
-DIRECT_MAX_BPS = 20_000_000
-DIRECT_VFR_TOLERANCE = 0.5  # fps between the average rate and the stream's base rate
-_BT709_OK = ("", "unknown", "bt709")  # tags we may stamp as BT.709 without changing what the colours mean
-
-
-def direct_eligible(info: dict) -> tuple[bool, str]:
-    v = (info or {}).get("video") or {}
-    codec = str(v.get("codec") or "").lower()
-    fps, tbr = float(v.get("fps") or 0), float(v.get("tbr") or 0)
-    if codec not in DIRECT_CODECS:
-        return False, f"الترميز {codec or 'غير معروف'} وليس H.264 أو HEVC"
-    if v.get("hdr"):
-        return False, "ألوان HDR تحتاج تحويل إلى BT.709"
-    if not DIRECT_FPS[0] <= fps <= DIRECT_FPS[1]:
-        return False, f"{fps:g} فريم وليس 60"
-    if tbr and abs(tbr - fps) > DIRECT_VFR_TOLERANCE:
-        return False, "معدل الفريمات متغير (VFR)"
-    if (v.get("bitrate") or 0) > DIRECT_MAX_BPS:
-        return False, f"البت ريت {v['bitrate'] / 1e6:.1f}M فوق 20M"
-    return True, ""
-
-
-def direct_rate(v: dict) -> tuple[int, int]:
-    """The source's real frame rate as a fraction: 60/1, or 60000/1001 for a 59.94 clip."""
-    raw = str(v.get("fps_raw") or "")
-    if "/" in raw:
-        n, d = (int(x) for x in raw.split("/", 1))
-        if n > 0 and d > 0:
-            return n, d
-    fps = float(v.get("fps") or 60)
-    return (60000, 1001) if abs(fps - 59.94) < 0.03 else (round(fps), 1)
-
-
-def direct_vui_bsf(v: dict) -> list[str]:
-    """Ultra Pass-Through: write the stream's real timing and colour into its own VUI, no re-encode.
-    Only called for a source direct_eligible() passed (H.264/HEVC, constant ~60 fps, SDR), so every flag
-    states what the stream already is: fixed frame rate, 60 (or 59.94) fps, and, where the source is
-    untagged or already BT.709 limited range, BT.709 limited range. Anything else keeps its own tags."""
-    n, d = direct_rate(v)
-    hevc = str(v.get("codec")).lower() == "hevc"
-    # H.264: a frame is two field ticks, so time_scale/num_units_in_tick = 2 x fps; HEVC counts frames
-    opts = [f"tick_rate={n}/{d}", "num_ticks_poc_diff_one=1"] if hevc else [f"tick_rate={2 * n}/{d}", "fixed_frame_rate_flag=1"]
-    tags = [str(v.get(k) or "").lower() for k in ("color_primaries", "color_transfer", "color_space")]
-    if not v.get("hdr") and all(t in _BT709_OK for t in tags):
-        opts += ["colour_primaries=1", "transfer_characteristics=1", "matrix_coefficients=1"]
-    if str(v.get("color_range") or "").lower() in ("", "unknown", "tv") and not str(v.get("pix_fmt") or "").startswith("yuvj"):
-        opts.append("video_full_range_flag=0")
-    return ["-bsf:v", ("hevc_metadata=" if hevc else "h264_metadata=") + ":".join(opts)]
-
-
-def _bsf_works(src: str, bsf: list[str]) -> bool:
-    """Some FFmpeg builds cannot rewrite every SPS (e.g. setting fixed_frame_rate_flag on a stream that had it
-    off trips their low_delay_hrd_flag check), so the filter is tried on the first frames before the job."""
-    import subprocess
-    try:
-        r = subprocess.run([toolchain.ffmpeg, "-hide_banner", "-nostdin", "-v", "error", "-i", src, "-map", "0:v:0",
-                            "-c:v", "copy", *bsf, "-frames:v", "5", "-f", "null", "-"],
-                           capture_output=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return r.returncode == 0
-    except Exception:
-        return False
-
-
-def direct_bsf_checked(src: str, v: dict) -> tuple[list[str], str]:
-    full = direct_vui_bsf(v)
-    if _bsf_works(src, full):
-        return full, ""
-    lite = ["-bsf:v", ":".join(o for o in full[1].split(":") if not o.startswith("fixed_frame_rate_flag"))]
-    if _bsf_works(src, lite):
-        return lite, "علم الفريمات الثابتة ما انكتب (قيد في FFmpeg)، باقي الترويسة مكتوبة"
-    return [], "FFmpeg ما يقدر يعدّل ترويسة هذا البث، فانحفظت كما هي"
-
-
-def build_direct_command(src: str, out: str, info: dict) -> tuple[list[str], dict]:
-    v = info["video"]
-    bsf, bsf_note = direct_bsf_checked(src, v)
-    cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
-           "-fflags", "+genpts", "-i", src, "-map", "0:v:0", "-c:v", "copy", *bsf]
-    if str(v.get("codec", "")).lower() == "hevc":
-        cmd += ["-tag:v", "hvc1"]
-    cmd += ["-map", "0:a:0", *AAC_192] if info.get("audio") else ["-an"]
-    cmd += ["-map_metadata", "-1", "-map_chapters", "-1", "-avoid_negative_ts", "make_zero",
-            "-brand", "mp42", *MUX, out]
-    notes = ["التمرير الفائق: الصورة منسوخة كما هي بدون إعادة ترميز",
-             f"{v.get('width')}x{v.get('height')} · {float(v.get('fps') or 0):g}fps · حاوية mp42 · VUI ثابت"]
-    if bsf_note:
-        notes.append(bsf_note)
-    return cmd, {"encoder": "copy", "gpu": False, "out_fps": float(v.get("fps") or 0), "notes": notes}
-
-
-# TikTok Safe-Pass 1080p (tiktok_mode "size", the default): every clip encoded once to one fixed spec.
-# The picture keeps its proportions inside 1080x1920 on black, gets a light unsharp, and leaves at 60 fps CFR.
-SAFEPASS_VF = ("scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,"
-               "unsharp=5:5:0.6:5:5:0.0")
+# TikTok Safe-Pass 1080p (tiktok_mode "size", the default and only TikTok engine).
+# Auto rules, read from ffprobe: HDR (PQ/HLG or BT.2020) is tone-mapped to BT.709; a source under 50 fps gets
+# in-between frames (blend = fps 60 + tmix 1:1, fast; mci = minterpolate, high); 50 fps and up keeps its own
+# frames, pinned to 60 CFR. Then 1080x1920 keeping proportions on black, the user's look and sharpness.
+SAFEPASS_SCALE = "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black"
 SAFEPASS_TONEMAP = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
-                    "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,")
+                    "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+SAFEPASS_BLEND = "fps=60,tmix=frames=2:weights='1 1'"
+SAFEPASS_MCI = "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+SAFEPASS_COLOR = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 SAFEPASS_X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "13M", "-bufsize", "26M",
                  "-profile:v", "high", "-level:v", "4.2", "-pix_fmt", "yuv420p",
-                 "-g", "120", "-keyint_min", "60", "-sc_threshold", "0",
-                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+                 "-g", "120", "-keyint_min", "60", "-sc_threshold", "0", *SAFEPASS_COLOR]
+SAFEPASS_NVENC = ["-c:v", "h264_nvenc", "-preset", "p6", "-rc", "vbr", "-cq", "19", "-b:v", "12M", "-maxrate", "13M",
+                  "-bufsize", "26M", "-profile:v", "high", "-level:v", "4.2", "-pix_fmt", "yuv420p", "-g", "120",
+                  *SAFEPASS_COLOR]
+HDR_TRANSFERS = ("smpte2084", "arib-std-b67")
 
 
-def build_safepass_command(src: str, out: str, info: dict, frames: dict | None = None) -> tuple[list[str], dict]:
+def is_hdr(v: dict) -> bool:
+    return bool(v.get("hdr")) or str(v.get("color_transfer") or "") in HDR_TRANSFERS \
+        or str(v.get("color_primaries") or "") == "bt2020"
+
+
+def safepass_filter(v: dict, s: Settings | None, notes: list[str], frames: bool = False) -> str:
+    chain: list[str] = []
+    if is_hdr(v) and not frames and toolchain.has_filter("zscale") and toolchain.has_filter("tonemap"):
+        chain.append(SAFEPASS_TONEMAP)
+        notes.append("تم ضبط ألوان HDR تلقائياً")
+    src_fps = float(v.get("fps") or 0)
+    interp = s.interpolation if s else "blend"
+    if not frames and 0 < src_fps < 50 and interp != "none":
+        chain.append(SAFEPASS_MCI if interp == "mci" and toolchain.has_filter("minterpolate") else SAFEPASS_BLEND)
+        notes.append(f"تنعيم {src_fps:g} إلى 60 فريم ({'توليد فريمات' if interp == 'mci' else 'دمج الحركة'})")
+    chain.append(SAFEPASS_SCALE)
+    if s:
+        chain += look_filters(s, notes)
+        if s.motion_blur != "off":
+            chain += ["fps=60", MOTION_BLUR]
+            notes.append("موشن بلور خفيف")
+    else:
+        chain.append("unsharp=5:5:0.6:5:5:0.0")
+    return ",".join(chain)
+
+
+def build_safepass_command(src: str, out: str, info: dict, frames: dict | None = None,
+                           s: Settings | None = None, force_cpu: bool = False) -> tuple[list[str], dict]:
     v = info.get("video") or {}
-    hdr = bool(v.get("hdr")) and not frames and toolchain.has_filter("zscale") and toolchain.has_filter("tonemap")
+    notes: list[str] = []
+    vf = safepass_filter(v, s, notes, bool(frames))
+    gpu = bool(s) and s.encoder != "cpu" and not force_cpu and toolchain.nvenc_ok("h264")
     cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
            *(["-framerate", f"{frames['fps']:g}", "-i", frames["pattern"], "-i", src] if frames else ["-i", src]),
-           "-map", "0:v:0", "-vf", (SAFEPASS_TONEMAP if hdr else "") + SAFEPASS_VF, "-r", "60", "-fps_mode", "cfr",
-           *SAFEPASS_X264]
+           "-map", "0:v:0", "-vf", vf, "-r", "60", "-fps_mode", "cfr", *(SAFEPASS_NVENC if gpu else SAFEPASS_X264)]
     cmd += ["-map", f"{1 if frames else 0}:a:0", *AAC_192] if info.get("audio") else ["-an"]
     cmd += ["-map_metadata", "-1", "-max_muxing_queue_size", "2048", *MUX, out]
-    notes = ["معالجة سَطر القياسية: 1080x1920 · 60fps ثابت · x264 medium CRF 18 بحد 13 Mbps"]
-    if hdr:
-        notes.append("ألوان HDR تحوّلت إلى BT.709")
-    return cmd, {"encoder": "libx264", "gpu": False, "out_fps": 60.0, "notes": notes}
+    head = ("NVENC p6 CQ 19 · 12-13 Mbps" if gpu else "x264 medium CRF 18 بحد 13 Mbps")
+    return cmd, {"encoder": "h264_nvenc" if gpu else "libx264", "gpu": gpu, "out_fps": 60.0,
+                 "notes": [f"معالجة سَطر القياسية: 1080x1920 · 60fps ثابت · {head}", *notes]}

@@ -14,7 +14,7 @@ class Settings(BaseModel):
     blur_strength: int = Field(20, ge=2, le=60)
     # motion
     fps: int = Field(60, ge=0, le=120)  # 0 = keep source frame rate
-    interpolation: Literal["none", "blend", "mci"] = "mci"
+    interpolation: Literal["none", "blend", "mci"] = "blend"
     # encoder
     codec: Literal["h264", "hevc", "av1"] = "h264"
     encoder: Literal["auto", "gpu", "cpu"] = "auto"
@@ -24,7 +24,7 @@ class Settings(BaseModel):
     cq: int = Field(18, ge=0, le=51)
     quality_preset: Literal["max", "balanced", "fast"] = "max"
     # enhancement
-    sharpen: float = Field(0.3, ge=0, le=2)
+    sharpen: float = Field(0.6, ge=0, le=2)
     smart_sharpen: bool = False  # contrast-adaptive sharpening (cas): crisp edges, no halos on flat areas
     denoise: Literal["off", "light", "medium", "strong"] = "light"
     denoise_level: Optional[float] = Field(None, ge=0, le=100)  # slider; wins over the steps

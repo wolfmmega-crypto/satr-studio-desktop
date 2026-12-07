@@ -158,6 +158,12 @@
     </div>
 
     <main class="mx-auto grid max-w-[1480px] gap-5 px-4 py-5 lg:grid-cols-12">
+      <nav class="sp-bar lg lg:col-span-12" aria-label="قوالب جاهزة">
+        <span class="sp-title">قوالب بضغطة زر</span>
+        <button type="button" class="sp-btn" data-smart="gaming"><b>لقطات ألعاب</b><small>Gaming 60fps · حدة 0.8 · ألوان حية</small></button>
+        <button type="button" class="sp-btn" data-smart="real"><b>تصوير واقعي وآيفون</b><small>Real / iPhone · حدة 0.4 · HDR تلقائي</small></button>
+        <button type="button" class="sp-btn" data-smart="smooth"><b>تنعيم 30 إلى 60 فريم</b><small>Smooth 60fps Boost · توليد فريمات</small></button>
+      </nav>
       <section class="min-w-0 space-y-5 lg:col-span-8">
         <label id="dropzone" for="fileInput" class="dropzone lg">
           <input id="fileInput" type="file" accept="video/*,image/*,.mkv,.mts,.m2ts,.ts,.webp,.tif,.tiff" multiple class="hidden" />
@@ -196,6 +202,7 @@
                 <input id="pvTime" type="range" min="0" max="100" step="1" value="50" class="range" />
               </div>
               <div id="pvNotes" class="flex flex-wrap gap-1.5"></div>
+              <div id="pvSpecs" class="sp-specs"></div>
             </div>
           </div>
         </div>
@@ -357,42 +364,8 @@
                 <input type="file" id="lutInput" accept=".cube" class="hidden" />
               </div>
               <div class="field">
-                <label>طريقة رفع تيك توك <span class="en">TikTok upload</span></label>
-                <div class="seg" data-seg="tiktok_mode">
-                  <button data-v="size">معالجة سَطر القياسية</button>
-                  <button data-v="slowmo60">60 سلو موشن</button>
-                  <button data-v="normal">حسب إعداداتي</button>
-                </div>
-                <p class="hint" data-show="tiktok_mode=size">الموصى به (TikTok Safe-Pass 1080p): 1080×1920 بنسبة المقطع الأصلية مع حواف سوداء · حدّة خفيفة · 60 فريم ثابت · H.264 High@4.2 · CRF 18 بحد أعلى 13Mbps · صوت AAC 192k.</p>
-                <p class="hint hidden" data-show="tiktok_mode=slowmo60">يحفظ كل فريمات الـ60، المقطع يطلع بطيء ومدته ضعف وبدون صوت. ارفعه من المتصفح زي ما هو.</p>
-              </div>
-              <div class="field">
-                <label>موشن بلور <span class="en">Motion Blur</span></label>
-                <div class="seg" data-seg="motion_blur">
-                  <button data-v="off">مطفي</button><button data-v="on">شغّال</button>
-                </div>
-                <p class="hint hidden" data-show="motion_blur=on">يدمج كل فريم مع اللي قبله واللي بعده (1-2-1). يشتغل بس إذا فعّلته.</p>
-              </div>
-              <button type="button" class="btn btn-sm w-full" id="btnReset">↺ رجّع الإعدادات الافتراضية</button>
-              <div class="field">
-                <label>السطوع <span class="en">Brightness</span> <output data-o="brightness"></output></label>
-                <input type="range" min="-0.2" max="0.2" step="0.01" data-s="brightness" class="range" />
-              </div>
-              <div class="field">
-                <label>التباين <span class="en">Contrast</span> <output data-o="contrast"></output></label>
-                <input type="range" min="0.7" max="1.4" step="0.01" data-s="contrast" class="range" />
-              </div>
-              <div class="field">
-                <label>التشبع <span class="en">Saturation</span> <output data-o="saturation"></output></label>
-                <input type="range" min="0.5" max="1.6" step="0.01" data-s="saturation" class="range" />
-              </div>
-              <div class="field">
-                <label>الفيديو العرضي أو المربع</label>
-                <div class="seg" data-seg="fit_mode">
-                  <button data-v="blur">خلفية مموهة</button>
-                  <button data-v="crop">قص</button>
-                  <button data-v="pad">حواف سوداء</button>
-                </div>
+                <label>محرك التصدير <span class="en">TikTok Safe-Pass 1080p</span></label>
+                <p class="hint">كل مقطع يطلع 1080×1920 بنسبته الأصلية · 60 فريم ثابت · H.264 High@4.2 · CRF 18 بحد 13Mbps (أو NVENC إذا عندك كرت NVIDIA) · ألوان BT.709 · صوت AAC 192k. المقاطع تحت 50 فريم تنعّم تلقائياً، وألوان HDR تنضبط تلقائياً.</p>
               </div>
 
               <details class="group rounded-[20px] border border-white/10 bg-black/15">
@@ -503,6 +476,7 @@
         <button type="button" data-v="publish">انشر فوراً</button>
       </div>
       <p class="hint mt-2">يفتح جوجل كروم على صفحة الرفع في تيك توك، يرفع الفيديو ويلصق الكابشن. في وضع المراجعة يوقف قبل زر النشر لين تضغطه بنفسك.</p>
+      <div class="sp-guide mt-3">للحصول على أعلى وضوح في تيك توك: فعّل خيار (رفع بجودة عالية / Upload HD) في صفحة النشر، وانتظر 5 إلى 10 دقائق بعد النشر حتى تكتمل معالجة السيرفر.</div>
       <button id="postBtn" class="btn-cta mt-4 w-full" type="submit"><svg class="ico"><use href="#i-tiktok"/></svg>ابدأ النشر</button>
     </form>
   </div>

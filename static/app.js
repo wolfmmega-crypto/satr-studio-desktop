@@ -411,7 +411,7 @@
   function syncForm() {
     const s = S.settings;
     if (s.motion_blur && s.motion_blur !== "off" && s.motion_blur !== "on") s.motion_blur = "on"; // old saved levels
-    if (s.tiktok_mode === "direct" || s.tiktok_mode === "max") s.tiktok_mode = "size"; // removed copy modes
+    s.tiktok_mode = "size"; // Safe-Pass is the only export engine
     $$("[data-s]").forEach((el) => {
       const k = el.dataset.s;
       if (el.type === "checkbox") el.checked = !!s[k];
@@ -606,8 +606,48 @@
     });
   }
 
+  // ===================================================== Safe-Pass: auto rules + one-click presets
+  const isHdr = (v) => !!v && (v.hdr || ["smpte2084", "arib-std-b67"].includes(v.color_transfer) || v.color_primaries === "bt2020");
+  function autoDetect(info) {
+    const v = info && info.video;
+    if (!v) return;
+    const s = S.settings;
+    if (v.fps && v.fps < 50) { if (s.interpolation === "none") s.interpolation = "blend"; }
+    else s.interpolation = "none";
+    s.hdr_tonemap = true;
+    if (isHdr(v) || (v.bit_depth || 0) > 8) toast("تم ضبط ألوان HDR تلقائياً");
+    syncForm();
+    settingsChanged();
+  }
+  const SMART = {
+    gaming: { sharpen: 0.8, smart_sharpen: false, color_preset: "vivid", interpolation: "blend", motion_blur: "off", hdr_tonemap: true },
+    real: { sharpen: 0.4, smart_sharpen: false, color_preset: "none", interpolation: "blend", motion_blur: "on", hdr_tonemap: true },
+    smooth: { sharpen: 0.6, smart_sharpen: false, interpolation: "mci", motion_blur: "on", hdr_tonemap: true },
+  };
+  $$("[data-smart]").forEach((b) => b.addEventListener("click", () => {
+    Object.assign(S.settings, SMART[b.dataset.smart]);
+    $$("[data-smart]").forEach((x) => x.classList.toggle("on", x === b));
+    syncForm();
+    settingsChanged();
+    toast(`تم تطبيق قالب: ${b.querySelector("b").textContent}`);
+  }));
+  function renderSpecs() {
+    const el = $("#pvSpecs");
+    const f = S.files.find((x) => x.id === S.previewId);
+    const v = f && f.info && f.info.video;
+    if (!el || !v) { if (el) el.innerHTML = ""; return; }
+    const mb = (b) => (b ? `${(b / 1e6).toFixed(1)}M` : "—");
+    el.innerHTML = `<table><thead><tr><th></th><th>الأصل</th><th>الناتج</th></tr></thead><tbody>
+      <tr><th>الدقة</th><td>${v.width}×${v.height}</td><td class="out">1080×1920</td></tr>
+      <tr><th>الفريمات</th><td>${fmtFps(v.fps)}</td><td class="out">60fps CFR</td></tr>
+      <tr><th>البت ريت</th><td>${mb(v.bitrate)}</td><td class="out">13M · BT.709</td></tr></tbody></table>
+      ${isHdr(v) || (v.bit_depth || 0) > 8 ? '<span class="sp-badge">تم ضبط ألوان HDR تلقائياً</span>' : ""}
+      ${v.fps && v.fps < 50 && S.settings.interpolation !== "none" ? `<span class="sp-badge">تنعيم تلقائي ${Math.round(v.fps)} إلى 60 فريم</span>` : ""}`;
+  }
+
   function settingsChanged(key) {
     renderAll();
+    renderSpecs();
     if (key !== "caption" && key !== "auto_post" && key !== "post_mode") schedulePreview();
   }
 
@@ -757,6 +797,7 @@
           Object.assign(entry, { id: data.id, info: data.info, uploading: false });
           delete entry.file;
           S.selected.add(data.id);
+          autoDetect(data.info);
           if (!S.previewId) openPreview(data.id);
         } else {
           entry.uploading = false;
@@ -791,6 +832,7 @@
     S.previewId = id;
     $("#previewPanel").classList.remove("hidden");
     $("#pvName").textContent = f.name;
+    renderSpecs();
     $("#pvTime").value = 50;
     fillRange($("#pvTime"));
     bindCompare($("#pvCmp"));
