@@ -251,6 +251,7 @@ def probe(path: str | Path) -> dict | None:
             "color_space": v.get("color_space"),
             "color_transfer": transfer,
             "color_primaries": v.get("color_primaries"),
+            "color_range": v.get("color_range"),
             "hdr": transfer in ("smpte2084", "arib-std-b67"),
             "bit_depth": _int(v.get("bits_per_raw_sample")),
         }

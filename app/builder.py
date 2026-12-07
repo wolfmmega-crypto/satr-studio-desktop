@@ -346,7 +346,7 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
             return build_direct_command(src, out, info)
         # stage 2: a source that cannot be passed through is made CFR 60 / BT.709 by Satr Core instead
         s = s.model_copy(update={"tiktok_mode": "size"})
-        pre_notes.append(f"تمرير البث الخام غير ممكن ({why}): تحوّل إلى سَطر الأساسي")
+        pre_notes.append(f"التمرير الفائق غير ممكن ({why}): تحوّل إلى سَطر الأساسي")
     s = tiktok_settings(s)
     encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)
     fc, out_fps, notes = build_filter(info, s)
@@ -389,7 +389,7 @@ def build_max_command(src: str, out: str, info: dict) -> tuple[list[str], dict]:
     return cmd, {"encoder": "copy", "gpu": False, "out_fps": float(v.get("fps") or 0), "notes": notes}
 
 
-# Raw Stream Pass-Through (tiktok_mode "direct"): the H.264/HEVC stream is copied bit for bit into a fresh
+# Ultra Pass-Through (tiktok_mode "direct"): the H.264/HEVC stream is copied bit for bit into a fresh
 # MP4 (mp42 brand, index first, 60000 timescale, timestamps regenerated from zero). Only clean sources
 # qualify: constant ~60 fps, SDR, at most DIRECT_MAX_BPS. Everything else goes through Satr Core.
 DIRECT_CODECS = ("h264", "hevc")
@@ -416,25 +416,69 @@ def direct_eligible(info: dict) -> tuple[bool, str]:
     return True, ""
 
 
-def direct_color_bsf(v: dict) -> list[str]:
-    """Stamp BT.709 into the stream's own VUI (no re-encode) only where the source is SDR and already BT.709
-    or untagged; a BT.601 or BT.2020 source keeps its tags, since relabelling would shift its colours."""
+def direct_rate(v: dict) -> tuple[int, int]:
+    """The source's real frame rate as a fraction: 60/1, or 60000/1001 for a 59.94 clip."""
+    raw = str(v.get("fps_raw") or "")
+    if "/" in raw:
+        n, d = (int(x) for x in raw.split("/", 1))
+        if n > 0 and d > 0:
+            return n, d
+    fps = float(v.get("fps") or 60)
+    return (60000, 1001) if abs(fps - 59.94) < 0.03 else (round(fps), 1)
+
+
+def direct_vui_bsf(v: dict) -> list[str]:
+    """Ultra Pass-Through: write the stream's real timing and colour into its own VUI, no re-encode.
+    Only called for a source direct_eligible() passed (H.264/HEVC, constant ~60 fps, SDR), so every flag
+    states what the stream already is: fixed frame rate, 60 (or 59.94) fps, and, where the source is
+    untagged or already BT.709 limited range, BT.709 limited range. Anything else keeps its own tags."""
+    n, d = direct_rate(v)
+    hevc = str(v.get("codec")).lower() == "hevc"
+    # H.264: a frame is two field ticks, so time_scale/num_units_in_tick = 2 x fps; HEVC counts frames
+    opts = [f"tick_rate={n}/{d}", "num_ticks_poc_diff_one=1"] if hevc else [f"tick_rate={2 * n}/{d}", "fixed_frame_rate_flag=1"]
     tags = [str(v.get(k) or "").lower() for k in ("color_primaries", "color_transfer", "color_space")]
-    if v.get("hdr") or any(t not in _BT709_OK for t in tags):
-        return []
-    name = "hevc_metadata" if str(v.get("codec")).lower() == "hevc" else "h264_metadata"
-    return ["-bsf:v", f"{name}=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"]
+    if not v.get("hdr") and all(t in _BT709_OK for t in tags):
+        opts += ["colour_primaries=1", "transfer_characteristics=1", "matrix_coefficients=1"]
+    if str(v.get("color_range") or "").lower() in ("", "unknown", "tv") and not str(v.get("pix_fmt") or "").startswith("yuvj"):
+        opts.append("video_full_range_flag=0")
+    return ["-bsf:v", ("hevc_metadata=" if hevc else "h264_metadata=") + ":".join(opts)]
+
+
+def _bsf_works(src: str, bsf: list[str]) -> bool:
+    """Some FFmpeg builds cannot rewrite every SPS (e.g. setting fixed_frame_rate_flag on a stream that had it
+    off trips their low_delay_hrd_flag check), so the filter is tried on the first frames before the job."""
+    import subprocess
+    try:
+        r = subprocess.run([toolchain.ffmpeg, "-hide_banner", "-nostdin", "-v", "error", "-i", src, "-map", "0:v:0",
+                            "-c:v", "copy", *bsf, "-frames:v", "5", "-f", "null", "-"],
+                           capture_output=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def direct_bsf_checked(src: str, v: dict) -> tuple[list[str], str]:
+    full = direct_vui_bsf(v)
+    if _bsf_works(src, full):
+        return full, ""
+    lite = ["-bsf:v", ":".join(o for o in full[1].split(":") if not o.startswith("fixed_frame_rate_flag"))]
+    if _bsf_works(src, lite):
+        return lite, "علم الفريمات الثابتة ما انكتب (قيد في FFmpeg)، باقي الترويسة مكتوبة"
+    return [], "FFmpeg ما يقدر يعدّل ترويسة هذا البث، فانحفظت كما هي"
 
 
 def build_direct_command(src: str, out: str, info: dict) -> tuple[list[str], dict]:
     v = info["video"]
+    bsf, bsf_note = direct_bsf_checked(src, v)
     cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
-           "-fflags", "+genpts", "-i", src, "-map", "0:v:0", "-c:v", "copy", *direct_color_bsf(v)]
+           "-fflags", "+genpts", "-i", src, "-map", "0:v:0", "-c:v", "copy", *bsf]
     if str(v.get("codec", "")).lower() == "hevc":
         cmd += ["-tag:v", "hvc1"]
     cmd += ["-map", "0:a:0", *AAC_192] if info.get("audio") else ["-an"]
     cmd += ["-map_metadata", "-1", "-map_chapters", "-1", "-avoid_negative_ts", "make_zero",
             "-brand", "mp42", *MUX, out]
-    notes = ["تمرير البث الخام: الصورة منسوخة كما هي بدون إعادة ترميز",
-             f"{v.get('width')}x{v.get('height')} · {float(v.get('fps') or 0):g}fps · حاوية mp42"]
+    notes = ["التمرير الفائق: الصورة منسوخة كما هي بدون إعادة ترميز",
+             f"{v.get('width')}x{v.get('height')} · {float(v.get('fps') or 0):g}fps · حاوية mp42 · VUI ثابت"]
+    if bsf_note:
+        notes.append(bsf_note)
     return cmd, {"encoder": "copy", "gpu": False, "out_fps": float(v.get("fps") or 0), "notes": notes}
