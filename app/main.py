@@ -432,34 +432,79 @@ def _chrome_exe() -> str | None:
     return shutil.which("google-chrome") or shutil.which("chrome")
 
 
+_TT_CODECS = {"h264": "H.264", "h265_hvc1": "H.265", "bytevc1": "H.265", "h265": "H.265"}
+
+
+def _tiktok_page_streams(url: str) -> list[dict]:
+    """TikTok's own video page lists every stream it serves (fps, size, codec, bitrate) in its
+    rehydration JSON; this is more exact than yt-dlp, which often leaves fps empty."""
+    import urllib.request
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        html = r.read(4_000_000).decode("utf-8", "replace")
+    m = re.search(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', html, re.S)
+    if not m:
+        return []
+    video = (json.loads(m.group(1)).get("__DEFAULT_SCOPE__", {}).get("webapp.video-detail", {})
+             .get("itemInfo", {}).get("itemStruct", {}).get("video") or {})
+    out = []
+    for b in video.get("bitrateInfo") or []:
+        pa = b.get("PlayAddr") or {}
+        out.append({"width": pa.get("Width") or 0, "height": pa.get("Height") or 0, "fps": b.get("BitrateFPS") or 0,
+                    "tbr": (b.get("Bitrate") or 0) / 1000,
+                    "codec": _TT_CODECS.get(str(b.get("CodecType") or "").lower(), b.get("CodecType") or "")})
+    if out and video.get("VQScore") is not None:
+        out[0]["vq"] = video.get("VQScore")
+    return out
+
+
+def _ytdlp_streams(url: str) -> list[dict]:
+    import yt_dlp
+    with yt_dlp.YoutubeDL({"quiet": True, "skip_download": True, "no_warnings": True}) as ydl:
+        info = ydl.extract_info(url, download=False)
+    fmts = [f for f in (info.get("formats") or []) if f.get("vcodec") not in (None, "none")] or [info]
+    return [{"width": f.get("width") or 0, "height": f.get("height") or 0, "fps": f.get("fps") or info.get("fps") or 0,
+             "tbr": f.get("tbr") or f.get("vbr") or 0, "codec": f.get("vcodec") or ""} for f in fmts]
+
+
 class TikTokCheck(BaseModel):
     url: str
 
 
 @app.post("/api/tiktok-check")
 def tiktok_check(body: TikTokCheck):
-    """Read what TikTok actually serves for a published video (resolution, fps, bitrate) via yt-dlp."""
-    url = body.url.strip()
-    if not re.match(r"^https?://([a-z0-9-]+\.)*tiktok\.com/", url, re.I):
-        raise HTTPException(400, "الرابط لازم يكون من tiktok.com")
-    try:
-        import yt_dlp
-        with yt_dlp.YoutubeDL({"quiet": True, "skip_download": True, "no_warnings": True}) as ydl:
-            info = ydl.extract_info(url, download=False)
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(502, f"تعذر قراءة المقطع: {str(exc)[:200]}")
-    fmts = [f for f in (info.get("formats") or []) if f.get("vcodec") not in (None, "none")] or [info]
-    best = max(fmts, key=lambda f: ((f.get("height") or 0) * (f.get("width") or 0), f.get("tbr") or 0))
-    w, h = best.get("width") or info.get("width"), best.get("height") or info.get("height")
-    fps = best.get("fps") or info.get("fps")
-    tbr = best.get("tbr") or best.get("vbr")
-    parts = [f"المقطع يعمل الآن على سيرفر تيك توك بدقة {w}x{h}" if w and h else "لم تظهر الدقة"]
+    """What TikTok actually serves for a published video: its own page first, yt-dlp as the fallback."""
+    m = re.search(r"https?://(?:[\w-]+\.)*tiktok\.com/[^\s\"'<>]+", body.url or "", re.I)
+    if not m:
+        raise HTTPException(400, "الصق رابط مقطع من tiktok.com")
+    url = m.group(0).rstrip(".,)>]")
+    streams, source, err = [], "", ""
+    for fn, name in ((_tiktok_page_streams, "صفحة تيك توك"), (_ytdlp_streams, "yt-dlp")):
+        try:
+            streams = [s for s in fn(url) if s.get("height")]
+        except Exception as exc:  # noqa: BLE001
+            err = str(exc)[:200]
+            streams = []
+        if streams:
+            source = name
+            break
+    if not streams:
+        raise HTTPException(502, f"تعذر قراءة المقطع (خاص أو محذوف أو محجوب): {err}")
+    best = max(streams, key=lambda s: (s["fps"] or 0, s["width"] * s["height"], s["tbr"] or 0))
+    w, h, fps, tbr = best["width"], best["height"], best["fps"], best["tbr"]
+    report = f"المقطع يعمل الآن على سيرفر تيك توك بدقة {w}x{h}"
     if fps:
-        parts.append(f"ومعدل {round(fps)}fps" + (" ثابت" if round(fps) >= 59 else ""))
+        report += f" ومعدل {round(fps)}fps" + (" ثابت" if round(fps) >= 59 else "")
     if tbr:
-        parts.append(f"وبت ريت تقريبي {tbr / 1000:.1f}Mbps")
-    return {"report": " ".join(parts), "width": w, "height": h, "fps": fps, "tbr": tbr,
-            "codec": best.get("vcodec"), "formats": len(fmts)}
+        report += f" وبت ريت {tbr / 1000:.1f}Mbps"
+    if best.get("codec"):
+        report += f" ({best['codec']})"
+    if fps and round(fps) < 59:
+        report += ". السيرفر ما وصّل نسخة 60 بعد: انتظر 10 دقائق وافحص مرة ثانية، وتأكد من تفعيل Upload HD."
+    return {"report": report, "source": source, "best": best,
+            "streams": sorted(streams, key=lambda s: (s["fps"] or 0, s["height"], s["tbr"] or 0), reverse=True)[:6]}
 
 
 @app.post("/api/jobs/{job_id}/chrome-upload")

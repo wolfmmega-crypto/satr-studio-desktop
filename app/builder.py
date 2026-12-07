@@ -353,6 +353,36 @@ SAFEPASS_4K_SHARPEN = 0.15  # 4K adds this to the sharpness slider: 0.6 -> 0.75
 SAFEPASS_TONEMAP = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
                     "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
 SAFEPASS_BLEND = "fps=60,tmix=frames=2:weights='1 1'"
+# Motion blur the way f0e/blur does it: interpolate to 2x the output rate, blend an odd number of
+# neighbours with bell weights (blur amount 1 = one output frame interval), keep every 2nd frame.
+SAFEPASS_BLUR = "tmix=frames=3:weights='1 2 1',framestep=2"
+_ZS_MATRIX = {"bt709": "709", "smpte170m": "170m", "bt470bg": "470bg", "bt2020nc": "2020_ncl", "bt2020c": "2020_cl"}
+_ZS_PRIM = {"bt709": "709", "smpte170m": "170m", "bt470bg": "470bg", "bt2020": "2020", "smpte432": "smpte432"}
+_ZS_TRC = {"bt709": "709", "smpte170m": "601", "bt470bg": "601", "iec61966-2-1": "iec61966-2-1",
+           "smpte2084": "smpte2084", "arib-std-b67": "arib-std-b67", "bt2020-10": "2020_10"}
+
+
+def _zs_input(v: dict, hdr: bool) -> str:
+    """zscale input hints from the probe tags, so a clip with missing or odd tags still converts right."""
+    sd = 0 < (v.get("height") or 0) < 720 and 0 < (v.get("width") or 0) < 720
+    base = "2020" if hdr else ("170m" if sd else "709")
+    m = _ZS_MATRIX.get(v.get("color_space") or "", "2020_ncl" if hdr else base)
+    p = _ZS_PRIM.get(v.get("color_primaries") or "", base)
+    t = _ZS_TRC.get(v.get("color_transfer") or "", "smpte2084" if hdr else ("601" if sd else "709"))
+    full = v.get("color_range") == "pc" or str(v.get("pix_fmt") or "").startswith("yuvj")
+    return f"tin={t}:min={m}:pin={p}:rin={'full' if full else 'limited'}"
+
+
+def color_fix(v: dict) -> str | None:
+    """SDR that is not plain BT.709 8-bit limited (10-bit, full range, BT.601 phone clips): convert to
+    BT.709 limited with error-diffusion dither instead of only retagging, so colours and banding hold."""
+    full = v.get("color_range") == "pc" or str(v.get("pix_fmt") or "").startswith("yuvj")
+    deep = (v.get("bit_depth") or 8) > 8 or any(x in str(v.get("pix_fmt") or "") for x in ("10", "12"))
+    odd = (v.get("color_primaries") or "bt709") not in ("bt709", "unknown") or \
+          (v.get("color_space") or "bt709") not in ("bt709", "unknown")
+    if not (full or deep or odd):
+        return None
+    return f"zscale={_zs_input(v, False)}:m=709:p=709:t=709:r=limited:d=error_diffusion,format=yuv420p"
 SAFEPASS_MCI = "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
 SAFEPASS_COLOR = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 SAFEPASS_X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "13M", "-bufsize", "26M",
@@ -371,23 +401,31 @@ def is_hdr(v: dict) -> bool:
 
 def safepass_filter(v: dict, s: Settings | None, notes: list[str], frames: bool = False) -> str:
     chain: list[str] = []
-    if is_hdr(v) and not frames and toolchain.has_filter("zscale") and toolchain.has_filter("tonemap"):
-        chain.append(SAFEPASS_TONEMAP)
+    zs = toolchain.has_filter("zscale")
+    if is_hdr(v) and not frames and zs and toolchain.has_filter("tonemap"):
+        chain.append(SAFEPASS_TONEMAP.replace("zscale=t=linear", f"zscale={_zs_input(v, True)}:t=linear", 1))
         notes.append("تم ضبط ألوان HDR تلقائياً لمنع البهتان")
+    elif not frames and zs and (fix := color_fix(v)):
+        chain.append(fix)
+        notes.append("ألوان المقطع تحوّلت بدقة إلى BT.709 (مع dither يمنع التدرج)")
     src_fps = float(v.get("fps") or 0)
     interp = s.interpolation if s else "blend"
+    blur = bool(s) and s.motion_blur != "off"
     if not frames and 0 < src_fps < 50 and interp != "none":
-        chain.append(SAFEPASS_MCI if interp == "mci" and toolchain.has_filter("minterpolate") else SAFEPASS_BLEND)
-        notes.append(f"تنعيم {src_fps:g} إلى 60 فريم ({'توليد فريمات' if interp == 'mci' else 'دمج الحركة'})")
+        mci = interp == "mci" and toolchain.has_filter("minterpolate")
+        if blur:  # f0e/blur style: 120 fps in-betweens blended down to 60
+            up = SAFEPASS_MCI.replace("fps=60", "fps=120") if mci else "minterpolate=fps=120:mi_mode=blend"
+            chain.append(f"{up},{SAFEPASS_BLUR}")
+            notes.append(f"تنعيم {src_fps:g} إلى 60 فريم بأسلوب blur: فريمات 120 مدموجة بموشن بلور طبيعي")
+        else:
+            chain.append(SAFEPASS_MCI if mci else SAFEPASS_BLEND)
+            notes.append(f"تنعيم {src_fps:g} إلى 60 فريم ({'توليد فريمات' if mci else 'دمج الحركة'})")
     uhd = bool(s) and s.out_res == "2160"
     chain.append(SAFEPASS_SCALE_4K if uhd else SAFEPASS_SCALE)
     if s:
         if uhd and not s.smart_sharpen and s.sharpen > 0:
             s = s.model_copy(update={"sharpen": min(2.0, s.sharpen + SAFEPASS_4K_SHARPEN)})
         chain += look_filters(s, notes)
-        if s.motion_blur != "off":
-            chain += ["fps=60", MOTION_BLUR]
-            notes.append("موشن بلور خفيف")
     else:
         chain.append("unsharp=5:5:0.6:5:5:0.0")
     return ",".join(chain)
