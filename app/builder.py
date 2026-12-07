@@ -340,13 +340,8 @@ def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool =
     pre_notes: list[str] = []
     if s.tiktok_mode == "max":
         return build_max_command(src, out, info)
-    if s.tiktok_mode == "direct":
-        ok, why = direct_eligible(info)
-        if ok and not frames:
-            return build_direct_command(src, out, info)
-        # stage 2: a source that cannot be passed through is made CFR 60 / BT.709 by Satr Core instead
-        s = s.model_copy(update={"tiktok_mode": "size"})
-        pre_notes.append(f"التمرير الفائق غير ممكن ({why}): تحوّل إلى سَطر الأساسي")
+    if s.tiktok_mode in ("size", "direct"):  # "direct" (the removed pass-through) is read as Safe-Pass
+        return build_safepass_command(src, out, info, frames)
     s = tiktok_settings(s)
     encoder, is_gpu, enc_notes = pick_encoder(s, force_cpu)
     fc, out_fps, notes = build_filter(info, s)
@@ -482,3 +477,30 @@ def build_direct_command(src: str, out: str, info: dict) -> tuple[list[str], dic
     if bsf_note:
         notes.append(bsf_note)
     return cmd, {"encoder": "copy", "gpu": False, "out_fps": float(v.get("fps") or 0), "notes": notes}
+
+
+# TikTok Safe-Pass 1080p (tiktok_mode "size", the default): every clip encoded once to one fixed spec.
+# The picture keeps its proportions inside 1080x1920 on black, gets a light unsharp, and leaves at 60 fps CFR.
+SAFEPASS_VF = ("scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,"
+               "unsharp=5:5:0.6:5:5:0.0")
+SAFEPASS_TONEMAP = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
+                    "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,")
+SAFEPASS_X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "13M", "-bufsize", "26M",
+                 "-profile:v", "high", "-level:v", "4.2", "-pix_fmt", "yuv420p",
+                 "-g", "120", "-keyint_min", "60", "-sc_threshold", "0",
+                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+
+
+def build_safepass_command(src: str, out: str, info: dict, frames: dict | None = None) -> tuple[list[str], dict]:
+    v = info.get("video") or {}
+    hdr = bool(v.get("hdr")) and not frames and toolchain.has_filter("zscale") and toolchain.has_filter("tonemap")
+    cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
+           *(["-framerate", f"{frames['fps']:g}", "-i", frames["pattern"], "-i", src] if frames else ["-i", src]),
+           "-map", "0:v:0", "-vf", (SAFEPASS_TONEMAP if hdr else "") + SAFEPASS_VF, "-r", "60", "-fps_mode", "cfr",
+           *SAFEPASS_X264]
+    cmd += ["-map", f"{1 if frames else 0}:a:0", *AAC_192] if info.get("audio") else ["-an"]
+    cmd += ["-map_metadata", "-1", "-max_muxing_queue_size", "2048", *MUX, out]
+    notes = ["معالجة سَطر القياسية: 1080x1920 · 60fps ثابت · x264 medium CRF 18 بحد 13 Mbps"]
+    if hdr:
+        notes.append("ألوان HDR تحوّلت إلى BT.709")
+    return cmd, {"encoder": "libx264", "gpu": False, "out_fps": 60.0, "notes": notes}
