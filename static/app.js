@@ -27,6 +27,7 @@
   ];
   const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost", "quick_boost"];
   const ENGINE_LABELS = { off: "", auto: "تلقائي ذكي", obx: "OBX Stealth", max: "Max", safe: "Safe" };
+  let WEB_MODE = false;
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -784,8 +785,31 @@
     }).join("");
   }
 
+  async function addFilesWeb(fileList) {
+    var files = [...fileList].filter(function(f) { return /\.(mp4|m4v|mov)$/i.test(f.name) || f.type.startsWith("video/"); });
+    if (!files.length) { toast("اسحب ملف MP4 لتحسين الحاوية", "err"); return; }
+    for (var i = 0; i < files.length; i++) {
+      var file = files[i];
+      toast("جاري تحسين: " + file.name);
+      try {
+        var buf = await file.arrayBuffer();
+        var data = new Uint8Array(buf);
+        var mode = S.settings.container_boost || "auto";
+        var result = enhanceMp4Container(data, S.settings.fps || 60, mode);
+        if (!result.ok) { toast("فشل التحسين: " + (result.error || "خطأ"), "err"); continue; }
+        var blob = new Blob([result.data], { type: "video/mp4" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = "satr_" + file.name; a.click();
+        URL.revokeObjectURL(url);
+        toast("تم تحسين " + file.name + " (" + result.notes.join(", ") + ")");
+      } catch (err) { toast("خطأ: " + err.message, "err"); }
+    }
+  }
+
   function addFiles(fileList) {
-    if (!S.system?.ok) { toast("ثبّت FFmpeg أولاً", "err"); return; }
+    if (!WEB_MODE && !S.system?.ok) { toast("ثبّت FFmpeg أولاً", "err"); return; }
+    if (WEB_MODE) { addFilesWeb(fileList); return; }
     const files = [...fileList].filter((f) => f.type.startsWith("video/") || f.type.startsWith("image/") || /\.(mkv|mts|m2ts|ts|flv|wmv|avi|3gp|m4v|mov|png|jpe?g|webp|bmp|tiff?)$/i.test(f.name));
     if (!files.length) { toast("ما فيه ملفات فيديو", "err"); return; }
     const entries = files.map((file) => ({ id: "tmp-" + Math.random().toString(36).slice(2), name: file.name, file,
@@ -1340,18 +1364,24 @@
       processBtn.textContent = "جاري المعالجة...";
       resultBox.classList.add("hidden");
       try {
-        const fd = new FormData();
-        fd.append("file", audioFile);
-        fd.append("speed", audioSpeed);
-        fd.append("reverb", reverbCb && reverbCb.checked ? "true" : "false");
-        const resp = await fetch("/api/audio-process?speed=" + audioSpeed + "&reverb=" + (reverbCb && reverbCb.checked), {
-          method: "POST", body: fd
-        });
-        if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "فشلت المعالجة");
-        const blob = await resp.blob();
+        var useReverb = reverbCb && reverbCb.checked;
+        var blob;
+        if (WEB_MODE) {
+          blob = await processAudioClientSide(audioFile, audioSpeed, useReverb);
+        } else {
+          const fd = new FormData();
+          fd.append("file", audioFile);
+          fd.append("speed", audioSpeed);
+          fd.append("reverb", useReverb ? "true" : "false");
+          const resp = await fetch("/api/audio-process?speed=" + audioSpeed + "&reverb=" + useReverb, {
+            method: "POST", body: fd
+          });
+          if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "فشلت المعالجة");
+          blob = await resp.blob();
+        }
         const url = URL.createObjectURL(blob);
         dlLink.href = url;
-        dlLink.download = "satr_audio_" + audioSpeed + "x" + (reverbCb && reverbCb.checked ? "_reverb" : "") + ".mp3";
+        dlLink.download = "satr_audio_" + audioSpeed + "x" + (useReverb ? "_reverb" : "") + ".wav";
         resultBox.classList.remove("hidden");
         toast("تم معالجة الصوت بنجاح");
       } catch (err) { toast(err.message || "خطأ في المعالجة", "err"); }
@@ -1431,6 +1461,11 @@
       if (!url) return;
       out.innerHTML = '<p class="text-slate-400">جاري الفحص...</p>';
       btn.disabled = true;
+      if (WEB_MODE) {
+        out.innerHTML = '<p class="text-amber-300">فحص الجودة متاح فقط في تطبيق سطح المكتب. استخدم أدوات تحسين الحاوية وتسريع الصوت مباشرة من المتصفح.</p>';
+        btn.disabled = false;
+        return;
+      }
       try {
         const r = await api("/api/tiktok-check", { method: "POST", body: JSON.stringify({ url }) });
         var report = r.report || "";
@@ -1469,20 +1504,126 @@
     };
   }
 
+  // ===================================================== web mode (static hosting, no Python server)
+  const WEB_PRESETS = [
+    { id: "ultra_crisp", name: "Ultra Crisp 60fps", badge: "TikTok", tagline: "H.264 High@4.2 · CRF 16 · 1080x1920 60fps",
+      settings: { preset: "ultra_crisp", width: 1080, height: 1920, fps: 60, codec: "h264", encoder: "auto",
+        rate_control: "vbr", bitrate_mbps: 20, maxrate_mbps: 25, cq: 18, quality_preset: "max",
+        sharpen: 0.6, smart_sharpen: false, denoise: "light", ai_upscale: "off", silk: "off",
+        motion_blur: "off", color_preset: "none", saturation: 1, contrast: 1, brightness: 0,
+        hdr_tonemap: true, warmth: 0, gamma: 1, vibrance: 0, tiktok_mode: "size", out_res: "1080",
+        audio_bitrate: 320, audio_normalize: false, strip_metadata: true,
+        container_boost: "auto", quick_boost: false, fit_mode: "blur", blur_strength: 20,
+        interpolation: "blend", lut_id: null, auto_post: false, post_mode: "review", caption: "" } },
+  ];
+
+  function webBootSettings() {
+    return { ...WEB_PRESETS[0].settings };
+  }
+
+  function webModeInit() {
+    WEB_MODE = true;
+    S.app = { name: "Satr Studio", price: "", purchase_url: "#", instagram_url: "#",
+              license: { active: true, hwid: "web", key: "web", expires_at: null } };
+    S.system = { ok: true, version: "web", nvenc: {}, gpu: "" };
+    S.presets = WEB_PRESETS;
+    S.settings = webBootSettings();
+    S.settings.denoise_level = 25;
+    $$(".app-name").forEach((e) => (e.textContent = S.app.name));
+    document.title = S.app.name;
+    // hide desktop-only sections
+    var hide = ["#sysBadges", "#ffmpegMissing", "#tiktokSection", "#btnUpdate", "#actHwid"];
+    hide.forEach(function(sel) { var el = $(sel); if (el) el.classList.add("hidden"); });
+    unlockApp();
+    syncForm();
+    renderAll();
+    renderJobs();
+    toast("وضع الويب: اسحب ملف MP4 لتحسين الحاوية، أو استخدم أدوات الصوت");
+  }
+
+  function processAudioClientSide(file, speed, reverb) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const decoded = await ctx.decodeAudioData(reader.result);
+          const rate = parseFloat(speed) || 1.0;
+          const offCtx = new OfflineAudioContext(decoded.numberOfChannels,
+            Math.ceil(decoded.length / rate), decoded.sampleRate);
+          const src = offCtx.createBufferSource();
+          src.buffer = decoded;
+          src.playbackRate.value = rate;
+          if (reverb) {
+            const conv = offCtx.createConvolver();
+            const irLen = offCtx.sampleRate * 1.5;
+            const irBuf = offCtx.createBuffer(2, irLen, offCtx.sampleRate);
+            for (var ch = 0; ch < 2; ch++) {
+              var d = irBuf.getChannelData(ch);
+              for (var i = 0; i < irLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.5);
+            }
+            conv.buffer = irBuf;
+            const dry = offCtx.createGain(); dry.gain.value = 0.7;
+            const wet = offCtx.createGain(); wet.gain.value = 0.3;
+            src.connect(dry); src.connect(conv); conv.connect(wet);
+            dry.connect(offCtx.destination); wet.connect(offCtx.destination);
+          } else {
+            src.connect(offCtx.destination);
+          }
+          src.start();
+          const rendered = await offCtx.startRendering();
+          const wavBlob = audioBufferToWav(rendered);
+          ctx.close();
+          resolve(wavBlob);
+        } catch (e) { reject(e); }
+      };
+      reader.onerror = () => reject(new Error("فشل قراءة الملف"));
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function audioBufferToWav(buffer) {
+    const numCh = buffer.numberOfChannels, sr = buffer.sampleRate, len = buffer.length;
+    const bytesPerSample = 2, blockAlign = numCh * bytesPerSample;
+    const dataSize = len * blockAlign;
+    const buf = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buf);
+    function writeStr(off, str) { for (var i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); }
+    writeStr(0, "RIFF"); view.setUint32(4, 36 + dataSize, true); writeStr(8, "WAVE");
+    writeStr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, numCh, true); view.setUint32(24, sr, true);
+    view.setUint32(28, sr * blockAlign, true); view.setUint16(32, blockAlign, true);
+    view.setUint16(34, 16, true); writeStr(36, "data"); view.setUint32(40, dataSize, true);
+    var off = 44;
+    var channels = [];
+    for (var c = 0; c < numCh; c++) channels.push(buffer.getChannelData(c));
+    for (var i = 0; i < len; i++) {
+      for (var c = 0; c < numCh; c++) {
+        var s = Math.max(-1, Math.min(1, channels[c][i]));
+        view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        off += 2;
+      }
+    }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+
   async function boot() {
     bindSpecular();
     bindUI();
     bindForm();
     bindActivation();
-    bindUpdate();
     bindAudioTools();
     bindBeatDetector();
     bindQualityChecker();
     $$("[data-cmp]").forEach((el, i) => bindCompare(el, i));
     $$("[data-demo]").forEach(gameDemo);
     $$("[data-fps-demo]").forEach(fpsDemo);
-    try { await loadApp(); } catch { toast("السيرفر لا يستجيب", "err"); return; }
-    if (S.app.license.active) await afterUnlock();
+    try {
+      await loadApp();
+      if (S.app.license.active) { bindUpdate(); await afterUnlock(); }
+    } catch {
+      webModeInit();
+    }
   }
 
   boot();
