@@ -22,6 +22,27 @@
     </div>`;
   document.body.appendChild(badge);
 
+  // --- Warning banner ---
+  const banner = document.createElement("div");
+  banner.id = "satr-warning";
+  banner.innerHTML = `
+    <div style="
+      position:fixed;top:0;left:0;right:0;z-index:99998;
+      background:#0a0a0a;border-bottom:2px solid #c5a24d;
+      padding:10px 20px;text-align:center;
+      font-family:system-ui,sans-serif;font-size:14px;color:#c5a24d;
+      direction:rtl;letter-spacing:.02em;
+      box-shadow:0 2px 16px rgba(0,0,0,.5);
+    ">
+      <span style="font-weight:700;margin-left:6px">&#1578;&#1606;&#1576;&#1610;&#1607; &#1587;&#1614;&#1591;&#1585;:</span>
+      &#1604;&#1575; &#1578;&#1590;&#1601; &#1589;&#1608;&#1578;&#1575;&#1611; &#1571;&#1608; &#1606;&#1589;&#1575;&#1611; &#1571;&#1608; &#1602;&#1589;&#1575;&#1611; &#1583;&#1575;&#1582;&#1604; &#1578;&#1610;&#1603; &#1578;&#1608;&#1603; &#1604;&#1604;&#1581;&#1601;&#1575;&#1592; &#1593;&#1604;&#1609; &#1575;&#1604;&#1580;&#1608;&#1583;&#1577; &#1575;&#1604;&#1603;&#1575;&#1605;&#1604;&#1577;
+      <button onclick="this.closest('#satr-warning').style.display='none'" style="
+        background:none;border:1px solid #c5a24d;color:#c5a24d;border-radius:6px;
+        padding:2px 10px;margin-right:12px;cursor:pointer;font-size:12px;
+      ">&#10005;</button>
+    </div>`;
+  document.body.appendChild(banner);
+
   // --- Auto-enable Upload HD ---
   function enableHD() {
     const selectors = [

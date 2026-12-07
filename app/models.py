@@ -49,8 +49,8 @@ class Settings(BaseModel):
     audio_bitrate: int = Field(320, ge=64, le=512)
     audio_normalize: bool = False
     strip_metadata: bool = True
-    # container enhancement (optional post-processing)
-    container_boost: bool = False
+    # container enhancement: off / safe (mvhd only) / max (mvhd + mdhd + free atom)
+    container_boost: Literal["off", "safe", "max"] = "off"
     # quick header-only fix: adjust MP4 container without re-encoding
     quick_boost: bool = False
     # publishing

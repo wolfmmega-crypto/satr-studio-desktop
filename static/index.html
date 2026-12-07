@@ -414,9 +414,15 @@
           <div class="lg p-5">
             <h2 class="h-title mb-4">التصدير والحماية</h2>
             <div class="space-y-3">
-              <label class="toggle"><input type="checkbox" data-s="container_boost" /><span class="sw"></span>
-                <span>حماية الجودة من ضغط تيك توك</span></label>
-              <p class="hint mt-1">يعدّل ترويسة حاوية MP4 ويضيف ذرة حماية لاستقرار الجودة عند الرفع.</p>
+              <div class="field">
+                <label>حماية الجودة من ضغط تيك توك</label>
+                <div class="seg" data-seg="container_boost">
+                  <button data-v="off">بدون</button>
+                  <button data-v="max">الحماية القصوى (Max)</button>
+                  <button data-v="safe">الحماية الآمنة (Safe)</button>
+                </div>
+                <p class="hint mt-1"><b>القصوى</b>: تعديل mvhd + mdhd وإضافة ذرة free لأقصى ثبات وجودة.<br><b>الآمنة</b>: تعديل ترويسة الفيلم فقط، توافق كامل مع مقاطع آيفون وكاب كات.</p>
+              </div>
 
               <label class="toggle"><input type="checkbox" data-s="quick_boost" /><span class="sw"></span>
                 <span>التجهيز الفوري السريع (بدون إعادة ترميز)</span></label>

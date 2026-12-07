@@ -210,7 +210,8 @@ class JobManager:
         self._emit(job)
         try:
             shutil.copy2(job["src_path"], str(final))
-            result = enhance_mp4_container(final, target_fps=60.0)
+            boost_mode = s.container_boost if s.container_boost in ("safe", "max") else "max"
+            result = enhance_mp4_container(final, target_fps=60.0, mode=boost_mode)
             if result.get("ok"):
                 job["notes"].extend(result.get("notes", []))
             else:
@@ -267,12 +268,12 @@ class JobManager:
                 return
             if rc == 0:
                 os.replace(tmp, final)
-                if s.container_boost:
+                if s.container_boost and s.container_boost != "off":
                     try:
                         from .mp4_enhance import enhance_mp4_container
-                        job["stage"] = "تعزيز حاوية الرفع"
+                        job["stage"] = "حماية الجودة" if s.container_boost == "safe" else "حماية الجودة القصوى"
                         self._emit(job)
-                        result = enhance_mp4_container(final, target_fps=60.0)
+                        result = enhance_mp4_container(final, target_fps=60.0, mode=s.container_boost)
                         if result.get("ok"):
                             job["notes"].extend(result.get("notes", []))
                     except Exception as e:  # noqa: BLE001

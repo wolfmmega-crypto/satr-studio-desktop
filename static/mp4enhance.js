@@ -61,10 +61,12 @@ var enhanceMp4Container = (function () {
   /**
    * @param {Uint8Array} data  — raw MP4 bytes
    * @param {number}     [targetFps=60]
+   * @param {string}     [mode="max"]  — "max" (mvhd+mdhd+free) or "safe" (mvhd only)
    * @returns {{ ok: boolean, data: Uint8Array, notes: string[], error?: string }}
    */
-  function enhance(data, targetFps) {
+  function enhance(data, targetFps, mode) {
     if (targetFps === undefined) targetFps = 60;
+    if (!mode) mode = "max";
     var buf = new Uint8Array(data);
     var notes = [];
 
@@ -73,7 +75,7 @@ var enhanceMp4Container = (function () {
 
     var moovEnd = moov + readU32(buf, moov);
 
-    // --- mvhd timescale ---
+    // --- mvhd timescale (both modes) ---
     var mvhd = findBox(buf, "mvhd", moov + HEADER, moovEnd);
     if (mvhd >= 0) {
       var ver = buf[mvhd + HEADER];
@@ -86,25 +88,33 @@ var enhanceMp4Container = (function () {
       }
     }
 
-    // --- mdhd timescale (video track) ---
-    var trak = findVideoTrak(buf, moov, moovEnd);
-    if (trak >= 0) {
-      var trakEnd = trak + readU32(buf, trak);
-      var mdia = findBox(buf, "mdia", trak + HEADER, trakEnd);
-      if (mdia >= 0) {
-        var mdiaEnd = mdia + readU32(buf, mdia);
-        var mdhd = findBox(buf, "mdhd", mdia + HEADER, mdiaEnd);
-        if (mdhd >= 0) {
-          var mVer = buf[mdhd + HEADER];
-          var mTsOff = mdhd + HEADER + (mVer === 1 ? 4 + 8 + 4 : 4 + 4 + 4);
-          var oldMts = readU32(buf, mTsOff);
-          var newMts = Math.max(1, Math.round(oldMts * (30.0 / targetFps)));
-          if (newMts !== oldMts) {
-            writeU32(buf, mTsOff, newMts);
-            notes.push("mdhd timescale " + oldMts + " -> " + newMts);
+    if (mode === "max") {
+      // --- mdhd timescale (video track) ---
+      var trak = findVideoTrak(buf, moov, moovEnd);
+      if (trak >= 0) {
+        var trakEnd = trak + readU32(buf, trak);
+        var mdia = findBox(buf, "mdia", trak + HEADER, trakEnd);
+        if (mdia >= 0) {
+          var mdiaEnd = mdia + readU32(buf, mdia);
+          var mdhd = findBox(buf, "mdhd", mdia + HEADER, mdiaEnd);
+          if (mdhd >= 0) {
+            var mVer = buf[mdhd + HEADER];
+            var mTsOff = mdhd + HEADER + (mVer === 1 ? 4 + 8 + 4 : 4 + 4 + 4);
+            var oldMts = readU32(buf, mTsOff);
+            var newMts = Math.max(1, Math.round(oldMts * (30.0 / targetFps)));
+            if (newMts !== oldMts) {
+              writeU32(buf, mTsOff, newMts);
+              notes.push("mdhd timescale " + oldMts + " -> " + newMts);
+            }
           }
         }
       }
+    } else {
+      notes.push("safe mode: mvhd only");
+    }
+
+    if (mode !== "max") {
+      return { ok: true, data: buf, notes: notes };
     }
 
     // --- append 64 KB free atom ---

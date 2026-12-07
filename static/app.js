@@ -1050,8 +1050,8 @@
       const resp = await fetch("/api/download/" + jobId);
       if (!resp.ok) { toast("فشل تحميل الملف", "err"); return; }
       var buf = new Uint8Array(await resp.arrayBuffer());
-      if (boost && typeof enhanceMp4Container === "function") {
-        var r = enhanceMp4Container(buf, 60);
+      if (boost && boost !== "off" && typeof enhanceMp4Container === "function") {
+        var r = enhanceMp4Container(buf, 60, boost);
         if (r.ok) {
           buf = r.data;
           if (r.notes.length) toast(r.notes.join(" / "));
