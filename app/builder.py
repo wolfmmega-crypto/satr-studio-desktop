@@ -323,8 +323,13 @@ def video_encoder_args(s: Settings, encoder: str, out_fps: float, dur: float = 0
 def build_preview_command(src: str, info: dict, s: Settings, t: float, original: bool) -> list[str]:
     """One JPEG frame through the same filter graph the export uses (minus frame-rate changes)."""
     v = info.get("video") or {}
-    vf = SAFEPASS_SCALE if original else safepass_filter(
-        v, s.model_copy(update={"interpolation": "none", "motion_blur": "off"}), [])
+    from . import broadcast
+    if broadcast.is_broadcast(s) and not original:
+        vf = broadcast.enhancement_chain(v, [], still=True)
+    else:
+        vf = None
+    vf = vf or (SAFEPASS_SCALE if original else safepass_filter(
+        v, s.model_copy(update={"interpolation": "none", "motion_blur": "off"}), []))
     return [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error",
             "-ss", f"{max(0.0, t):.3f}", "-i", src, "-vf", vf, "-map", "0:v:0",
             "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "pipe:1"]
@@ -333,7 +338,11 @@ def build_preview_command(src: str, info: dict, s: Settings, t: float, original:
 def build_command(src: str, out: str, info: dict, s: Settings, force_cpu: bool = False,
                   frames: dict | None = None) -> tuple[list[str], dict]:
     """Every export goes through TikTok Safe-Pass 1080p. frames: AI-made frames (ai_engine.prepare) to encode
-    instead of the source's own video; they are already at the target rate, so no in-between frames are added."""
+    instead of the source's own video; they are already at the target rate, so no in-between frames are added.
+    The broadcast presets (CBR 1080p60 / 1080p30) take their own path through app/broadcast.py."""
+    from . import broadcast
+    if broadcast.is_broadcast(s) and not frames:
+        return broadcast.build_command(src, out, info, s)
     if frames:
         v = dict(info["video"], width=frames["width"], height=frames["height"], fps=frames["fps"],
                  fps_raw=f"{frames['fps']:g}", hdr=False, rotation=0)

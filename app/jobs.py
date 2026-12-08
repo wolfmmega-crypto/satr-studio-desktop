@@ -161,7 +161,7 @@ class JobManager:
         if job["src_info"].get("image"):
             return self._run_image(job, s)
         # Quick boost: header-only fix, no re-encoding
-        if s.quick_boost and not s.hifi60:
+        if s.quick_boost and not (s.hifi60 or s.tiktok_mode in ("broadcast60", "broadcast30")):
             return self._run_quick_boost(job, s)
         final = self._unique_output(job)
         tmp = final.with_name(final.stem + ".part.mp4")
@@ -269,7 +269,8 @@ class JobManager:
                 return
             if rc == 0:
                 os.replace(tmp, final)
-                if s.container_boost and s.container_boost != "off" and not s.hifi60:
+                if s.container_boost and s.container_boost != "off" and not s.hifi60 \
+                        and s.tiktok_mode not in ("broadcast60", "broadcast30"):
                     try:
                         from .mp4_enhance import enhance_mp4_container
                         _stage_names = {"safe": "حماية الجودة الآمنة", "max": "حماية الجودة القصوى",
@@ -287,7 +288,16 @@ class JobManager:
                            output_size=final.stat().st_size)
                 job["elapsed"] = round(job["finished"] - job["started"], 1)
                 job["out_info"] = probe(final)
-                if s.hifi60:
+                if s.tiktok_mode in ("broadcast60", "broadcast30"):
+                    from . import broadcast
+                    job["stage"] = "التحقق من الملف عبر ffprobe"
+                    self._emit(job)
+                    try:
+                        job["verify"] = broadcast.verify(final, s.tiktok_mode)
+                    except Exception as e:  # noqa: BLE001
+                        job["verify"] = {"ok": False, "label": "", "checks": [
+                            {"name": "ffprobe", "ok": False, "actual": str(e), "expected": "تحقق ناجح"}]}
+                elif s.hifi60:
                     from .verify import verify_hifi60
                     job["stage"] = "التحقق من الملف عبر ffprobe"
                     self._emit(job)

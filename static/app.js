@@ -74,6 +74,7 @@
     { id: "bw", name: "أبيض وأسود", en: "Black & White", sw: "linear-gradient(135deg,#0a0a0a,#737373 50%,#fafafa)" },
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
+  const BROADCAST_MODES = ["broadcast60", "broadcast30"];
   const KEEP_ON_PRESET = ["hifi60", "color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost", "quick_boost"];
   const ENGINE_LABELS = { off: "", auto: "تلقائي ذكي", obx: "OBX Stealth", max: "Max", safe: "Safe" };
   let WEB_MODE = false;
@@ -464,7 +465,7 @@
     const s = S.settings;
     setTimeout(() => studioPing("settings"), 0);
     if (s.motion_blur && s.motion_blur !== "off" && s.motion_blur !== "on") s.motion_blur = "on"; // old saved levels
-    s.tiktok_mode = "size"; // Safe-Pass is the only export engine
+    if (!BROADCAST_MODES.includes(s.tiktok_mode)) s.tiktok_mode = "size"; // Safe-Pass, unless a broadcast CBR preset is on
     $$("[data-s]").forEach((el) => {
       const k = el.dataset.s;
       if (el.type === "checkbox") el.checked = !!s[k];
@@ -1052,14 +1053,14 @@
         done += `<div class="sp-result mt-3"><div class="sp-score"><span>${a}</span><i>إلى</i><b>${b}/100</b></div>
           <table><thead><tr><th></th><th>الأصل</th><th>الناتج</th></tr></thead><tbody>
           <tr><th>الدقة</th><td>${sv.width}×${sv.height}</td><td class="out">${ov.width || "?"}×${ov.height || "?"}</td></tr>
-          <tr><th>الفريمات</th><td>${fmtFps(sv.fps)}</td><td class="out">60fps CFR</td></tr>
+          <tr><th>الفريمات</th><td>${fmtFps(sv.fps)}</td><td class="out">${ov.fps ? fmtFps(ov.fps) : "60fps"} CFR</td></tr>
           <tr><th>الألوان</th><td>${esc(sv.color_primaries || (isHdr(sv) ? "HDR" : "—"))}</td><td class="out">BT.709</td></tr></tbody></table></div>`;
       }
     }
     if (j.status === "done" && j.verify) {
       const vf = j.verify, bad = vf.checks.filter((c) => !c.ok);
       done += `<details class="mt-3 rounded-2xl border ${vf.ok ? "border-emerald-300/25 bg-emerald-300/[.05]" : "border-rose-300/30 bg-rose-300/[.06]"} px-3 py-2 text-xs" ${vf.ok ? "" : "open"}>
-        <summary class="cursor-pointer ${vf.ok ? "text-emerald-200" : "text-rose-200"}">فحص <bdi dir="ltr">ffprobe</bdi>: ${vf.ok ? "الملف مطابق لمواصفات 60fps" : `${bad.length} من ${vf.checks.length} بنود غير مطابقة`}</summary>
+        <summary class="cursor-pointer ${vf.ok ? "text-emerald-200" : "text-rose-200"}">فحص <bdi dir="ltr">ffprobe</bdi>: ${vf.ok ? `الملف مطابق لمواصفات ${esc(vf.label || "60fps")}` : `${bad.length} من ${vf.checks.length} بنود غير مطابقة`}</summary>
         <table class="mt-2 w-full text-[11px]"><thead><tr class="text-slate-400"><th class="text-start">البند</th><th class="text-start">المطلوب</th><th class="text-start">الفعلي</th><th></th></tr></thead><tbody>
         ${vf.checks.map((c) => `<tr><td>${esc(c.name)}</td><td dir="auto">${esc(c.expected)}</td><td dir="auto" class="${c.ok ? "text-slate-200" : "text-rose-200"}">${esc(c.actual)}</td><td>${c.ok ? "مطابق" : "غير مطابق"}</td></tr>`).join("")}
         </tbody></table></details>`;

@@ -77,7 +77,7 @@ class Toolchain:
     def load_cached(self) -> bool:
         try:
             data = json.loads(self._cache_file().read_text(encoding="utf-8"))
-            if data.get("ok") and data.get("cache_v") == 2 and data.get("sig") and data["sig"] == self._signature(find_binary("ffmpeg")) \
+            if data.get("ok") and data.get("cache_v") == 3 and data.get("sig") and data["sig"] == self._signature(find_binary("ffmpeg")) \
                     and Path(data.get("ffprobe") or "").is_file():
                 self.info = data
                 return True
@@ -133,7 +133,7 @@ class Toolchain:
                 info["encoders"] = [w for w in wanted if f" {w} " in enc_out]
 
                 flt_out = run([info["ffmpeg"], "-hide_banner", "-filters"]).stdout
-                wanted_f = ("minterpolate", "zscale", "tonemap", "gblur", "loudnorm", "unsharp", "hqdn3d", "cas")
+                wanted_f = ("minterpolate", "zscale", "tonemap", "gblur", "loudnorm", "unsharp", "hqdn3d", "cas", "deband")
                 info["filters"] = [f for f in wanted_f if f" {f} " in flt_out]
 
                 # NVENC compiled in != NVENC usable. Do a real 1-frame test encode.
@@ -158,7 +158,7 @@ class Toolchain:
                         pass
                 info["ok"] = True
                 info["sig"] = self._signature(info["ffmpeg"])
-                info["cache_v"] = 2
+                info["cache_v"] = 3
                 try:
                     f = self._cache_file()
                     f.parent.mkdir(parents=True, exist_ok=True)
