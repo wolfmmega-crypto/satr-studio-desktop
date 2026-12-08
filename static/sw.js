@@ -1,7 +1,7 @@
 // Satr Studio web app service worker: the page shell works offline; videos never pass through here.
-const CACHE = "satr-shell-v1";
+const CACHE = "satr-shell-v2";
 const SHELL = ["/", "/static/app.css", "/static/studio.css", "/static/app.js", "/static/studio.js", "/static/theme.js",
-  "/static/stagger.js", "/static/intro.js", "/static/mp4enhance.js", "/static/logo.svg", "/icon-192.png", "/manifest.json"];
+  "/static/stagger.js", "/static/intro.js", "/static/mp4enhance.js", "/static/logo.svg", "/icon-192.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

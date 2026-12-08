@@ -17,6 +17,30 @@
     if (!v.getAttribute("preload")) v.setAttribute("preload", "metadata");
     return v;
   }
+  // Blob URLs are attached through <source> followed by load(), the path iOS Safari handles reliably.
+  function setVideoSource(v, url, type = "video/mp4") {
+    v.removeAttribute("src");
+    v.querySelectorAll("source").forEach((s) => s.remove());
+    const s = document.createElement("source");
+    s.type = type; s.src = url;
+    v.append(s);
+    v.load();
+    return s;
+  }
+  const PV_MSG = {
+    decode: "تعذر فك ترميز الفيديو. جرّب تصديره بصيغة MP4/H.264",
+    unsupported: "المتصفح لا يدعم معاينة هذا النوع من الملفات. استخدم تطبيق الملفات لرفع فيديو MP4",
+    license: "فشل التحقق من الترخيص. تأكد من اتصالك ثم أعد المحاولة",
+    network: "انقطع تحميل الفيديو. تأكد من اتصالك ثم أعد المحاولة",
+    aborted: "توقف تحميل الفيديو قبل اكتماله. أعد المحاولة",
+  };
+  // MediaError.code: 1 aborted, 2 network, 3 decode, 4 source not supported
+  const mediaErrorMessage = (err) => ({ 1: PV_MSG.aborted, 2: PV_MSG.network, 3: PV_MSG.decode }[err?.code] || PV_MSG.unsupported);
+  function onVideoError(v, report) {
+    v.addEventListener("error", (e) => report(e.target.tagName === "SOURCE" ? PV_MSG.unsupported : mediaErrorMessage(v.error)), true);
+    // a codec the browser can't decode (HEVC/10-bit on some browsers) can open with sound but no picture
+    v.addEventListener("loadedmetadata", () => { if (!v.videoWidth) report(PV_MSG.decode); });
+  }
   new MutationObserver((muts) => {
     for (const m of muts) for (const n of m.addedNodes) {
       if (n.nodeType !== 1) continue;
@@ -845,9 +869,12 @@
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [out] }));
     $("#modalTitle").textContent = "مقطعك جاهز";
     $("#modalBody").innerHTML = `
-      <video src="${webResultUrl}" class="mx-auto max-h-[60vh] w-full rounded-2xl bg-black" controls muted playsinline webkit-playsinline preload="metadata"></video>
+      <video class="mx-auto max-h-[60vh] w-full rounded-2xl bg-black" controls muted playsinline webkit-playsinline preload="metadata"></video>
       <p class="hint mt-3">${canShare ? "اضغط حفظ واختر «حفظ الفيديو» ليصل إلى الصور." : "اضغط حفظ لتنزيل المقطع."}</p>
       <button type="button" id="webSave" class="btn-cta mt-3 w-full">حفظ المقطع</button>`;
+    const rv = $("#modalBody video");
+    onVideoError(rv, (msg) => toast(msg, "err"));
+    setVideoSource(rv, webResultUrl);
     openDlg("modal");
     $("#webSave").addEventListener("click", async (e) => {
       e.preventDefault();
@@ -958,7 +985,7 @@
     const body = (original) => JSON.stringify({ file_id: f.id, settings: S.settings, t, original });
     const get = async (original) => {
       const r = await fetch("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: body(original), signal: pvAbort.signal });
-      if (r.status === 402) { lockApp(); throw new Error("license"); }
+      if (r.status === 402 || r.status === 401 || r.status === 403) { if (r.status === 402) lockApp(); throw new Error("license"); }
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "preview failed");
       return URL.createObjectURL(await r.blob());
     };
@@ -973,8 +1000,14 @@
       $("#pvNotes").innerHTML = expected(f.info).notes.map((n) => `<span class="chip ${n.c || ""}" dir="ltr">${esc(n.t)}</span>`).join("");
     } catch (e) {
       if (e.name === "AbortError") return;
+      const why = String(e.message || "");
+      const msg = why === "license" ? PV_MSG.license
+        : e instanceof TypeError ? PV_MSG.network
+        : /unsupported|not supported|unknown format|no video/i.test(why) ? PV_MSG.unsupported
+        : PV_MSG.decode;
       st.className = "chip chip-bad";
-      st.textContent = "تعذرت المعاينة";
+      st.textContent = msg;
+      st.title = why;
     }
   }
 
