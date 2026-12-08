@@ -4,7 +4,7 @@
 # Build: pyinstaller SatrStudio.spec --noconfirm   (GitHub Actions does this on every push to main)
 from PyInstaller.utils.hooks import collect_submodules
 
-datas = [("static", "static")]
+datas = [("static", "static"), ("satr-chrome-extension", "satr-chrome-extension")]
 import glob, os
 for f in glob.glob("bin/*.exe") + glob.glob("bin/*.dll"):
     datas.append((f, "bin"))

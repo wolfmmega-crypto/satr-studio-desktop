@@ -426,17 +426,7 @@ def download(job_id: str, inline: bool = False):
     return FileResponse(path, media_type=mt, filename=path.name)
 
 
-TIKTOK_UPLOAD_URL = "https://www.tiktok.com/creator-center/upload"
-
-
-def _chrome_exe() -> str | None:
-    import shutil
-    for c in (os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
-              os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
-              os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe")):
-        if c and os.path.isfile(c):
-            return c
-    return shutil.which("google-chrome") or shutil.which("chrome")
+TIKTOK_UPLOAD_URL = "https://www.tiktok.com/tiktokstudio/upload"
 
 
 _TT_CODECS = {"h264": "H.264", "h265_hvc1": "H.265", "bytevc1": "H.265", "h265": "H.265"}
@@ -516,7 +506,8 @@ def tiktok_check(body: TikTokCheck):
 
 @app.post("/api/jobs/{job_id}/chrome-upload")
 def chrome_upload(job_id: str):
-    """Open TikTok's upload page in Chrome and show the finished file in its folder, ready to drag in."""
+    """Open TikTok Studio's upload page in the system default browser and show the finished file in its folder."""
+    import webbrowser
     job = manager.get(job_id)
     if not job or job.get("status") != "done" or not job.get("output"):
         raise HTTPException(404, "الملف غير جاهز")
@@ -528,15 +519,11 @@ def chrome_upload(job_id: str):
             subprocess.Popen(["open", "-R", out])
         else:
             subprocess.Popen(["xdg-open", os.path.dirname(out)])
-        exe = _chrome_exe()
-        if exe:
-            subprocess.Popen([exe, TIKTOK_UPLOAD_URL])
-        else:
-            import webbrowser
-            webbrowser.open(TIKTOK_UPLOAD_URL)
-    except Exception as exc:
-        raise HTTPException(500, f"تعذر فتح Chrome: {exc}")
-    return {"ok": True, "chrome": bool(_chrome_exe())}
+    except Exception:
+        pass  # showing the folder is a convenience; the upload page still opens
+    if not webbrowser.open(TIKTOK_UPLOAD_URL):
+        raise HTTPException(500, "تعذر فتح المتصفح الافتراضي")
+    return {"ok": True, "url": TIKTOK_UPLOAD_URL}
 
 
 @app.get("/api/ext-download")

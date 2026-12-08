@@ -1,21 +1,27 @@
 {
   "manifest_version": 3,
   "name": "Satr Studio Upload Helper",
-  "description": "Auto-enables Upload HD on TikTok upload pages and shows the Satr Studio badge.",
-  "version": "1.0.0",
-  "permissions": [],
+  "short_name": "Satr Upload",
+  "description": "Prepares your video on your own computer (H.264 High 4.2, BT.709, Fast Start) before you upload it on TikTok Studio.",
+  "version": "2.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "host_permissions": ["https://www.tiktok.com/*"],
+  "action": {
+    "default_title": "Satr Studio Upload Helper",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" }
+  },
   "content_scripts": [
     {
       "matches": [
-        "https://www.tiktok.com/creator-center/upload*",
-        "https://www.tiktok.com/tiktokstudio/upload*"
+        "https://www.tiktok.com/tiktokstudio/*",
+        "https://www.tiktok.com/creator-center/upload*"
       ],
       "js": ["content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_start",
+      "all_frames": true
     }
   ],
-  "icons": {
-    "48": "icon48.png",
-    "128": "icon128.png"
-  }
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" }
 }

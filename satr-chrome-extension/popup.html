@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Satr Studio Upload Helper</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="card">
+    <header class="head">
+      <img class="logo" src="icon128.png" alt="" width="40" height="40" />
+      <div class="brand">
+        <strong>سَطر ستوديو</strong>
+        <span dir="ltr">Upload Helper</span>
+      </div>
+      <span id="status" class="status" data-state="inactive" role="status" aria-live="polite">
+        <i class="led" aria-hidden="true"></i><span id="statusText" dir="ltr">Inactive</span>
+      </span>
+    </header>
+    <p id="hint" class="hint">افتح صفحة الرفع في TikTok Studio لتفعيل المساعد.</p>
+
+    <section class="row">
+      <div class="label">
+        <span id="toggleLabel" dir="ltr">Standard High-Fidelity Upload Optimization</span>
+        <small>تجهيز المقطع على جهازك قبل الرفع: <bdi dir="ltr">H.264 High (Level ≤ 4.2) · BT.709 · Fast Start</bdi></small>
+      </div>
+      <label class="switch">
+        <input id="enabled" type="checkbox" role="switch" aria-labelledby="toggleLabel" />
+        <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+      </label>
+    </section>
+
+    <section class="row col">
+      <label for="quality" class="label"><span>جودة المعالجة</span></label>
+      <div class="select">
+        <select id="quality" dir="ltr">
+          <option value="auto">Auto</option>
+          <option value="1080p">1080p High Profile</option>
+          <option value="720p">720p</option>
+        </select>
+      </div>
+      <small class="note">لا ترفع الدقة فوق دقة المقطع الأصلي.</small>
+    </section>
+
+    <footer class="foot">
+      <span id="caps" class="cap"></span>
+      <a id="open" class="btn" href="https://www.tiktok.com/tiktokstudio/upload" target="_blank" rel="noopener">افتح صفحة الرفع</a>
+    </footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

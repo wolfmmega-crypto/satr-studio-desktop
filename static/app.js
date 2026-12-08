@@ -1061,7 +1061,7 @@
     const actions = [];
     if (j.status === "done") {
       actions.push(`<button class="btn btn-sm" data-dl="${j.id}">${icon("download")}تحميل</button>`);
-      actions.push(`<button class="btn btn-sm btn-gold" data-chrome="${j.id}">${icon("tiktok")}انتقال للرفع عبر Chrome</button>`);
+      actions.push(`<button class="btn btn-sm btn-gold" data-chrome="${j.id}">${icon("tiktok")}نشر على TikTok</button>`);
       actions.push(`<button class="btn btn-sm" data-ext-guide="1" title="إضافة المتصفح للرفع التلقائي">${icon("gear")}إضافة المتصفح</button>`);
       actions.push(`<button class="btn btn-sm" data-openout="1">${icon("download")}فتح مجلد الناتج</button>`);
       actions.push(`<button class="btn btn-sm" data-compare="${j.id}">${icon("split")}قبل وبعد</button>`);
@@ -1320,7 +1320,7 @@
       const dl = e.target.closest("[data-dl]");
       if (dl) { downloadEnhanced(dl.dataset.dl); return; }
       const cr = e.target.closest("[data-chrome]");
-      if (cr) { try { await api(`/api/jobs/${cr.dataset.chrome}/chrome-upload`, { method: "POST" }); toast("فُتحت صفحة الرفع في Chrome ومجلد الملف، اسحب الملف للصفحة"); } catch (err) { toast(err.message, "err"); } return; }
+      if (cr) { try { await api(`/api/jobs/${cr.dataset.chrome}/chrome-upload`, { method: "POST" }); toast("فُتحت صفحة الرفع في متصفحك الافتراضي ومجلد الملف، اسحب الملف للصفحة"); } catch (err) { toast(err.message, "err"); } return; }
       if (e.target.closest("[data-ext-guide]")) { showExtGuide(); return; }
       if (e.target.closest("[data-openout]")) { try { await api("/api/open-output", { method: "POST" }); } catch (err) { toast(err.message, "err"); } return; }
       try {
