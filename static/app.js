@@ -1,6 +1,31 @@
 (() => {
   "use strict";
 
+  // iOS Safari opens a <video> without these as a full-screen player or a download; every video gets them.
+  const IS_IOS = /iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const IS_MOBILE = IS_IOS || /Android|Mobi/i.test(navigator.userAgent);
+  // WebCodecs (iOS 26+ and current desktop browsers). Without it the browser path is the fast shield only.
+  const HAS_WEBCODECS = typeof VideoDecoder !== "undefined" && typeof VideoEncoder !== "undefined";
+  function inlineVideo(v) {
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    v.setAttribute("playsinline", "");
+    v.setAttribute("webkit-playsinline", "");
+    v.setAttribute("muted", "");
+    if (!v.getAttribute("preload")) v.setAttribute("preload", "metadata");
+    return v;
+  }
+  new MutationObserver((muts) => {
+    for (const m of muts) for (const n of m.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      if (n.tagName === "VIDEO") inlineVideo(n);
+      else n.querySelectorAll?.("video").forEach(inlineVideo);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.querySelectorAll("video").forEach(inlineVideo);
+
   const S = {
     app: null,          // name, price, purchase_url, license
     system: null,
@@ -156,15 +181,15 @@
   // Until the file exists, the still photos stay in place (no broken video).
   function gameDemo(el) {
     const src = el.dataset.demo, base = el.querySelector("img:not(.top)"), topImg = el.querySelector("img.top");
-    const v = document.createElement("video");
-    Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto", src });
+    const v = inlineVideo(document.createElement("video"));
+    Object.assign(v, { loop: true, preload: "metadata", src });
     v.setAttribute("aria-label", "بعد المعالجة");
-    v.addEventListener("loadeddata", () => {
+    v.addEventListener("loadedmetadata", () => {
       // a real original next to the file (demo-gameplay-before.mp4) wins over the simulated one
-      const raw = document.createElement("video");
-      Object.assign(raw, { muted: true, loop: true, playsInline: true, preload: "auto", src: src.replace(/\.mp4$/, "-before.mp4"), className: "top" });
+      const raw = inlineVideo(document.createElement("video"));
+      Object.assign(raw, { loop: true, preload: "metadata", src: src.replace(/\.mp4$/, "-before.mp4"), className: "top" });
       raw.setAttribute("aria-label", "قبل المعالجة");
-      raw.addEventListener("loadeddata", () => {
+      raw.addEventListener("loadedmetadata", () => {
         base.replaceWith(v); topImg.replaceWith(raw); v.currentTime = 0; raw.currentTime = 0;
         const sync = () => { if (Math.abs(raw.currentTime - v.currentTime) > 0.06) raw.currentTime = v.currentTime; };
         v.addEventListener("play", () => { sync(); raw.play().catch(() => {}); });
@@ -764,7 +789,7 @@
       <div class="group flex gap-4 px-5 py-4 transition-opacity ${sel ? "" : "opacity-50"}">
         <input type="checkbox" class="mt-1 h-4 w-4 shrink-0 accent-[#decca0]" data-sel="${f.id}" ${sel ? "checked" : ""} aria-label="تحديد"/>
         <button class="relative hidden h-36 w-20 shrink-0 overflow-hidden rounded-2xl sm:block border border-white/10 bg-black" data-preview="${f.id}" title="معاينة حية">
-          <video src="${f.blobUrl}#t=0.5" muted preload="metadata" class="h-full w-full object-contain"></video>
+          <video src="${f.blobUrl}#t=0.5" muted playsinline webkit-playsinline preload="metadata" class="h-full w-full object-contain"></video>
           <span class="absolute inset-0 grid place-items-center bg-black/40 text-white opacity-0 transition-opacity group-hover:opacity-100">${icon("eye", "h-5 w-5")}</span>
         </button>
         <div class="min-w-0 flex-1">
@@ -791,27 +816,49 @@
     }).join("");
   }
 
+  // Browser path: the fast shield. The MP4 is patched in place by mp4enhance.js (no re-encode), so it runs on every
+  // iPhone, with or without WebCodecs, and never shows an engine error. HAS_WEBCODECS is recorded on <html> for a
+  // future in-browser re-encoder; until one exists there is nothing to fall back from.
+  document.documentElement.dataset.webcodecs = HAS_WEBCODECS ? "1" : "0";
   async function addFilesWeb(fileList) {
-    var files = [...fileList].filter(function(f) { return /\.(mp4|m4v|mov)$/i.test(f.name) || f.type.startsWith("video/"); });
-    if (!files.length) { toast("اسحب ملف MP4 لتحسين الحاوية", "err"); return; }
-    for (var i = 0; i < files.length; i++) {
-      var file = files[i];
-      toast("جاري تحسين: " + file.name);
+    const files = [...fileList].filter((f) => /\.(mp4|m4v|mov)$/i.test(f.name) || /^video\//.test(f.type));
+    if (!files.length) { toast("اختر مقطع فيديو من الصور أو الملفات", "err"); return; }
+    for (const file of files) {
+      toast("جاري تجهيز " + file.name);
       try {
-        var buf = await file.arrayBuffer();
-        var data = new Uint8Array(buf);
-        var mode = S.settings.container_boost || "auto";
-        var result = enhanceMp4Container(data, S.settings.fps || 60, mode);
-        if (!result.ok) { toast("فشل التحسين: " + (result.error || "خطأ"), "err"); continue; }
-        var blob = new Blob([result.data], { type: "video/mp4" });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url; a.download = "satr_" + file.name; a.click();
-        URL.revokeObjectURL(url);
-        toast("تم تحسين " + file.name + " (" + result.notes.join(", ") + ")");
-      } catch (err) { toast("خطأ: " + err.message, "err"); }
+        const data = new Uint8Array(await file.arrayBuffer());
+        let result = enhanceMp4Container(data, S.settings.fps || 60, S.settings.container_boost || "auto");
+        if (!result.ok) result = enhanceMp4Container(data, S.settings.fps || 60, "safe"); // the gentlest patch
+        if (!result.ok) { toast("هذا المقطع يحتاج تطبيق الويندوز لمعالجته", "err"); continue; }
+        showWebResult(file, new Blob([result.data], { type: "video/mp4" }));
+      } catch (err) {
+        toast("تعذر قراءة المقطع، جرّب مرة ثانية", "err");
+      }
     }
   }
+  let webResultUrl = null;
+  function showWebResult(file, blob) {
+    if (webResultUrl) URL.revokeObjectURL(webResultUrl);
+    webResultUrl = URL.createObjectURL(blob); // preview only
+    const name = "satr_" + file.name.replace(/\.(mov|m4v)$/i, ".mp4");
+    const out = new File([blob], name, { type: "video/mp4" });
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [out] }));
+    $("#modalTitle").textContent = "مقطعك جاهز";
+    $("#modalBody").innerHTML = `
+      <video src="${webResultUrl}" class="mx-auto max-h-[60vh] w-full rounded-2xl bg-black" controls muted playsinline webkit-playsinline preload="metadata"></video>
+      <p class="hint mt-3">${canShare ? "اضغط حفظ واختر «حفظ الفيديو» ليصل إلى الصور." : "اضغط حفظ لتنزيل المقطع."}</p>
+      <button type="button" id="webSave" class="btn-cta mt-3 w-full">حفظ المقطع</button>`;
+    openDlg("modal");
+    $("#webSave").addEventListener("click", async (e) => {
+      e.preventDefault();
+      if (canShare) {
+        try { await navigator.share({ files: [out], title: name }); return; } catch (x) { if (x && x.name === "AbortError") return; }
+      }
+      const a = document.createElement("a");
+      a.href = webResultUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    });
+  }
+
 
   function addFiles(fileList) {
     if (!WEB_MODE && !S.system?.ok) { toast("ثبّت FFmpeg أولاً", "err"); return; }
@@ -1141,8 +1188,8 @@
     }
     $("#modalBody").innerHTML = `
       <div class="grid gap-3 ${f ? "sm:grid-cols-2" : ""}">
-        ${f ? `<div><div class="mb-1 text-xs text-slate-400">الأصلي</div><video id="cmpA" src="${f.blobUrl}" class="max-h-[70vh] w-full rounded-2xl bg-black" controls muted playsinline></video></div>` : ""}
-        <div><div class="mb-1 text-xs text-slate-400">الناتج</div><video id="cmpB" src="/api/download/${jobId}?inline=1" class="max-h-[70vh] w-full rounded-2xl bg-black" controls playsinline></video></div>
+        ${f ? `<div><div class="mb-1 text-xs text-slate-400">الأصلي</div><video id="cmpA" src="${f.blobUrl}" class="max-h-[70vh] w-full rounded-2xl bg-black" controls muted playsinline webkit-playsinline preload="metadata"></video></div>` : ""}
+        <div><div class="mb-1 text-xs text-slate-400">الناتج</div><video id="cmpB" src="/api/download/${jobId}?inline=1" class="max-h-[70vh] w-full rounded-2xl bg-black" controls muted playsinline webkit-playsinline preload="metadata"></video></div>
       </div>
       ${f ? `<div class="mt-3 flex justify-center"><button id="cmpSync" class="btn btn-sm">${icon("play")}تشغيل الاثنين معاً</button></div>` : ""}`;
     openDlg("modal");
@@ -1168,6 +1215,8 @@
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") $$(".dlg.grid").forEach(closeDlg); });
 
+    // Safari opens a file dropped outside the drop zone as a download; the window swallows those drops.
+    ["dragover", "drop"].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); }, { capture: true }));
     const dz = $("#dropzone");
     ["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); if (!$("#app").classList.contains("hidden")) dz.classList.add("drag"); }));
     ["dragleave", "drop"].forEach((ev) => document.addEventListener(ev, (e) => {
@@ -1192,9 +1241,21 @@
       if (items.some((x) => x.isDirectory)) addFiles((await Promise.all(items.map(walk))).flat());
       else if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
     });
-    $("#btnFolder").addEventListener("click", () => $("#folderInput").click());
-    $("#folderInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
-    $("#fileInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+    if (IS_MOBILE) {
+      $("#folderInput")?.remove(); // folder picking is a desktop feature; iOS treats it as a download prompt
+      $("#btnFolder")?.closest("div")?.classList.add("hidden");
+    } else {
+      $("#folderInput").setAttribute("webkitdirectory", "");
+      $("#btnFolder").addEventListener("click", () => $("#folderInput").click());
+      $("#folderInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+    }
+    $("#fileInput").addEventListener("change", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const picked = [...(e.target.files || [])];
+      e.target.value = ""; // the same clip can be picked again
+      if (picked.length) addFiles(picked);
+    });
 
     $("#fileList").addEventListener("click", (e) => {
       const rm = e.target.closest("[data-remove]");
@@ -1544,11 +1605,12 @@
     // hide desktop-only sections
     var hide = ["#sysBadges", "#ffmpegMissing", "#tiktokSection", "#btnUpdate", "#actHwid"];
     hide.forEach(function(sel) { var el = $(sel); if (el) el.classList.add("hidden"); });
+    if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
     unlockApp();
     syncForm();
     renderAll();
     renderJobs();
-    toast("وضع الويب: اسحب ملف MP4 لتحسين الحاوية، أو استخدم أدوات الصوت");
+    toast("اختر مقطعك من الصور أو الملفات، وسنتولى الباقي");
   }
 
   function processAudioClientSide(file, speed, reverb) {

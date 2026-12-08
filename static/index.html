@@ -2,11 +2,17 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>سَطر · Satr Studio</title>
   <link rel="icon" href="/static/logo.svg" type="image/svg+xml" />
   <link rel="preload" href="/static/fonts/readex-pro-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <meta name="theme-color" content="#07080c" />
+  <meta name="theme-color" content="#0A0A0A" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="سَطر" />
   <script src="/static/theme.js"></script>
   <script src="/static/stagger.js"></script>
   <script src="/static/intro.js" data-auto="always" data-logo="/static/logo.svg" data-greet="أهلاً فيك في سَطر ستوديو" data-sub="نسخة الويندوز · معالجة بكرت الشاشة"></script>
@@ -48,7 +54,7 @@
     <div class="mx-auto flex min-h-full max-w-6xl flex-col px-5 pb-12 pt-6">
       <header class="flex items-center gap-3">
         <img src="/static/logo.svg" alt="" class="h-9 w-9" />
-        <span class="app-name text-sm font-medium text-white">سَطر · Satr Studio</span>
+        <span class="app-name text-sm font-medium text-white">سَطر · <bdi dir="ltr">Satr Studio</bdi></span>
         <span class="ms-auto"><div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div></span>
         <button class="btn btn-sm" data-open="activate"><svg class="ico"><use href="#i-key"/></svg>عندي كود تفعيل</button>
       </header>
@@ -67,13 +73,13 @@
         <div class="cmp aspect-square rounded-[22px]" data-cmp data-auto data-demo="/static/assets/demo-gameplay.mp4">
           <img src="/static/showcase/game_after.jpg" alt="بعد المعالجة" draggable="false" />
           <img src="/static/showcase/game_before.jpg" alt="قبل المعالجة" class="top" draggable="false" />
-          <span class="tag left-3">قبل · 30fps</span><span class="tag right-3">بعد · 60fps سَطر</span>
+          <span class="tag left-3">قبل · <bdi dir="ltr">30fps</bdi></span><span class="tag right-3">بعد · <bdi dir="ltr">60fps</bdi> سَطر</span>
           <div class="handle"><div class="knob"><svg class="h-4 w-4"><use href="#i-arrows"/></svg></div></div>
         </div>
         <div class="text-right">
           <p class="text-[12px] tracking-wide text-slate-400">لقطات الألعاب</p>
           <h2 class="mt-3 text-[26px] font-semibold leading-snug text-white sm:text-[30px]">جيم من لعبنا، قبل وبعد</h2>
-          <p class="mt-4 text-[15px] leading-relaxed text-slate-300">تسجيل حقيقي من Modern Warfare III. على اليسار المقطع مثل ما سجّلناه: 30 فريم ودقة جوال. على اليمين نفس الثواني بعد سَطر: سِلك يرسم الفريمات الناقصة لين 60، والدقة مرفوعة، والحدة والألوان مضبوطة.</p>
+          <p class="mt-4 text-[15px] leading-relaxed text-slate-300">تسجيل حقيقي من <bdi dir="ltr">Modern Warfare III</bdi>. على اليسار المقطع مثل ما سجّلناه: <bdi dir="ltr">30</bdi> فريم ودقة جوال. على اليمين نفس الثواني بعد سَطر: سِلك يرسم الفريمات الناقصة لين 60، والدقة مرفوعة، والحدة والألوان مضبوطة.</p>
           <p class="mt-3 text-[13px] text-slate-400">الخط يتحرك لحاله، وتقدر تسحبه.</p>
         </div>
       </div>
@@ -84,12 +90,12 @@
             <img src="/static/showcase/detail_after.jpg" alt="بعد المعالجة: مدينة ليلية بتفاصيل حادة" draggable="false" />
             <img class="top" src="/static/showcase/detail_before.jpg" alt="قبل المعالجة: نفس المدينة بتفاصيل ضبابية" draggable="false" />
             <canvas class="fx"></canvas>
-            <span class="tag left-3">قبل · 30 fps</span><span class="tag right-3">بعد · 60 fps</span>
+            <span class="tag left-3">قبل · <bdi dir="ltr">30 fps</bdi></span><span class="tag right-3">بعد · <bdi dir="ltr">60 fps</bdi></span>
             <div class="handle"><div class="knob"><svg class="h-4 w-4"><use href="#i-arrows"/></svg></div></div>
           </div>
           <div class="px-3 pb-2 pt-3.5">
             <h3 class="text-[15px] font-medium text-white">الحدة والحركة</h3>
-            <p class="mt-1 text-xs leading-relaxed text-slate-400">تفاصيل النوافذ والأضواء، والنقطة المتحركة بـ 30 مقابل 60 فريم.</p>
+            <p class="mt-1 text-xs leading-relaxed text-slate-400">تفاصيل النوافذ والأضواء، والنقطة المتحركة بـ <bdi dir="ltr">30</bdi> مقابل <bdi dir="ltr">60</bdi> فريم.</p>
           </div>
         </article>
         <article class="lg overflow-hidden p-2.5">
@@ -113,7 +119,7 @@
           </div>
           <div class="px-3 pb-2 pt-3.5">
             <h3 class="text-[15px] font-medium text-white">الألوان وإزالة التحبب</h3>
-            <p class="mt-1 text-xs leading-relaxed text-slate-400">لقطة ليلية مشوشة بعد Denoise ولون Gaming Vibrant.</p>
+            <p class="mt-1 text-xs leading-relaxed text-slate-400">لقطة ليلية مشوشة بعد <bdi dir="ltr">Denoise</bdi> ولون <bdi dir="ltr">Gaming Vibrant</bdi>.</p>
           </div>
         </article>
       </div>
@@ -123,7 +129,7 @@
           <span>اشترك الآن (<span class="price" dir="ltr">$5</span>) أو أدخل كود التفعيل</span></button>
         <a class="buy-link text-sm text-ice underline-offset-4 hover:underline" href="#" target="_blank" rel="noopener">شراء كود تفعيل</a>
       </div>
-      <p class="mt-auto pt-12 text-center text-[11px] text-slate-500">صور المقارنة ناتجة عن فلاتر البرنامج نفسها (tools/make_showcase.py)، وليست صوراً معدّلة يدوياً.</p>
+      <p class="mt-auto pt-12 text-center text-[11px] text-slate-500">صور المقارنة ناتجة عن فلاتر البرنامج نفسها (<bdi dir="ltr">tools</bdi>/make_showcase.py)، وليست صوراً معدّلة يدوياً.</p>
     </div>
   </section>
 
@@ -132,7 +138,7 @@
     <header class="sticky top-0 z-30 px-4 pt-3">
       <div class="lg lg-sm mx-auto flex max-w-[1480px] flex-wrap items-center gap-3 px-4 py-2.5">
         <img src="/static/logo.svg" alt="" class="h-8 w-8" />
-        <span class="app-name text-sm font-medium text-white">سَطر · Satr Studio</span>
+        <span class="app-name text-sm font-medium text-white">سَطر · <bdi dir="ltr">Satr Studio</bdi></span>
         <div id="stBanner" class="st-banner hidden" role="status"></div>
         <div id="sysBadges" class="ms-auto flex flex-wrap items-center gap-2"></div>
         <div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div>
@@ -148,9 +154,9 @@
         <div class="flex items-start gap-3">
           <svg class="ico mt-0.5 text-rose-300"><use href="#i-alert"/></svg>
           <div class="space-y-2">
-            <h3 class="font-medium text-rose-200">FFmpeg غير مثبت</h3>
+            <h3 class="font-medium text-rose-200"><bdi dir="ltr">FFmpeg</bdi> غير مثبت</h3>
             <ul class="list-disc space-y-1 ps-5 text-slate-300">
-              <li>Windows: في PowerShell اكتب <span class="code">winget install --id Gyan.FFmpeg -e</span> ثم أعد تشغيل البرنامج</li>
+              <li><bdi dir="ltr">Windows</bdi>: في <bdi dir="ltr">PowerShell</bdi> اكتب <span class="code">winget install --id Gyan.FFmpeg -e</span> ثم أعد تشغيل البرنامج</li>
               <li>أو ضع <span class="code">ffmpeg.exe</span> و <span class="code">ffprobe.exe</span> في مجلد <span class="code">bin</span> بجانب البرنامج</li>
             </ul>
             <p id="ffmpegErr" class="font-mono text-xs text-slate-500" dir="ltr"></p>
@@ -162,24 +168,24 @@
     <main class="mx-auto grid max-w-[1480px] gap-5 px-4 py-5 lg:grid-cols-12">
       <nav class="sp-bar lg lg:col-span-12" aria-label="قوالب جاهزة">
         <span class="sp-title">قوالب بضغطة زر</span>
-        <button type="button" class="sp-btn" data-smart="gaming"><b>لقطات ألعاب</b><small>Gaming 60fps · حدة 0.8 · ألوان حية</small></button>
-        <button type="button" class="sp-btn" data-smart="real"><b>تصوير واقعي وآيفون</b><small>Real / iPhone · حدة 0.4 · HDR تلقائي</small></button>
-        <button type="button" class="sp-btn" data-smart="smooth"><b>تنعيم 30 إلى 60 فريم</b><small>Smooth 60fps Boost · توليد فريمات</small></button>
+        <button type="button" class="sp-btn" data-smart="gaming"><b>لقطات ألعاب</b><small><bdi dir="ltr">Gaming 60fps</bdi> · حدة <bdi dir="ltr">0.8</bdi> · ألوان حية</small></button>
+        <button type="button" class="sp-btn" data-smart="real"><b>تصوير واقعي وآيفون</b><small><bdi dir="ltr">Real</bdi> / <bdi dir="ltr">iPhone</bdi> · حدة <bdi dir="ltr">0.4</bdi> · <bdi dir="ltr">HDR</bdi> تلقائي</small></button>
+        <button type="button" class="sp-btn" data-smart="smooth"><b>تنعيم <bdi dir="ltr">30</bdi> إلى <bdi dir="ltr">60</bdi> فريم</b><small><bdi dir="ltr">Smooth 60fps Boost</bdi> · توليد فريمات</small></button>
       </nav>
       <section class="st-col-stage min-w-0 space-y-5 lg:col-span-7">
         <label id="dropzone" for="fileInput" class="dropzone lg">
-          <input id="fileInput" type="file" accept="video/*,image/*,.mkv,.mts,.m2ts,.ts,.webp,.tif,.tiff" multiple class="hidden" />
+          <input id="fileInput" type="file" accept="video/mp4,video/quicktime,video/x-m4v,video/*,image/*,.mkv,.mts,.m2ts,.ts,.webp,.tif,.tiff" multiple class="hidden" />
           <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-white" style="box-shadow:var(--glass-hi)">
             <svg class="h-5 w-5"><use href="#i-upload"/></svg>
           </span>
           <span>
-            <span class="block text-[15px] font-medium text-white">اسحب فيديوهات أو صور (أو مجلد كامل) هنا، أو اضغط للاختيار</span>
+            <span class="block text-[15px] font-medium text-white">اختر مقطعك من الصور أو الملفات، وسنتولى الباقي</span>
             <span class="mt-0.5 block text-xs text-slate-400">فيديو <span dir="ltr">MP4, MOV, MKV, WEBM</span> · صور <span dir="ltr">JPG, PNG, WEBP, TIFF</span></span>
           </span>
         </label>
         <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
           <button type="button" class="btn btn-sm" id="btnFolder"><svg class="ico"><use href="#i-folder"/></svg>اختر مجلداً كاملاً</button>
-          <input id="folderInput" type="file" webkitdirectory multiple class="hidden" />
+          <input id="folderInput" type="file" multiple class="hidden" />
           <span class="hint !mt-0">الصور تمر بنفس الأدوات وتحتفظ بمقاسها الأصلي.</span>
         </div>
 
@@ -217,7 +223,7 @@
               <div class="handle"><div class="knob"><svg class="h-4 w-4"><use href="#i-arrows"/></svg></div></div>
             </div>
             <div class="flex flex-col gap-4 text-sm">
-              <p class="text-slate-300">المعاينة تمر بنفس فلاتر التصدير: الأبعاد، Denoise، اللون، الحدة، والسطوع والتباين والتشبع. تتحدث تلقائياً عند تغيير أي إعداد.</p>
+              <p class="text-slate-300">المعاينة تمر بنفس فلاتر التصدير: الأبعاد، <bdi dir="ltr">Denoise</bdi>، اللون، الحدة، والسطوع والتباين والتشبع. تتحدث تلقائياً عند تغيير أي إعداد.</p>
               <div class="field">
                 <label>لحظة المعاينة <output id="pvTimeOut"></output></label>
                 <input id="pvTime" type="range" min="0" max="100" step="1" value="50" class="range" />
@@ -265,9 +271,9 @@
         <details class="guide">
           <summary>شلون ترفعه بدون ما تيك توك يخرب الجودة؟</summary>
           <ol>
-            <li><b>آيفون:</b> احفظ الفيديو في تطبيق <b>الملفات (Files)</b> وارفعه منه، مو من الصور: الصور ممكن تعيد ضغطه.</li>
-            <li>ارفع من <b>TikTok Studio في المتصفح</b> (على الجوال: فعّل "نسخة سطح المكتب" Desktop site).</li>
-            <li>فعّل <b>رفع بجودة عالية (Upload HD)</b> وطفّ توفير البيانات.</li>
+            <li><b>آيفون:</b> احفظ الفيديو في تطبيق <b>الملفات (<bdi dir="ltr">Files</bdi>)</b> وارفعه منه، مو من الصور: الصور ممكن تعيد ضغطه.</li>
+            <li>ارفع من <b><bdi dir="ltr">TikTok Studio</bdi> في المتصفح</b> (على الجوال: فعّل "نسخة سطح المكتب" <bdi dir="ltr">Desktop site</bdi>).</li>
+            <li>فعّل <b>رفع بجودة عالية (<bdi dir="ltr">Upload HD</bdi>)</b> وطفّ توفير البيانات.</li>
             <li>خل الظهور <b>"الجميع"</b> مو "أنا فقط".</li>
             <li><b>لا تعدّل</b> داخل تيك توك: لا صوت ولا قص ولا فلتر، أي تعديل يعيد الضغط.</li>
             <li>ارفع على <b>واي فاي قوي</b>.</li>
@@ -316,17 +322,17 @@
                     <button data-v="max">Max</button>
                     <button data-v="safe">Safe</button>
                   </div>
-                  <p class="hint"><b>OBX Stealth</b>: تحويل moov الأصلي إلى free وبناء moov جديد مع مسار صامت -- الأقوى.<br><b>Max</b>: تعديل mvhd + mdhd وإضافة ذرة free بحجم 64KB.<br><b>Safe</b>: تعديل ترويسة الفيلم فقط -- توافق آيفون وكاب كات.</p>
+                  <p class="hint"><b>OBX Stealth</b>: تحويل <bdi dir="ltr">moov</bdi> الأصلي إلى <bdi dir="ltr">free</bdi> وبناء <bdi dir="ltr">moov</bdi> جديد مع مسار صامت -- الأقوى.<br><b>Max</b>: تعديل <bdi dir="ltr">mvhd</bdi> + <bdi dir="ltr">mdhd</bdi> وإضافة ذرة <bdi dir="ltr">free</bdi> بحجم 64KB.<br><b>Safe</b>: تعديل ترويسة الفيلم فقط -- توافق آيفون وكاب كات.</p>
                 </div>
               </details><label class="toggle"><input type="checkbox" data-s="quick_boost" /><span class="sw"></span>
                 <span>التجهيز الفوري السريع (بدون إعادة ترميز)</span></label>
               <p class="hint mt-1">يعدّل الترويسة فقط في ثانية واحدة، لمن يملك مقطعاً جاهزاً ويريد حمايته.</p><div class="field">
                 <label>دقة الإخراج <span class="en">Output</span></label>
                 <div class="seg" data-seg="out_res">
-                  <button data-v="1080">سَطر 1080p (الوضع القياسي الآمن)</button>
-                  <button data-v="2160">سَطر 4K (ترقية ذكية 2160x3840)</button>
+                  <button data-v="1080">سَطر <bdi dir="ltr">1080p</bdi> (الوضع القياسي الآمن)</button>
+                  <button data-v="2160">سَطر <bdi dir="ltr">4K</bdi> (ترقية ذكية <bdi dir="ltr">2160x3840</bdi>)</button>
                 </div>
-                <p class="hint">4K يرفع الدقة بـ Lanczos مع حدة إضافية وبت ريت 18M. تيك توك يعرض أغلب المقاطع بدقة 1080p، فالقياسي هو الأضمن.</p>
+                <p class="hint"><bdi dir="ltr">4K</bdi> يرفع الدقة بـ <bdi dir="ltr">Lanczos</bdi> مع حدة إضافية وبت ريت 18M. تيك توك يعرض أغلب المقاطع بدقة 1080p، فالقياسي هو الأضمن.</p>
               </div><div class="field">
                 <label>الدقة <span class="en">Resolution</span></label>
                 <div class="seg" data-seg="res">
@@ -336,7 +342,7 @@
                 </div>
               </div><div class="field">
                 <label>محرك التصدير <span class="en">TikTok Safe-Pass 1080p</span></label>
-                <p class="hint">كل مقطع يطلع 1080×1920 بنسبته الأصلية · 60 فريم ثابت · H.264 High@4.2 · CRF 18 بحد 13Mbps (أو NVENC إذا عندك كرت NVIDIA) · ألوان BT.709 · صوت AAC 192k. المقاطع تحت 50 فريم تنعّم تلقائياً، وألوان HDR تنضبط تلقائياً.</p>
+                <p class="hint">كل مقطع يطلع <bdi dir="ltr">1080</bdi>×<bdi dir="ltr">1920</bdi> بنسبته الأصلية · <bdi dir="ltr">60</bdi> فريم ثابت · <bdi dir="ltr">H.264 High</bdi>@<bdi dir="ltr">4.2</bdi> · <bdi dir="ltr">CRF 18</bdi> بحد <bdi dir="ltr">13Mbps</bdi> (أو <bdi dir="ltr">NVENC</bdi> إذا عندك كرت <bdi dir="ltr">NVIDIA</bdi>) · ألوان <bdi dir="ltr">BT.709</bdi> · صوت <bdi dir="ltr">AAC 192k</bdi>. المقاطع تحت <bdi dir="ltr">50</bdi> فريم تنعّم تلقائياً، وألوان <bdi dir="ltr">HDR</bdi> تنضبط تلقائياً.</p>
               </div><details class="group rounded-[20px] border border-white/10 bg-black/15">
                 <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-xs text-slate-300">
                   الترميز المتقدم <span class="en">Encoding</span>
@@ -362,9 +368,9 @@
                     <div class="seg" data-seg="quality_preset"><button data-v="max">أعلى جودة</button><button data-v="balanced">متوسط</button><button data-v="fast">سريع</button></div></div>
                   <div class="field"><label>AAC</label>
                     <div class="seg" data-seg="audio_bitrate"><button data-v="192">192k</button><button data-v="256">256k</button><button data-v="320">320k</button></div></div>
-                  <label class="toggle"><input type="checkbox" data-s="hdr_tonemap" /><span class="sw"></span>تحويل HDR إلى SDR</label>
+                  <label class="toggle"><input type="checkbox" data-s="hdr_tonemap" /><span class="sw"></span>تحويل <bdi dir="ltr">HDR</bdi> إلى <bdi dir="ltr">SDR</bdi></label>
                   <label class="toggle"><input type="checkbox" data-s="audio_normalize" /><span class="sw"></span>توحيد مستوى الصوت <span class="en">-14 LUFS</span></label>
-                  <label class="toggle"><input type="checkbox" data-s="strip_metadata" /><span class="sw"></span>حذف الـ Metadata</label>
+                  <label class="toggle"><input type="checkbox" data-s="strip_metadata" /><span class="sw"></span>حذف الـ <bdi dir="ltr">Metadata</bdi></label>
                   <div id="encWarn" class="hidden space-y-1.5 border-s-2 border-amber-300/50 ps-3 text-xs leading-relaxed text-slate-300"></div>
                 </div>
               </details></div>
@@ -386,8 +392,8 @@
               </div><div class="field" data-show="fps=30|60|120">
                 <label>توليد الفريمات <span class="en">Interpolation</span></label>
                 <div class="seg" data-seg="interpolation">
-                  <button data-v="mci">MCI ناعم</button>
-                  <button data-v="blend">Blend سريع</button>
+                  <button data-v="mci"><bdi dir="ltr">MCI</bdi> ناعم</button>
+                  <button data-v="blend"><bdi dir="ltr">Blend</bdi> سريع</button>
                   <button data-v="none">بدون</button>
                 </div>
               </div><div class="field"><span class="label mt-3 block">سِلك <span class="en">Silk</span> · يرسم فريمات وسطية للحركة السريعة</span>
@@ -413,9 +419,9 @@
                 <label>الإضاءة الوسطى <output data-o="gamma"></output></label>
                 <input type="range" min="0.6" max="1.6" step="0.02" data-s="gamma" class="range" />
               </div><div class="field">
-                <label>فلتر ألوان (LUT)</label>
+                <label>فلتر ألوان (<bdi dir="ltr">LUT</bdi>)</label>
                 <div class="flex items-center gap-2">
-                  <button type="button" class="btn btn-sm" id="lutPick">اختر ملف LUT</button>
+                  <button type="button" class="btn btn-sm" id="lutPick">اختر ملف <bdi dir="ltr">LUT</bdi></button>
                   <span id="lutName" class="hint truncate">بدون</span>
                   <button type="button" class="btn btn-sm hidden" id="lutClear" aria-label="شيل الـLUT"><svg class="ico"><use href="#i-x"/></svg></button>
                 </div>
@@ -438,8 +444,8 @@
                 <button type="button" data-fx="upscale"><i><svg class="h-[18px] w-[18px]"><use href="#i-maximize"/></svg></i><b>تعزيز الدقة والوضوح</b><span>رفع الدقة مع تحسين الحدة</span></button>
                 <button type="button" data-fx="sharpen"><i><svg class="h-[18px] w-[18px]"><use href="#i-focus"/></svg></i><b>حدة متوازنة</b><span>تحسين حواف الصورة</span></button>
                 <button type="button" data-fx="denoise"><i><svg class="h-[18px] w-[18px]"><use href="#i-eraser"/></svg></i><b>تنظيف التشويش</b><span>إزالة الحبيبات والضوضاء</span></button>
-                <button type="button" data-fx="smooth"><i><svg class="h-[18px] w-[18px]"><use href="#i-film"/></svg></i><b>انسيابية الحركة (60 فريم)</b><span>تنعيم الحركة وتثبيت الفريمات</span></button>
-                <button type="button" data-fx="grade"><i><svg class="h-[18px] w-[18px]"><use href="#i-palette"/></svg></i><b>ضبط الألوان الطبيعي</b><span>توازن الألوان وتحويل HDR</span></button>
+                <button type="button" data-fx="smooth"><i><svg class="h-[18px] w-[18px]"><use href="#i-film"/></svg></i><b>انسيابية الحركة (<bdi dir="ltr">60</bdi> فريم)</b><span>تنعيم الحركة وتثبيت الفريمات</span></button>
+                <button type="button" data-fx="grade"><i><svg class="h-[18px] w-[18px]"><use href="#i-palette"/></svg></i><b>ضبط الألوان الطبيعي</b><span>توازن الألوان وتحويل <bdi dir="ltr">HDR</bdi></span></button>
                 <button type="button" data-fx="all"><i><svg class="h-[18px] w-[18px]"><use href="#i-layers"/></svg></i><b>كلها معاً</b><span>تشغيل جميع التحسينات</span></button>
               </div>
               <p class="hint mt-1">ضغطة تشغّل، وضغطة ثانية تطفي. التفاصيل الدقيقة في الأسفل.</p>
@@ -458,12 +464,12 @@
                   <button data-v="quality">بريزم ألترا</button>
                 </div>
                 
-                <p class="hint mt-1">يعملان على كرت الشاشة (NVIDIA أو AMD أو Intel) ويعيدان بناء كل فريم، لذلك يأخذان وقتاً أطول. بريزم ألترا قد يحتاج دقائق لكل عشر ثوانٍ، فاحفظه للمقاطع القصيرة.</p>
+                <p class="hint mt-1">يعملان على كرت الشاشة (<bdi dir="ltr">NVIDIA</bdi> أو <bdi dir="ltr">AMD</bdi> أو <bdi dir="ltr">Intel</bdi>) ويعيدان بناء كل فريم، لذلك يأخذان وقتاً أطول. بريزم ألترا قد يحتاج دقائق لكل عشر ثوانٍ، فاحفظه للمقاطع القصيرة.</p>
               </div>
             </div><div class="field">
                 <label>مانع التشويش <output data-o="denoise_level"></output></label>
                 <input type="range" min="0" max="100" step="5" data-s="denoise_level" class="range" />
-                <p class="hint">0 = إيقاف · 25 خفيف · 50 متوسط · 80+ قوي</p>
+                <p class="hint"><bdi dir="ltr">0</bdi> = إيقاف · <bdi dir="ltr">25</bdi> خفيف · <bdi dir="ltr">50</bdi> متوسط · <bdi dir="ltr">80</bdi>+ قوي</p>
               </div><div class="field">
                 <label class="toggle mb-2"><input type="checkbox" data-s="smart_sharpen" /><span class="sw"></span>حدة متوازنة ذكية</label>
                 <label>مستوى الحدة <output data-o="sharpen"></output></label>
@@ -497,8 +503,8 @@
                 <span class="ms-auto text-[11px] text-slate-500">Chrome / Edge</span>
               </summary>
               <div class="border-t border-white/10 px-4 pb-4 pt-3 text-xs text-slate-300 space-y-2">
-                <p>إضافة تفعّل Upload HD تلقائياً وتعرض شارة سَطر ستوديو على صفحة رفع تيك توك.</p>
-                <a class="btn btn-sm btn-gold inline-block" href="/api/ext-download" download="satr-chrome-extension.zip">تحميل الإضافة (ZIP)</a>
+                <p>إضافة تفعّل <bdi dir="ltr">Upload HD</bdi> تلقائياً وتعرض شارة سَطر ستوديو على صفحة رفع تيك توك.</p>
+                <a class="btn btn-sm btn-gold inline-block" href="/api/ext-download" download="satr-chrome-extension.zip">تحميل الإضافة (<bdi dir="ltr">ZIP</bdi>)</a>
                 <button class="btn btn-sm" data-ext-guide="1">خطوات التثبيت</button>
               </div>
             </details></div>
@@ -540,7 +546,7 @@
                   </div>
                 </div>
                 <label class="toggle mt-2"><input type="checkbox" id="audioReverb" /><span class="sw"></span>
-                  <span>صدى خفيف (Reverb)</span></label>
+                  <span>صدى خفيف (<bdi dir="ltr">Reverb</bdi>)</span></label>
                 <button type="button" class="btn btn-gold btn-sm mt-2 w-full" id="btnAudioProcess" disabled>معالجة وتصدير</button>
                 <div id="audioResult" class="mt-2 hidden">
                   <a id="audioDownload" class="btn btn-sm" download>تحميل الملف المعالج</a>
@@ -570,7 +576,7 @@
       <!-- quality checker (upgraded) -->
       <section class="card sp-check mt-6 p-5">
         <h3 class="text-white">فاحص الجودة والانتشار</h3>
-        <p class="hint mt-1">الصق رابط المقطع في تيك توك بعد النشر بـ 10 دقائق، ونعرض لك تقييماً شاملاً لجاهزية المقطع.</p>
+        <p class="hint mt-1">الصق رابط المقطع في تيك توك بعد النشر بـ <bdi dir="ltr">10</bdi> دقائق، ونعرض لك تقييماً شاملاً لجاهزية المقطع.</p>
         <div class="mt-3 flex gap-2"><input id="ttCheckUrl" class="input flex-1" dir="ltr" placeholder="https://www.tiktok.com/@user/video/..." /><button id="ttCheckBtn" class="btn btn-gold" type="button">افحص</button></div>
         <div id="ttCheckOut" class="mt-3 text-sm text-slate-200" dir="auto"></div>
       </section>
@@ -617,7 +623,7 @@
         <button type="button" data-v="publish">انشر فوراً</button>
       </div>
       <p class="hint mt-2">يفتح جوجل كروم على صفحة الرفع في تيك توك، يرفع الفيديو ويلصق الكابشن. في وضع المراجعة يوقف قبل زر النشر لين تضغطه بنفسك.</p>
-      <div class="sp-guide mt-3">لضمان بقاء الجودة 60fps: ارفع الملف مباشرة من المتصفح دون تعديله أو نقله للجوال، وتأكد من تفعيل خيار (رفع بجودة عالية / Upload HD) في صفحة النشر، ثم انتظر 5 إلى 10 دقائق بعد النشر لاكتمال معالجة السيرفر.</div>
+      <div class="sp-guide mt-3">لضمان بقاء الجودة <bdi dir="ltr">60fps</bdi>: ارفع الملف مباشرة من المتصفح دون تعديله أو نقله للجوال، وتأكد من تفعيل خيار (رفع بجودة عالية / <bdi dir="ltr">Upload HD</bdi>) في صفحة النشر، ثم انتظر <bdi dir="ltr">5</bdi> إلى <bdi dir="ltr">10</bdi> دقائق بعد النشر لاكتمال معالجة السيرفر.</div>
       <button id="postBtn" class="btn-cta mt-4 w-full" type="submit"><svg class="ico"><use href="#i-tiktok"/></svg>ابدأ النشر</button>
     </form>
   </div>
@@ -641,7 +647,7 @@
             <button id="ttUnlink" class="btn btn-sm btn-danger hidden">فصل</button>
           </div>
         </div>
-        <p class="hint">يفتح نافذة Edge أو Chrome لتسجيل الدخول مرة واحدة، وتُحفظ الجلسة في مجلد <span class="code">tiktok_session</span> بجانب البرنامج. النشر يتم من حسابك بنفس طريقة رفعك اليدوي. شروط تيك توك لا تسمح بالأتمتة غير الرسمية، فاستخدمها على مسؤوليتك.</p>
+        <p class="hint">يفتح نافذة <bdi dir="ltr">Edge</bdi> أو <bdi dir="ltr">Chrome</bdi> لتسجيل الدخول مرة واحدة، وتُحفظ الجلسة في مجلد <span class="code">tiktok_session</span> بجانب البرنامج. النشر يتم من حسابك بنفس طريقة رفعك اليدوي. شروط تيك توك لا تسمح بالأتمتة غير الرسمية، فاستخدمها على مسؤوليتك.</p>
       </section>
 
       <section class="lg-flat mt-4 p-4">
