@@ -11,8 +11,9 @@
   <script src="/static/stagger.js"></script>
   <script src="/static/intro.js" data-auto="always" data-logo="/static/logo.svg" data-greet="أهلاً فيك في سَطر ستوديو" data-sub="نسخة الويندوز · معالجة بكرت الشاشة"></script>
   <link rel="stylesheet" href="/static/app.css" />
+  <link rel="stylesheet" href="/static/studio.css" />
 </head>
-<body class="min-h-screen">
+<body class="min-h-screen studio-pc">
   <div class="orbs" aria-hidden="true"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div></div>
 
   <svg width="0" height="0" class="absolute" aria-hidden="true">
@@ -132,6 +133,7 @@
       <div class="lg lg-sm mx-auto flex max-w-[1480px] flex-wrap items-center gap-3 px-4 py-2.5">
         <img src="/static/logo.svg" alt="" class="h-8 w-8" />
         <span class="app-name text-sm font-medium text-white">سَطر · Satr Studio</span>
+        <div id="stBanner" class="st-banner hidden" role="status"></div>
         <div id="sysBadges" class="ms-auto flex flex-wrap items-center gap-2"></div>
         <div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div>
         <span id="licChip" class="chip chip-ok hidden"></span>
@@ -164,7 +166,7 @@
         <button type="button" class="sp-btn" data-smart="real"><b>تصوير واقعي وآيفون</b><small>Real / iPhone · حدة 0.4 · HDR تلقائي</small></button>
         <button type="button" class="sp-btn" data-smart="smooth"><b>تنعيم 30 إلى 60 فريم</b><small>Smooth 60fps Boost · توليد فريمات</small></button>
       </nav>
-      <section class="min-w-0 space-y-5 lg:col-span-8">
+      <section class="st-col-stage min-w-0 space-y-5 lg:col-span-7">
         <label id="dropzone" for="fileInput" class="dropzone lg">
           <input id="fileInput" type="file" accept="video/*,image/*,.mkv,.mts,.m2ts,.ts,.webp,.tif,.tiff" multiple class="hidden" />
           <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-white" style="box-shadow:var(--glass-hi)">
@@ -181,6 +183,25 @@
           <span class="hint !mt-0">الصور تمر بنفس الأدوات وتحتفظ بمقاسها الأصلي.</span>
         </div>
 
+
+        <!-- studio stage: 9:16 live frame + telemetry -->
+        <div class="st-stage" id="stStage">
+          <div class="st-frame">
+            <div class="cmp st-cmp" data-cmp id="stCmp">
+              <img src="/static/showcase/game_after.jpg" alt="بعد المعالجة" draggable="false" />
+              <img src="/static/showcase/game_before.jpg" alt="قبل المعالجة" class="top" draggable="false" />
+              <span class="tag left-3">قبل</span><span class="tag right-3">بعد · سَطر</span>
+              <div class="handle"><div class="knob"><svg class="h-4 w-4"><use href="#i-arrows"/></svg></div></div>
+            </div>
+            <p class="st-frame-note" id="stFrameNote">معاينة توضيحية. أضف مقطعك لتظهر معاينته الحية هنا.</p>
+          </div>
+          <div class="st-telemetry" id="stTelemetry" aria-live="polite">
+            <div><span>الدقة</span><b id="tmRes" dir="ltr">—</b></div>
+            <div><span>الفريمات</span><b id="tmFps" dir="ltr">—</b></div>
+            <div><span>البتريت المتوقع</span><b id="tmRate" dir="ltr">—</b></div>
+            <div class="st-tm-score"><span>حفظ الجودة</span><b id="tmKeep" dir="ltr">—</b><i><em id="tmKeepBar"></em></i></div>
+          </div>
+        </div>
         <!-- live preview -->
         <div data-st id="previewPanel" class="lg hidden overflow-hidden">
           <div class="panel-head">
@@ -255,128 +276,68 @@
         </section>
       </section>
 
-      <aside class="min-w-0 lg:col-span-4">
-        <div class="space-y-5 lg:sticky lg:top-24">
-          <!-- color looks -->
-          <div class="lg p-5">
-            <h2 class="h-title mb-3.5">قوالب الألوان</h2>
-            <div id="lookList" class="grid grid-cols-2 gap-2.5"></div>
+      <aside class="st-col-controls min-w-0 lg:col-span-5">
+        <div class="st-controls space-y-4">
+          <div class="st-topbar">
+            <svg class="st-logo" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="11" fill="none" stroke="#D4AF37" stroke-width="1.5"/><path d="M11 15h18M11 20h12M11 25h18" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg>
+            <div class="min-w-0">
+              <span class="st-brand">سَطر ستوديو</span>
+              <span class="st-player" id="stPlayer">لاعب سَطر</span>
+            </div>
+            <span class="st-license" id="stLicense">ترخيص</span>
           </div>
-
-          <!-- tuning -->
-          <div class="lg p-5">
-            <h2 class="h-title mb-4">الضبط</h2>
-            <div class="ai-box">
-              <button type="button" class="btn-cta w-full" id="btnAuto"><svg class="ico"><use href="#i-sliders"/></svg>اضبطها على مقطعي</button>
-              <p class="hint mt-1">نقرأ التشويش والإضاءة والألوان والفريمات في مقطعك، ونختار الإعدادات المناسبة له.</p>
-              <ul id="autoNotes" class="ai-notes hidden"></ul>
-            </div>
-            <div class="field">
-              <label>تحسينات سريعة <span class="en">Quick fixes</span></label>
-              <div class="quick-fx" id="quickFx">
-                <button type="button" data-fx="upscale"><i><svg class="h-[18px] w-[18px]"><use href="#i-maximize"/></svg></i><b>تعزيز الدقة والوضوح</b><span>رفع الدقة مع تحسين الحدة</span></button>
-                <button type="button" data-fx="sharpen"><i><svg class="h-[18px] w-[18px]"><use href="#i-focus"/></svg></i><b>حدة متوازنة</b><span>تحسين حواف الصورة</span></button>
-                <button type="button" data-fx="denoise"><i><svg class="h-[18px] w-[18px]"><use href="#i-eraser"/></svg></i><b>تنظيف التشويش</b><span>إزالة الحبيبات والضوضاء</span></button>
-                <button type="button" data-fx="smooth"><i><svg class="h-[18px] w-[18px]"><use href="#i-film"/></svg></i><b>انسيابية الحركة (60 فريم)</b><span>تنعيم الحركة وتثبيت الفريمات</span></button>
-                <button type="button" data-fx="grade"><i><svg class="h-[18px] w-[18px]"><use href="#i-palette"/></svg></i><b>ضبط الألوان الطبيعي</b><span>توازن الألوان وتحويل HDR</span></button>
-                <button type="button" data-fx="all"><i><svg class="h-[18px] w-[18px]"><use href="#i-layers"/></svg></i><b>كلها معاً</b><span>تشغيل جميع التحسينات</span></button>
-              </div>
-              <p class="hint mt-1">ضغطة تشغّل، وضغطة ثانية تطفي. التفاصيل الدقيقة في الأسفل.</p>
-            </div>
-            <div class="field ai-model">
-              <label>محركات سَطر <span class="en">Prism · Silk</span></label>
-              <div id="aiInstall" class="hidden">
-                <button type="button" class="btn btn-sm w-full" id="btnAiInstall"><svg class="ico"><use href="#i-download"/></svg>نزّل محركات بريزم وسِلك (58MB، مرة واحدة)</button>
-                <p class="hint mt-1">أو اخترهما مباشرة، وتنزل المحركات مع أول معالجة.</p>
-                <p class="hint mt-1" id="aiInstallState"></p>
-              </div>
-              <div id="aiControls">
-                <span class="label">بريزم <span class="en">Prism</span> · يعيد بناء التفاصيل الدقيقة</span>
-                <div class="seg" data-seg="ai_upscale">
+          <div class="st-tier" role="radiogroup" aria-label="مستوى المعالجة" id="stTier">
+            <button type="button" role="radio" data-tier="fast"><b>سريع</b><small>تصدير خلال ثوانٍ</small></button>
+            <button type="button" role="radio" data-tier="balanced"><b>متوازن</b><small>الأنسب لأغلب المقاطع</small></button>
+            <button type="button" role="radio" data-tier="max"><b>أقصى جودة</b><small>كل المحركات تعمل</small></button>
+          </div>
+          <article class="st-card" id="cardShield" data-card="cardShield">
+            <header class="st-card-head">
+              <span class="st-ico"><svg class="ico"><use href="#i-layers"/></svg></span>
+              <h2>درع الجودة<span class="en">Quality Shield</span></h2>
+              <span class="st-state" aria-hidden="true"></span>
+            </header>
+            <div class="st-card-body space-y-4"><div class="field">
+                <label class="text-base font-semibold text-white">حماية الجودة الذكية</label>
+                <div class="seg" data-seg="container_boost">
                   <button data-v="off">بدون</button>
-                  <button data-v="fast">بريزم</button>
-                  <button data-v="quality">بريزم ألترا</button>
+                  <button data-v="auto">تلقائي ذكي</button>
                 </div>
-                <span class="label mt-3 block">سِلك <span class="en">Silk</span> · يرسم فريمات وسطية للحركة السريعة</span>
-                <div class="seg" data-seg="silk">
-                  <button data-v="off">بدون</button>
-                  <button data-v="silk">سِلك</button>
-                  <button data-v="ultra">سِلك ألترا</button>
+                <p class="hint mt-1">يفحص الفيديو تلقائياً ويختار أقوى محرك حماية مناسب.</p>
+              </div><details class="group rounded-[16px] border border-white/10 bg-black/15">
+                <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-xs text-slate-300">
+                  اختيار يدوي للمحترفين
+                  <span class="ms-auto text-[11px] text-slate-500" id="engineLabel"></span>
+                </summary>
+                <div class="border-t border-white/10 px-4 pb-3 pt-3 space-y-2">
+                  <div class="seg" data-seg="container_boost">
+                    <button data-v="auto">تلقائي ذكي</button>
+                    <button data-v="obx">OBX Stealth</button>
+                    <button data-v="max">Max</button>
+                    <button data-v="safe">Safe</button>
+                  </div>
+                  <p class="hint"><b>OBX Stealth</b>: تحويل moov الأصلي إلى free وبناء moov جديد مع مسار صامت -- الأقوى.<br><b>Max</b>: تعديل mvhd + mdhd وإضافة ذرة free بحجم 64KB.<br><b>Safe</b>: تعديل ترويسة الفيلم فقط -- توافق آيفون وكاب كات.</p>
                 </div>
-                <p class="hint mt-1">يعملان على كرت الشاشة (NVIDIA أو AMD أو Intel) ويعيدان بناء كل فريم، لذلك يأخذان وقتاً أطول. بريزم ألترا قد يحتاج دقائق لكل عشر ثوانٍ، فاحفظه للمقاطع القصيرة.</p>
-              </div>
-            </div>
-            <div class="space-y-4">
-              <div class="field">
-                <label>الدقة <span class="en">Resolution</span></label>
-                <div class="seg" data-seg="res">
-                  <button data-v="1080x1920">1080p</button>
-                  <button data-v="1440x2560">2K</button>
-                  <button data-v="2160x3840">4K</button>
-                </div>
-              </div>
-              <div class="field">
-                <label>الفريمات <span class="en">FPS</span></label>
-                <div class="seg" data-seg="fps">
-                  <button data-v="0">الأصلي</button>
-                  <button data-v="30">30</button>
-                  <button data-v="60">60</button>
-                  <button data-v="120">120</button>
-                </div>
-              </div>
-              <div class="field" data-show="fps=30|60|120">
-                <label>توليد الفريمات <span class="en">Interpolation</span></label>
-                <div class="seg" data-seg="interpolation">
-                  <button data-v="mci">MCI ناعم</button>
-                  <button data-v="blend">Blend سريع</button>
-                  <button data-v="none">بدون</button>
-                </div>
-              </div>
-              <div class="field">
-                <label>مانع التشويش <output data-o="denoise_level"></output></label>
-                <input type="range" min="0" max="100" step="5" data-s="denoise_level" class="range" />
-                <p class="hint">0 = إيقاف · 25 خفيف · 50 متوسط · 80+ قوي</p>
-              </div>
-              <div class="field">
-                <label class="toggle mb-2"><input type="checkbox" data-s="smart_sharpen" /><span class="sw"></span>حدة متوازنة ذكية</label>
-                <label>مستوى الحدة <output data-o="sharpen"></output></label>
-                <input type="range" min="0" max="1.5" step="0.05" data-s="sharpen" class="range" />
-              </div>
-              <div class="field">
-                <label>حرارة الألوان <output data-o="warmth"></output></label>
-                <input type="range" min="-0.5" max="0.5" step="0.02" data-s="warmth" class="range" />
-              </div>
-              <div class="field">
-                <label>الإضاءة الوسطى <output data-o="gamma"></output></label>
-                <input type="range" min="0.6" max="1.6" step="0.02" data-s="gamma" class="range" />
-              </div>
-              <div class="field">
-                <label>حيوية الألوان <output data-o="vibrance"></output></label>
-                <input type="range" min="-1" max="1.5" step="0.05" data-s="vibrance" class="range" />
-              </div>
-              <div class="field">
-                <label>فلتر ألوان (LUT)</label>
-                <div class="flex items-center gap-2">
-                  <button type="button" class="btn btn-sm" id="lutPick">اختر ملف LUT</button>
-                  <span id="lutName" class="hint truncate">بدون</span>
-                  <button type="button" class="btn btn-sm hidden" id="lutClear" aria-label="شيل الـLUT"><svg class="ico"><use href="#i-x"/></svg></button>
-                </div>
-                <input type="file" id="lutInput" accept=".cube" class="hidden" />
-              </div>
-              <div class="field">
-                <label>محرك التصدير <span class="en">TikTok Safe-Pass 1080p</span></label>
-                <p class="hint">كل مقطع يطلع 1080×1920 بنسبته الأصلية · 60 فريم ثابت · H.264 High@4.2 · CRF 18 بحد 13Mbps (أو NVENC إذا عندك كرت NVIDIA) · ألوان BT.709 · صوت AAC 192k. المقاطع تحت 50 فريم تنعّم تلقائياً، وألوان HDR تنضبط تلقائياً.</p>
-              </div>
-              <div class="field">
+              </details><label class="toggle"><input type="checkbox" data-s="quick_boost" /><span class="sw"></span>
+                <span>التجهيز الفوري السريع (بدون إعادة ترميز)</span></label>
+              <p class="hint mt-1">يعدّل الترويسة فقط في ثانية واحدة، لمن يملك مقطعاً جاهزاً ويريد حمايته.</p><div class="field">
                 <label>دقة الإخراج <span class="en">Output</span></label>
                 <div class="seg" data-seg="out_res">
                   <button data-v="1080">سَطر 1080p (الوضع القياسي الآمن)</button>
                   <button data-v="2160">سَطر 4K (ترقية ذكية 2160x3840)</button>
                 </div>
                 <p class="hint">4K يرفع الدقة بـ Lanczos مع حدة إضافية وبت ريت 18M. تيك توك يعرض أغلب المقاطع بدقة 1080p، فالقياسي هو الأضمن.</p>
-              </div>
-
-              <details class="group rounded-[20px] border border-white/10 bg-black/15">
+              </div><div class="field">
+                <label>الدقة <span class="en">Resolution</span></label>
+                <div class="seg" data-seg="res">
+                  <button data-v="1080x1920">1080p</button>
+                  <button data-v="1440x2560">2K</button>
+                  <button data-v="2160x3840">4K</button>
+                </div>
+              </div><div class="field">
+                <label>محرك التصدير <span class="en">TikTok Safe-Pass 1080p</span></label>
+                <p class="hint">كل مقطع يطلع 1080×1920 بنسبته الأصلية · 60 فريم ثابت · H.264 High@4.2 · CRF 18 بحد 13Mbps (أو NVENC إذا عندك كرت NVIDIA) · ألوان BT.709 · صوت AAC 192k. المقاطع تحت 50 فريم تنعّم تلقائياً، وألوان HDR تنضبط تلقائياً.</p>
+              </div><details class="group rounded-[20px] border border-white/10 bg-black/15">
                 <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-xs text-slate-300">
                   الترميز المتقدم <span class="en">Encoding</span>
                   <span id="encSummary" class="ms-auto font-mono text-[11px] text-slate-400" dir="ltr"></span>
@@ -406,45 +367,112 @@
                   <label class="toggle"><input type="checkbox" data-s="strip_metadata" /><span class="sw"></span>حذف الـ Metadata</label>
                   <div id="encWarn" class="hidden space-y-1.5 border-s-2 border-amber-300/50 ps-3 text-xs leading-relaxed text-slate-300"></div>
                 </div>
-              </details>
-            </div>
-          </div>
-
-          <!-- export -->
-          <div class="lg p-5">
-            <h2 class="h-title mb-4">التصدير والحماية</h2>
-            <div class="space-y-3">
-              <div class="field">
-                <label class="text-base font-semibold text-white">حماية الجودة الذكية</label>
-                <div class="seg" data-seg="container_boost">
+              </details></div>
+          </article>
+          <article class="st-card" id="cardMotion" data-card="cardMotion">
+            <header class="st-card-head">
+              <span class="st-ico"><svg class="ico"><use href="#i-film"/></svg></span>
+              <h2>نعومة الفريمات<span class="en">Frame Smoothness</span></h2>
+              <span class="st-state" aria-hidden="true"></span>
+            </header>
+            <div class="st-card-body space-y-4"><div class="field">
+                <label>الفريمات <span class="en">FPS</span></label>
+                <div class="seg" data-seg="fps">
+                  <button data-v="0">الأصلي</button>
+                  <button data-v="30">30</button>
+                  <button data-v="60">60</button>
+                  <button data-v="120">120</button>
+                </div>
+              </div><div class="field" data-show="fps=30|60|120">
+                <label>توليد الفريمات <span class="en">Interpolation</span></label>
+                <div class="seg" data-seg="interpolation">
+                  <button data-v="mci">MCI ناعم</button>
+                  <button data-v="blend">Blend سريع</button>
+                  <button data-v="none">بدون</button>
+                </div>
+              </div><div class="field"><span class="label mt-3 block">سِلك <span class="en">Silk</span> · يرسم فريمات وسطية للحركة السريعة</span>
+                <div class="seg" data-seg="silk">
                   <button data-v="off">بدون</button>
-                  <button data-v="auto">تلقائي ذكي</button>
+                  <button data-v="silk">سِلك</button>
+                  <button data-v="ultra">سِلك ألترا</button>
+                </div></div></div>
+          </article>
+          <article class="st-card" id="cardColor" data-card="cardColor">
+            <header class="st-card-head">
+              <span class="st-ico"><svg class="ico"><use href="#i-palette"/></svg></span>
+              <h2>التلوين ووصفات الألعاب<span class="en">Color + 10 Game Recipes</span></h2>
+              <span class="st-state" aria-hidden="true"></span>
+            </header>
+            <div class="st-card-body space-y-4"><div class="field"><label>وصفات الألعاب العشر</label><div id="gameRecipes" class="st-recipes"></div></div><div class="field"><label>قوالب الألوان</label><div id="lookList" class="grid grid-cols-2 gap-2.5"></div></div><div class="field">
+                <label>حيوية الألوان <output data-o="vibrance"></output></label>
+                <input type="range" min="-1" max="1.5" step="0.05" data-s="vibrance" class="range" />
+              </div><div class="field">
+                <label>حرارة الألوان <output data-o="warmth"></output></label>
+                <input type="range" min="-0.5" max="0.5" step="0.02" data-s="warmth" class="range" />
+              </div><div class="field">
+                <label>الإضاءة الوسطى <output data-o="gamma"></output></label>
+                <input type="range" min="0.6" max="1.6" step="0.02" data-s="gamma" class="range" />
+              </div><div class="field">
+                <label>فلتر ألوان (LUT)</label>
+                <div class="flex items-center gap-2">
+                  <button type="button" class="btn btn-sm" id="lutPick">اختر ملف LUT</button>
+                  <span id="lutName" class="hint truncate">بدون</span>
+                  <button type="button" class="btn btn-sm hidden" id="lutClear" aria-label="شيل الـLUT"><svg class="ico"><use href="#i-x"/></svg></button>
                 </div>
-                <p class="hint mt-1">يفحص الفيديو تلقائياً ويختار أقوى محرك حماية مناسب.</p>
+                <input type="file" id="lutInput" accept=".cube" class="hidden" />
+              </div></div>
+          </article>
+          <article class="st-card" id="cardAI" data-card="cardAI">
+            <header class="st-card-head">
+              <span class="st-ico"><svg class="ico"><use href="#i-sliders"/></svg></span>
+              <h2>محرك الذكاء الاصطناعي<span class="en">AI Engine</span></h2>
+              <span class="st-state" aria-hidden="true"></span>
+            </header>
+            <div class="st-card-body space-y-4"><div class="ai-box">
+              <button type="button" class="btn-cta w-full" id="btnAuto"><svg class="ico"><use href="#i-sliders"/></svg>اضبطها على مقطعي</button>
+              <p class="hint mt-1">نقرأ التشويش والإضاءة والألوان والفريمات في مقطعك، ونختار الإعدادات المناسبة له.</p>
+              <ul id="autoNotes" class="ai-notes hidden"></ul>
+            </div><div class="field">
+              <label>تحسينات سريعة <span class="en">Quick fixes</span></label>
+              <div class="quick-fx" id="quickFx">
+                <button type="button" data-fx="upscale"><i><svg class="h-[18px] w-[18px]"><use href="#i-maximize"/></svg></i><b>تعزيز الدقة والوضوح</b><span>رفع الدقة مع تحسين الحدة</span></button>
+                <button type="button" data-fx="sharpen"><i><svg class="h-[18px] w-[18px]"><use href="#i-focus"/></svg></i><b>حدة متوازنة</b><span>تحسين حواف الصورة</span></button>
+                <button type="button" data-fx="denoise"><i><svg class="h-[18px] w-[18px]"><use href="#i-eraser"/></svg></i><b>تنظيف التشويش</b><span>إزالة الحبيبات والضوضاء</span></button>
+                <button type="button" data-fx="smooth"><i><svg class="h-[18px] w-[18px]"><use href="#i-film"/></svg></i><b>انسيابية الحركة (60 فريم)</b><span>تنعيم الحركة وتثبيت الفريمات</span></button>
+                <button type="button" data-fx="grade"><i><svg class="h-[18px] w-[18px]"><use href="#i-palette"/></svg></i><b>ضبط الألوان الطبيعي</b><span>توازن الألوان وتحويل HDR</span></button>
+                <button type="button" data-fx="all"><i><svg class="h-[18px] w-[18px]"><use href="#i-layers"/></svg></i><b>كلها معاً</b><span>تشغيل جميع التحسينات</span></button>
               </div>
-
-              <details class="group rounded-[16px] border border-white/10 bg-black/15">
-                <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-xs text-slate-300">
-                  اختيار يدوي للمحترفين
-                  <span class="ms-auto text-[11px] text-slate-500" id="engineLabel"></span>
-                </summary>
-                <div class="border-t border-white/10 px-4 pb-3 pt-3 space-y-2">
-                  <div class="seg" data-seg="container_boost">
-                    <button data-v="auto">تلقائي ذكي</button>
-                    <button data-v="obx">OBX Stealth</button>
-                    <button data-v="max">Max</button>
-                    <button data-v="safe">Safe</button>
-                  </div>
-                  <p class="hint"><b>OBX Stealth</b>: تحويل moov الأصلي إلى free وبناء moov جديد مع مسار صامت -- الأقوى.<br><b>Max</b>: تعديل mvhd + mdhd وإضافة ذرة free بحجم 64KB.<br><b>Safe</b>: تعديل ترويسة الفيلم فقط -- توافق آيفون وكاب كات.</p>
+              <p class="hint mt-1">ضغطة تشغّل، وضغطة ثانية تطفي. التفاصيل الدقيقة في الأسفل.</p>
+            </div><div class="field ai-model">
+              <label>محركات سَطر <span class="en">Prism · Silk</span></label>
+              <div id="aiInstall" class="hidden">
+                <button type="button" class="btn btn-sm w-full" id="btnAiInstall"><svg class="ico"><use href="#i-download"/></svg>نزّل محركات بريزم وسِلك (58MB، مرة واحدة)</button>
+                <p class="hint mt-1">أو اخترهما مباشرة، وتنزل المحركات مع أول معالجة.</p>
+                <p class="hint mt-1" id="aiInstallState"></p>
+              </div>
+              <div id="aiControls">
+                <span class="label">بريزم <span class="en">Prism</span> · يعيد بناء التفاصيل الدقيقة</span>
+                <div class="seg" data-seg="ai_upscale">
+                  <button data-v="off">بدون</button>
+                  <button data-v="fast">بريزم</button>
+                  <button data-v="quality">بريزم ألترا</button>
                 </div>
-              </details>
-
-              <label class="toggle"><input type="checkbox" data-s="quick_boost" /><span class="sw"></span>
-                <span>التجهيز الفوري السريع (بدون إعادة ترميز)</span></label>
-              <p class="hint mt-1">يعدّل الترويسة فقط في ثانية واحدة، لمن يملك مقطعاً جاهزاً ويريد حمايته.</p>
-            </div>
-
-            <div class="mt-4 space-y-3">
+                
+                <p class="hint mt-1">يعملان على كرت الشاشة (NVIDIA أو AMD أو Intel) ويعيدان بناء كل فريم، لذلك يأخذان وقتاً أطول. بريزم ألترا قد يحتاج دقائق لكل عشر ثوانٍ، فاحفظه للمقاطع القصيرة.</p>
+              </div>
+            </div><div class="field">
+                <label>مانع التشويش <output data-o="denoise_level"></output></label>
+                <input type="range" min="0" max="100" step="5" data-s="denoise_level" class="range" />
+                <p class="hint">0 = إيقاف · 25 خفيف · 50 متوسط · 80+ قوي</p>
+              </div><div class="field">
+                <label class="toggle mb-2"><input type="checkbox" data-s="smart_sharpen" /><span class="sw"></span>حدة متوازنة ذكية</label>
+                <label>مستوى الحدة <output data-o="sharpen"></output></label>
+                <input type="range" min="0" max="1.5" step="0.05" data-s="sharpen" class="range" />
+              </div></div>
+          </article>
+          <article class="st-card st-publish">
+            <header class="st-card-head"><span class="st-ico"><svg class="ico"><use href="#i-tiktok"/></svg></span><h2>النشر<span class="en">Publish</span></h2></header>
+            <div class="st-card-body"><div class="mt-4 space-y-3">
               <label class="toggle"><input type="checkbox" data-s="auto_post" /><span class="sw"></span>
                 <span>نشر تلقائي على تيك توك فور الانتهاء</span></label>
               <div id="postBox" class="mt-3 hidden space-y-3">
@@ -463,9 +491,7 @@
                   </div>
                 </div>
               </div>
-            </div>
-
-            <details class="group mt-4 rounded-[20px] border border-white/10 bg-black/15">
+            </div><details class="group mt-4 rounded-[20px] border border-white/10 bg-black/15">
               <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-xs text-slate-300">
                 إضافة المتصفح للرفع التلقائي
                 <span class="ms-auto text-[11px] text-slate-500">Chrome / Edge</span>
@@ -475,16 +501,23 @@
                 <a class="btn btn-sm btn-gold inline-block" href="/api/ext-download" download="satr-chrome-extension.zip">تحميل الإضافة (ZIP)</a>
                 <button class="btn btn-sm" data-ext-guide="1">خطوات التثبيت</button>
               </div>
-            </details>
-
-            <div class="mt-5 flex items-center justify-between text-xs text-slate-400">
+            </details></div>
+          </article>
+          <div class="st-dock">
+            <div class="flex items-center justify-between text-xs text-slate-400">
               <span id="curPresetName"></span><span id="curEncoder" class="font-mono" dir="ltr"></span>
             </div>
-            <button id="btnStart" class="btn-cta mt-3 w-full" disabled>
+            <button id="btnStart" class="btn-cta st-go mt-3 w-full" disabled>
               <svg class="ico"><use href="#i-play"/></svg><span id="btnStartLabel">ابدأ المعالجة</span>
             </button>
-            <p class="mt-3 truncate text-[11px] text-slate-500" dir="ltr" id="outDir"></p>
+            <div class="st-progress" id="stProgress" aria-hidden="true"><div class="st-progress-bar"><i id="stProgressFill"></i></div><span id="stProgressText">جاهز</span></div>
+            <p class="mt-2 truncate text-[11px] text-slate-500" dir="ltr" id="outDir"></p>
           </div>
+                    
+
+          
+
+          
 
           <!-- audio tools -->
           <div class="lg p-5">
@@ -637,5 +670,6 @@
   <div id="toasts" class="fixed bottom-5 left-5 z-[60] flex flex-col gap-2"></div>
   <script src="/static/mp4enhance.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/studio.js" defer></script>
 </body>
 </html>

@@ -275,6 +275,7 @@
     const chip = $("#licChip");
     chip.classList.remove("hidden");
     chip.innerHTML = `<span class="dot bg-emerald-300"></span>مفعّل${L.expires_at ? ` حتى <span dir="ltr">${L.expires_at.slice(0, 10)}</span>` : ""}`;
+    studioPing("license");
   }
 
   function bindActivation() {
@@ -412,6 +413,7 @@
 
   function syncForm() {
     const s = S.settings;
+    setTimeout(() => studioPing("settings"), 0);
     if (s.motion_blur && s.motion_blur !== "off" && s.motion_blur !== "on") s.motion_blur = "on"; // old saved levels
     s.tiktok_mode = "size"; // Safe-Pass is the only export engine
     $$("[data-s]").forEach((el) => {
@@ -598,7 +600,7 @@
       S.settings.lut_id = null;
     };
     $("#lutClear").addEventListener("click", () => { clearLut(); settingsChanged("lut_id"); });
-    $("#btnReset").addEventListener("click", () => {
+    $("#btnReset")?.addEventListener("click", () => {
       clearLut();
       S.settings.color_preset = "none";
       applyPreset(S.presets[0].id);
@@ -664,7 +666,11 @@
       ${v.fps && v.fps < 50 && S.settings.interpolation !== "none" ? `<span class="sp-badge">تنعيم تلقائي ${Math.round(v.fps)} إلى 60 فريم</span>` : ""}`;
   }
 
+  function studioPing(kind) {
+    try { window.dispatchEvent(new CustomEvent("satr:state", { detail: { kind } })); } catch { /* old webview */ }
+  }
   function settingsChanged(key) {
+    studioPing("settings");
     renderAll();
     renderSpecs();
     if (key !== "caption" && key !== "auto_post" && key !== "post_mode") schedulePreview();
@@ -873,6 +879,7 @@
     if (!f) return;
     S.previewId = id;
     $("#previewPanel").classList.remove("hidden");
+    studioPing("preview");
     $("#pvName").textContent = f.name;
     renderSpecs();
     $("#pvTime").value = 50;
@@ -884,6 +891,7 @@
   function closePreview() {
     S.previewId = null;
     $("#previewPanel").classList.add("hidden");
+    studioPing("preview");
   }
   function schedulePreview() {
     if (!S.previewId) return;
@@ -998,6 +1006,7 @@
   }
 
   function renderJobs() {
+    studioPing("jobs");
     const jobs = [...S.jobs.values()].sort((a, b) => b.created - a.created);
     $("#jobCount").textContent = jobs.length;
     $("#jobList").innerHTML = jobs.length ? jobs.map(jobHtml).join("") : `<div class="empty">لا توجد مهام</div>`;
@@ -1006,6 +1015,7 @@
   function updateJob(j) {
     const prev = S.jobs.get(j.id);
     S.jobs.set(j.id, j);
+    studioPing("jobs");
     const el = $(`[data-job="${j.id}"]`);
     if (el && prev) el.outerHTML = jobHtml(j);
     else renderJobs();
@@ -1606,6 +1616,9 @@
     }
     return new Blob([buf], { type: "audio/wav" });
   }
+
+  // read-only bridge for the studio layout (studio.js): state, the one setter, and the quality scores
+  window.SatrStudio = { S, setSetting, srcScore: (v) => srcScore(v), outScore: (o) => outScore(o || {}), get web() { return WEB_MODE; } };
 
   async function boot() {
     bindSpecular();

@@ -24,6 +24,7 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 
+from . import license_token
 from .config import CONFIG, user_data_dir
 
 try:
@@ -102,6 +103,7 @@ ERRORS_AR = {
     "rate_limited": "محاولات كثيرة. انتظر دقائق ثم حاول مرة أخرى",
     "offline": "تعذر الاتصال بسيرفر سَطر. تأكد من الإنترنت",
     "needs_online_check": "يحتاج البرنامج اتصال إنترنت للتحقق من الاشتراك",
+    "bad_token": "رد السيرفر غير موقّع أو تم التلاعب به. تأكد من اتصالك ثم أعد المحاولة",
     "tier_mobile": "هذا كود باقة الجوال، يشتغل في استوديو الجوال فقط. تطبيق الويندوز ضمن باقة الكمبيوتر أو الباقة الشاملة",
 }
 LOCKING = {"invalid_key", "suspended", "expired", "trial_used", "device_reset", "bad_device", "tier_mobile"}
@@ -193,9 +195,15 @@ class LicenseManager:
             }
 
     def _store(self, key: str, res: dict) -> None:
+        """Only a server answer carrying a valid signed token is trusted; its signed claims win over the JSON."""
+        try:
+            claims = license_token.verify(str(res.get("token") or ""), key, HWID)
+        except ValueError:
+            raise LicenseError("bad_token", 0) from None
         with self.lock:
-            self.state = {"key": key, "customer": res.get("customer", ""), "plan": res.get("plan"),
-                          "expires_at": res.get("expires_at"), "max_devices": res.get("max_devices"),
+            self.state = {"key": key, "customer": res.get("customer", ""), "plan": claims.get("plan"),
+                          "tier": claims.get("tier"), "expires_at": claims.get("lic_exp"),
+                          "max_devices": claims.get("max_devices"), "token": res["token"],
                           "last_online": time.time()}
             self.reason = ""
             _save(self.state)

@@ -300,6 +300,13 @@ def app_info():
             "license": licenses.status()}
 
 
+@app.get("/api/status-banner")
+async def status_banner():
+    """The system status line the admin turns on from the panel (empty when off)."""
+    info = await run_in_threadpool(licenses.fetch_info) or {}
+    return {"text": str(info.get("status_banner") or "")[:200]}
+
+
 # --------------------------------------------------------------------- update
 @app.get("/api/update")
 async def update_check():
