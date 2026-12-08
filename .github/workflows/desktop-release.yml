@@ -34,8 +34,34 @@ jobs:
           npm ci --onnxruntime-node-install=skip
           npm test
 
+  web-and-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: mp4-patcher build
+        working-directory: packages/mp4-patcher
+        run: |
+          npm ci
+          npm run build
+      - name: Chrome extension (radar tests + pack)
+        working-directory: satr-chrome-extension
+        run: |
+          npm ci
+          npm test
+          npm run pack
+      - name: Web / iOS PWA (build + tests)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npm test
+
   build:
-    needs: test
+    needs: [test, web-and-extension]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5

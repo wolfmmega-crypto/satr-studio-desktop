@@ -8,7 +8,7 @@ const { pathToFileURL } = require("node:url");
 const ff = require("./ffmpeg.js");
 const { RECIPES, buildCube } = require("./grading.js");
 const { LicenseManager, dataDir } = require("./license.js");
-const { PRESETS, processVideo, reportHtml } = require("./processor.js");
+const { PRESETS, usesRife, processVideo, reportHtml } = require("./processor.js");
 
 const SETTINGS_FILE = () => path.join(dataDir(), "desktop-settings.json");
 const MEDIA_SCHEME = "satr-media";
@@ -41,6 +41,7 @@ function modelPaths() {
   };
   return {
     esrgan: pick(["realesrgan-x2plus-fp16.onnx", "realesrgan-x2plus.onnx"]),
+    esrganAnime: pick(["realesr-animevideov3-x2-fp16.onnx", "realesr-animevideov3-x2.onnx"]),
     rife: pick(["rife-v4.26.onnx", "rife.onnx"]),
     searched: dirs,
   };
@@ -99,7 +100,8 @@ function registerIpc() {
       presets: PRESETS,
       recipes: Object.fromEntries(Object.entries(RECIPES).map(([k, v]) => [k, v.label])),
       gpu: { nvenc: ff.hasNvenc(), platform: process.platform },
-      models: { esrgan: !!models.esrgan, rife: !!models.rife, folder: path.join(dataDir(), "models") },
+      caps: { target: "desktop", rife: true, upscale: "ai" },
+      models: { esrgan: !!models.esrgan, esrganAnime: !!models.esrganAnime, rife: !!models.rife, folder: path.join(dataDir(), "models") },
     };
   });
 
@@ -143,7 +145,7 @@ function registerIpc() {
   });
 
   ipcMain.handle("cube:save", async (_e, { recipe, strength }) => {
-    if (!RECIPES[recipe]) throw new Error("وصفة غير معروفة");
+    if (recipe !== "satr" && !RECIPES[recipe]) throw new Error("وصفة غير معروفة");
     const r = await dialog.showSaveDialog(win, { title: "حفظ ملف LUT", defaultPath: `Satr-${recipe}.cube`, filters: [{ name: "LUT", extensions: ["cube"] }] });
     if (r.canceled || !r.filePath) return null;
     fs.writeFileSync(r.filePath, buildCube(recipe, { strength }));
@@ -159,7 +161,7 @@ function registerIpc() {
     if (r.canceled || !r.filePath) return null;
     const models = modelPaths();
     if (cards.upscale.on && !models.esrgan) throw new Error(`نموذج Real-ESRGAN غير موجود. ضعه في: ${path.join(dataDir(), "models")}`);
-    if (cards.smooth.on && cards.smooth.mode === "rife" && !models.rife) throw new Error(`نموذج RIFE غير موجود. ضعه في: ${path.join(dataDir(), "models")}`);
+    if (usesRife(cards) && !models.rife) throw new Error(`نموذج RIFE غير موجود. ضعه في: ${path.join(dataDir(), "models")}`);
 
     const { Upscaler } = require("./ai/esrgan.js");
     const { Interpolator } = require("./ai/rife.js");

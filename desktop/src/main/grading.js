@@ -118,14 +118,14 @@ function applyRecipe(r, g, b, params, strength = 1) {
 
 /** Adobe/Resolve .cube text (red varies fastest), as read by FFmpeg's lut3d. */
 function buildCube(recipeId, { size = 33, strength = 1 } = {}) {
-  const recipe = RECIPES[recipeId];
-  if (!recipe) throw new Error(`unknown recipe '${recipeId}'`);
-  const lines = [`TITLE "Satr ${recipe.label}"`, `LUT_3D_SIZE ${size}`, "DOMAIN_MIN 0.0 0.0 0.0", "DOMAIN_MAX 1.0 1.0 1.0"];
+  const label = recipeId === "satr" ? "Cinematic" : RECIPES[recipeId]?.label;
+  if (!label) throw new Error(`unknown recipe '${recipeId}'`);
+  const lines = [`TITLE "Satr ${label}"`, `LUT_3D_SIZE ${size}`, "DOMAIN_MIN 0.0 0.0 0.0", "DOMAIN_MAX 1.0 1.0 1.0"];
   const n = size - 1;
   for (let bi = 0; bi < size; bi++) {
     for (let gi = 0; gi < size; gi++) {
       for (let ri = 0; ri < size; ri++) {
-        const [r, g, b] = applyRecipe(ri / n, gi / n, bi / n, recipe.params, strength);
+        const [r, g, b] = lookPixel(recipeId, ri / n, gi / n, bi / n, strength);
         lines.push(`${r.toFixed(6)} ${g.toFixed(6)} ${b.toFixed(6)}`);
       }
     }
@@ -133,15 +133,97 @@ function buildCube(recipeId, { size = 33, strength = 1 } = {}) {
   return lines.join("\n") + "\n";
 }
 
+/**
+ * GPU stand-in for SATR_CINEMATIC, used by the web / iOS engine where FFmpeg is not available.
+ * It reproduces the colour balance, master curve and eq stages; the per-frame `normalize` stage
+ * has no fixed-function equivalent and is left out, so the web look is close to, not identical with, the desktop one.
+ */
+const SATR_CURVE = [[0, 0.04], [0.35, 0.38], [0.7, 0.72], [1, 0.98]];
+
+/** Monotone cubic (Fritsch-Carlson) through the curve points, like FFmpeg's curves filter. */
+function curveAt(points, x) {
+  const n = points.length;
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const d = [];
+  for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
+  const m = [d[0]];
+  for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+  m.push(d[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[n - 1]) return ys[n - 1];
+  let i = 0;
+  while (x > xs[i + 1]) i++;
+  const hgt = xs[i + 1] - xs[i];
+  const t = (x - xs[i]) / hgt;
+  const t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * hgt * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * hgt * m[i + 1];
+}
+
+function satrPixel(r, g, b, strength = 1) {
+  const l0 = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const ws = Math.max(0, 1 - l0 * 3) ** 2, wh = Math.max(0, l0 * 3 - 2) ** 2, wm = Math.max(0, 1 - ws - wh);
+  let R = r + (-0.05 * ws + 0.01 * wm + 0.05 * wh) * 0.5;
+  let G = g + (0.02 * ws + 0.0 * wm + 0.02 * wh) * 0.5;
+  let B = b + (0.06 * ws - 0.02 * wm - 0.03 * wh) * 0.5;
+  R = curveAt(SATR_CURVE, clamp01(R));
+  G = curveAt(SATR_CURVE, clamp01(G));
+  B = curveAt(SATR_CURVE, clamp01(B));
+  R = (R - 0.5) * 1.08 + 0.5; G = (G - 0.5) * 1.08 + 0.5; B = (B - 0.5) * 1.08 + 0.5;
+  const l = 0.2126 * clamp01(R) + 0.7152 * clamp01(G) + 0.0722 * clamp01(B);
+  R = l + (R - l) * 1.05; G = l + (G - l) * 1.05; B = l + (B - l) * 1.05;
+  R = Math.pow(clamp01(R), 1 / 1.02); G = Math.pow(clamp01(G), 1 / 1.02); B = Math.pow(clamp01(B), 1 / 1.02);
+  const s = clamp01(strength);
+  return [clamp01(r + (R - r) * s), clamp01(g + (G - g) * s), clamp01(b + (B - b) * s)];
+}
+
+/** Any look ("satr" or a recipe id) as one RGB triple. */
+function lookPixel(id, r, g, b, strength = 1) {
+  if (id === "satr") return satrPixel(r, g, b, strength);
+  const recipe = RECIPES[id];
+  if (!recipe) throw new Error(`unknown recipe '${id}'`);
+  return applyRecipe(r, g, b, recipe.params, strength);
+}
+
+/** RGBA8 3D-LUT texels (red fastest) for WebGL2 TEXTURE_3D upload. */
+function lutRGBA(id, { size = 33, strength = 1 } = {}) {
+  const out = new Uint8Array(size * size * size * 4);
+  const n = size - 1;
+  let o = 0;
+  for (let bi = 0; bi < size; bi++)
+    for (let gi = 0; gi < size; gi++)
+      for (let ri = 0; ri < size; ri++) {
+        const [r, g, b] = lookPixel(id, ri / n, gi / n, bi / n, strength);
+        out[o++] = Math.round(r * 255);
+        out[o++] = Math.round(g * 255);
+        out[o++] = Math.round(b * 255);
+        out[o++] = 255;
+      }
+  return out;
+}
+
 /** FFmpeg-safe path for use inside a filter argument (Windows drive colons and backslashes escaped). */
 function filterPath(p) {
   return p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
 }
 
-/** The grading part of a -vf chain: Satr cinematic, a recipe LUT file, or nothing. */
+/**
+ * The grading part of a -vf chain: Satr cinematic, a recipe LUT file, or nothing.
+ * Satr below full strength is mixed back with the untouched frame through split + blend.
+ */
 function gradingFilter(grading, cubePath) {
   if (!grading || grading.mode === "off") return "";
-  if (grading.mode === "satr") return SATR_CINEMATIC;
+  if (grading.mode === "satr") {
+    const s = grading.strength ?? 1;
+    if (s >= 0.999) return SATR_CINEMATIC;
+    if (s <= 0.001) return "";
+    return `split=2[satr_src][satr_in];[satr_in]${SATR_CINEMATIC}[satr_look];[satr_look][satr_src]blend=all_mode=normal:all_opacity=${s.toFixed(3)}`;
+  }
   if (grading.mode === "recipe") {
     if (!cubePath) throw new Error("recipe grading needs a generated .cube file");
     return `lut3d=file='${filterPath(cubePath)}':interp=tetrahedral`;
@@ -149,4 +231,4 @@ function gradingFilter(grading, cubePath) {
   throw new Error(`unknown grading mode '${grading.mode}'`);
 }
 
-module.exports = { SATR_CINEMATIC, RECIPES, applyRecipe, buildCube, gradingFilter, filterPath };
+module.exports = { SATR_CINEMATIC, RECIPES, applyRecipe, satrPixel, curveAt, lookPixel, lutRGBA, buildCube, gradingFilter, filterPath };

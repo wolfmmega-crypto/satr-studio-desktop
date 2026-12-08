@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'" />
+  <meta name="theme-color" content="#0A0A0A" />
+  <title>سَطر ستوديو</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="سَطر" />
+  <link rel="preload" href="/fonts/readex-pro-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+</head>
+<body>
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2 2 4-4" stroke-linecap="round"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 12c2.5-5 5-5 7.5 0s5 5 7.5 0"/><path d="M3 17h3M9 17h3M15 17h3" opacity=".55"/><path d="M3 7h18" opacity=".3"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 8h6.5M12 12h8.5M12 16h6.5" opacity=".55"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5"/><path d="M5 11v8.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V11"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.svg" alt="" width="30" height="30" />
+      <span class="brand-name">سَطر ستوديو</span>
+    </div>
+    <label class="player">
+      <span class="sr">اسم اللاعب</span>
+      <input id="playerName" maxlength="40" placeholder="اسم اللاعب" autocomplete="off" enterkeyhint="done" />
+    </label>
+    <button class="license" id="licenseChip" type="button" aria-haspopup="dialog">
+      <span class="dot" aria-hidden="true"></span><span id="licenseText"></span>
+    </button>
+  </header>
+
+  <main class="layout">
+    <aside class="install-card" id="installCard" hidden>
+      <div class="install-text">
+        <strong>ثبّت سَطر على الشاشة الرئيسية</strong>
+        <ol>
+          <li>اضغط زر المشاركة <svg class="ico-inline"><use href="#i-share" /></svg> في شريط Safari</li>
+          <li>اختر "إضافة إلى الشاشة الرئيسية"</li>
+          <li>افتح سَطر من أيقونته ليعمل بملء الشاشة</li>
+        </ol>
+      </div>
+      <button class="icon-btn" id="installClose" type="button" aria-label="إخفاء"><svg><use href="#i-x" /></svg></button>
+    </aside>
+
+    <nav class="presets" aria-label="مستوى المعالجة">
+      <div class="capsule" role="radiogroup">
+        <button type="button" role="radio" class="preset" data-preset="quick">سريع</button>
+        <button type="button" role="radio" class="preset" data-preset="balanced">متوازن</button>
+        <button type="button" role="radio" class="preset" data-preset="max">أقصى جودة</button>
+      </div>
+      <span class="custom" id="customBadge" hidden>إعداد مخصص</span>
+    </nav>
+
+    <section class="source" id="sourceCard">
+      <button type="button" class="source-empty" id="sourceEmpty">
+        <span class="source-title">لا يوجد فيديو بعد</span>
+        <span class="muted">استورد مقطعك من الزر بالأسفل</span>
+      </button>
+      <div class="source-info" id="sourceInfo" hidden>
+        <div class="source-title" id="srcName" dir="auto"></div>
+        <div class="stats" id="srcStats"></div>
+      </div>
+    </section>
+
+    <section class="cards">
+      <article class="card" data-card="shield">
+        <button class="card-head" type="button" role="switch" data-toggle="shield.on">
+          <svg class="card-ico"><use href="#i-shield" /></svg>
+          <span class="card-text">
+            <span class="card-title">درع الجودة وحماية الحاوية</span>
+            <span class="card-sub">ترتيب الحاوية وموازنة المدد وبيانات اللون بنقرة واحدة</span>
+          </span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+      </article>
+
+      <article class="card" data-card="smooth">
+        <button class="card-head" type="button" role="switch" data-toggle="smooth.on">
+          <svg class="card-ico"><use href="#i-wave" /></svg>
+          <span class="card-text">
+            <span class="card-title">نعومة الفريمات</span>
+            <span class="card-sub">60 أو 120 فريم</span>
+          </span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+        <div class="card-more"><div class="card-inner">
+          <div class="field">
+            <span class="field-label">المعدل</span>
+            <div class="seg" data-seg="smooth.targetFps">
+              <button type="button" data-v="60">60 فريم</button>
+              <button type="button" data-v="120">120 فريم</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">وضع الحركة</span>
+            <div class="seg" data-seg="smooth.motion">
+              <button type="button" data-v="protect">فريمات المصدر</button>
+              <button type="button" data-v="rife" data-cap="rife">توليد ذكي</button>
+              <button type="button" data-v="blur" data-cap="rife">توليد مع ضبابية حركة</button>
+            </div>
+          </div>
+          <p class="note" id="smoothNote"></p>
+        </div></div>
+      </article>
+
+      <article class="card wide" data-card="color">
+        <button class="card-head" type="button" role="switch" data-toggle="color.on">
+          <svg class="card-ico"><use href="#i-palette" /></svg>
+          <span class="card-text">
+            <span class="card-title">التلوين السينمائي ووصفات الألعاب</span>
+            <span class="card-sub">بصمة سَطر أو واحدة من عشر وصفات جاهزة</span>
+          </span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+        <div class="card-more"><div class="card-inner">
+          <div class="recipes" id="recipeGrid" role="radiogroup" aria-label="الوصفة"></div>
+          <div class="slider">
+            <label for="strength">الشدة</label>
+            <input type="range" id="strength" min="0" max="100" step="1" />
+            <output id="strengthOut" for="strength"></output>
+          </div>
+          <button type="button" class="link-btn" id="btnCube">حفظ الوصفة كملف <bdi dir="ltr">.cube</bdi></button>
+        </div></div>
+      </article>
+
+      <article class="card" data-card="upscale">
+        <button class="card-head" type="button" role="switch" data-toggle="upscale.on">
+          <svg class="card-ico"><use href="#i-spark" /></svg>
+          <span class="card-text">
+            <span class="card-title">محرك الذكاء الاصطناعي</span>
+            <span class="card-sub">رفع الدقة 2x</span>
+          </span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+        <div class="card-more"><div class="card-inner">
+          <div class="field">
+            <span class="field-label">نوع المحتوى</span>
+            <div class="seg" data-seg="upscale.content">
+              <button type="button" data-v="games">ألعاب</button>
+              <button type="button" data-v="anime">أنيميشن</button>
+              <button type="button" data-v="real">واقعي</button>
+            </div>
+          </div>
+          <p class="note" id="aiStatus"></p>
+        </div></div>
+      </article>
+    </section>
+
+    <section class="report" id="report" hidden>
+      <div class="report-head">
+        <div>
+          <h2>تقرير الجودة</h2>
+          <p class="muted" id="reportMeta"></p>
+        </div>
+        <div class="score" id="reportScore"></div>
+      </div>
+      <table class="checks"><tbody id="reportRows"></tbody></table>
+      <ul class="steps" id="reportSteps"></ul>
+      <div class="report-actions">
+        <a class="btn gold" id="btnDownload" download hidden>تنزيل الفيديو</a>
+        <button type="button" class="btn ghost" id="btnReveal">فتح مكان الملف</button>
+        <button type="button" class="btn ghost" id="btnSaveReport">حفظ التقرير</button>
+      </div>
+      <p class="note" id="reportNote"></p>
+    </section>
+  </main>
+
+  <footer class="dock">
+    <div class="progress" id="progress" hidden>
+      <div class="bar"><div id="progressFill"></div></div>
+      <span id="progressText"></span>
+      <button type="button" class="link-btn" id="btnCancel">إلغاء</button>
+    </div>
+    <button type="button" class="update" id="updateChip" hidden></button>
+    <div class="dock-buttons">
+      <button type="button" class="btn ghost" id="btnImport">استيراد فيديو</button>
+      <button type="button" class="btn ghost" id="btnPreview" disabled>معاينة الآيفون 9:16</button>
+      <button type="button" class="btn gold" id="btnExport" disabled>تصدير</button>
+    </div>
+  </footer>
+
+  <dialog id="licenseDlg" class="dlg">
+    <form method="dialog" class="dlg-body">
+      <h2>تفعيل سَطر ستوديو</h2>
+      <p class="muted" id="licenseDetail"></p>
+      <input id="licenseKey" placeholder="SATR-XXXX-XXXX-XXXX" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      <p class="error" id="licenseError"></p>
+      <div class="dlg-actions">
+        <button class="btn gold" id="btnActivate" value="activate">تفعيل</button>
+        <button class="btn ghost" value="cancel">إغلاق</button>
+      </div>
+      <p class="muted small" id="appVersion"></p>
+    </form>
+  </dialog>
+
+  <dialog id="phoneDlg" class="dlg phone-dlg">
+    <div class="phone">
+      <div class="phone-notch"></div>
+      <video id="phoneVideo" playsinline loop muted controls></video>
+      <div class="safe-zone top">منطقة الواجهة العلوية</div>
+      <div class="safe-zone side">أزرار التفاعل</div>
+      <div class="safe-zone bottom">الوصف واسم الحساب</div>
+    </div>
+    <div class="phone-side">
+      <h2>معاينة 9:16</h2>
+      <p class="muted">المناطق المظللة تغطيها واجهة التطبيق على الجوال. أبقِ النص والعناصر المهمة خارجها.</p>
+      <button type="button" class="row" id="safeToggle" role="switch" aria-checked="true"><span>إظهار المناطق الآمنة</span><span class="switch on" aria-hidden="true"></span></button>
+      <p class="muted" id="phoneNote"></p>
+      <button type="button" class="btn ghost" id="btnPhoneClose">إغلاق</button>
+    </div>
+  </dialog>
+
+  <input type="file" id="fileInput" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv" hidden />
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="engine.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

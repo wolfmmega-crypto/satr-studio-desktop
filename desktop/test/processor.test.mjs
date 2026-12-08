@@ -65,9 +65,19 @@ describe("presets", () => {
     const src = clip("p-bal.mp4");
     const out = join(workDir, "p-recipe-out.mp4");
     const cards = clone(PRESETS.balanced);
-    cards.color = { on: true, mode: "recipe", recipe: "warzone", strength: 0.8 };
+    cards.color = { on: true, recipe: "warzone", strength: 0.8 };
     const r = await processVideo({ input: src, output: out, cards, playerName: "", workDir, encoder: "x264" });
     expect(r.steps[0]).toContain("Warzone / COD");
+    expect(decodeErrors(out)).toBe("");
+  });
+
+  it("Satr look at 50% strength and anime content still encode cleanly", async () => {
+    const src = clip("p-bal.mp4");
+    const out = join(workDir, "p-satr50-out.mp4");
+    const cards = clone(PRESETS.balanced);
+    cards.color.strength = 0.5;
+    const r = await processVideo({ input: src, output: out, cards, playerName: "", workDir, encoder: "x264" });
+    expect(r.steps[0]).toContain("50%");
     expect(decodeErrors(out)).toBe("");
   });
 

@@ -1,25 +1,31 @@
 "use strict";
 
+/*
+ * Shared card UI for the Windows app (Electron preload exposes window.satr) and the web / iOS PWA
+ * (web/src/adapter.js installs window.satr before this file runs). Every card is independent:
+ * its header is a single toggle and its sub-settings stay folded until the card is on.
+ */
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-  /** Outside Electron (plain browser) a read-only stand-in keeps the UI viewable. */
+  /** Plain browser without an adapter: a read-only stand-in keeps the UI viewable. */
   const api = window.satr || {
     init: async () => ({
       version: "preview",
       settings: { playerName: "", preset: "balanced" },
-      license: { active: false, reasonAr: "معاينة المتصفح: التصدير متاح في تطبيق الويندوز", hwid: "-" },
+      license: { active: false, reasonAr: "معاينة الواجهة فقط", hwid: "-" },
       presets: null,
       recipes: { warzone: "Warzone / COD", fortnite: "Fortnite", valorant: "Valorant", apex: "Apex", eafc: "EA FC", gta: "GTA", minecraft: "Minecraft", horror: "Horror", documentary: "Documentary", clean: "Clean" },
       gpu: { nvenc: false, platform: "browser" },
-      models: { esrgan: false, rife: false, folder: "%APPDATA%\\SatrStudio\\models" },
+      models: { esrgan: false, esrganAnime: false, rife: false, folder: "" },
+      caps: { target: "preview", rife: false, upscale: "none" },
     }),
     saveSettings: async (s) => s,
-    activate: async () => ({ ok: false, message: "التفعيل متاح في تطبيق الويندوز" }),
+    activate: async () => ({ ok: false, message: "التفعيل غير متاح في وضع المعاينة" }),
     refreshLicense: async () => null,
     importVideo: async () => {
-      throw new Error("الاستيراد متاح في تطبيق الويندوز");
+      throw new Error("الاستيراد غير متاح في وضع المعاينة");
     },
     renderPreview: async () => ({ url: "" }),
     saveCube: async () => null,
@@ -35,22 +41,21 @@
   };
 
   const FALLBACK_PRESETS = {
-    quick: { shield: { on: true, faststart: true, color: true }, smooth: { on: true, mode: "protect", targetFps: 60, motionBlur: false }, color: { on: false, mode: "satr", recipe: "clean", strength: 1 }, upscale: { on: false } },
-    balanced: { shield: { on: true, faststart: true, color: true }, smooth: { on: true, mode: "protect", targetFps: 60, motionBlur: false }, color: { on: true, mode: "satr", recipe: "clean", strength: 1 }, upscale: { on: false } },
-    max: { shield: { on: true, faststart: true, color: true }, smooth: { on: true, mode: "rife", targetFps: 60, motionBlur: false }, color: { on: true, mode: "satr", recipe: "clean", strength: 1 }, upscale: { on: true } },
+    quick: { shield: { on: true }, smooth: { on: true, motion: "protect", targetFps: 60 }, color: { on: false, recipe: "satr", strength: 1 }, upscale: { on: false, content: "games" } },
+    balanced: { shield: { on: true }, smooth: { on: true, motion: "protect", targetFps: 60 }, color: { on: true, recipe: "satr", strength: 1 }, upscale: { on: false, content: "games" } },
+    max: { shield: { on: true }, smooth: { on: true, motion: "rife", targetFps: 60 }, color: { on: true, recipe: "satr", strength: 1 }, upscale: { on: true, content: "games" } },
   };
 
-  const STAGES = { ai: "محرك الذكاء الاصطناعي يعالج الفريمات", encode: "الترميز وبصمة الألوان", shield: "درع سَطر لمعيارية الحاوية" };
-
-  const S = {
-    init: null,
-    presets: FALLBACK_PRESETS,
-    preset: "balanced",
-    cards: null,
-    file: null,
-    report: null,
-    busy: false,
+  const STAGES = {
+    ai: "محرك الذكاء الاصطناعي يعالج الفريمات",
+    encode: "الترميز وبصمة الألوان",
+    audio: "تجهيز مسارات الصوت",
+    mux: "تجميع الملف",
+    shield: "درع الجودة وحماية الحاوية",
   };
+  const CONTENT = { games: "ألعاب", anime: "أنيميشن", real: "واقعي" };
+
+  const S = { init: null, presets: FALLBACK_PRESETS, preset: "balanced", cards: null, file: null, report: null, busy: false };
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const get = (p) => p.split(".").reduce((o, k) => o?.[k], S.cards);
@@ -59,6 +64,7 @@
     const last = keys.pop();
     keys.reduce((o, k) => o[k], S.cards)[last] = v;
   };
+  const caps = () => S.init.caps || { target: "desktop", rife: true, upscale: "ai" };
 
   let toastTimer;
   function toast(msg, err = false) {
@@ -67,18 +73,34 @@
     t.classList.toggle("err", err);
     t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 3800);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 4200);
   }
 
   function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  /** Older saved card states (mode / motionBlur / shield sub-toggles) map onto the current schema. */
+  function normalizeCards(c) {
+    const base = clone(FALLBACK_PRESETS.balanced);
+    const out = { ...base, ...c };
+    out.shield = { on: !!c?.shield?.on };
+    const sm = c?.smooth || base.smooth;
+    out.smooth = { on: !!sm.on, targetFps: sm.targetFps === 120 ? 120 : 60, motion: sm.motion || (sm.mode === "rife" ? (sm.motionBlur ? "blur" : "rife") : "protect") };
+    const co = c?.color || base.color;
+    out.color = { on: !!co.on, recipe: co.recipe && co.mode !== "satr" ? co.recipe : "satr", strength: co.strength ?? 1 };
+    const up = c?.upscale || base.upscale;
+    out.upscale = { on: !!up.on, content: up.content in CONTENT ? up.content : "games" };
+    if (!caps().rife && out.smooth.motion !== "protect") out.smooth.motion = "protect";
+    if (caps().upscale === "none") out.upscale.on = false;
+    return out;
+  }
+
   /* ---------------------------------------------------------------- render */
   function renderLicense(l) {
     const chip = $("#licenseChip");
     chip.classList.toggle("on", !!l.active);
-    chip.textContent = l.active ? `مفعّل${l.customer ? " · " + l.customer : ""}` : "غير مفعّل";
+    $("#licenseText").textContent = l.active ? (l.customer ? `مفعّل · ${l.customer}` : "مفعّل") : "غير مفعّل";
     $("#licenseDetail").textContent = l.active
       ? `الكود ${l.key || ""}${l.expiresAt ? " · ينتهي " + new Date(l.expiresAt).toLocaleDateString("ar") : ""}`
       : l.reasonAr || "أدخل كود التفعيل";
@@ -88,54 +110,75 @@
 
   function matchesPreset() {
     const p = S.presets[S.preset];
-    return p && JSON.stringify(p) === JSON.stringify(S.cards);
+    return !!p && JSON.stringify(normalizeCards(p)) === JSON.stringify(S.cards);
+  }
+
+  function setRangeFill(input) {
+    input.style.setProperty("--fill", `${input.value}%`);
   }
 
   function renderCards() {
-    $$(".preset").forEach((b) => b.classList.toggle("on", b.dataset.preset === S.preset && matchesPreset()));
-    $("#customBadge").hidden = matchesPreset();
+    const exact = matchesPreset();
+    $$(".preset").forEach((b) => {
+      const on = b.dataset.preset === S.preset && exact;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-checked", String(on));
+    });
+    $("#customBadge").hidden = exact;
 
     $$("[data-card]").forEach((c) => c.classList.toggle("on", !!S.cards[c.dataset.card].on));
-    $$("[data-toggle]").forEach((t) => {
-      const on = !!get(t.dataset.toggle);
-      t.classList.toggle("on", on);
-      t.setAttribute("aria-checked", String(on));
-    });
+    $$("[data-toggle]").forEach((t) => t.setAttribute("aria-checked", String(!!get(t.dataset.toggle))));
     $$("[data-seg]").forEach((seg) => {
       const v = String(get(seg.dataset.seg));
-      $$("button", seg).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+      $$("button", seg).forEach((b) => {
+        b.classList.toggle("on", b.dataset.v === v);
+        if (b.dataset.cap === "rife") {
+          b.disabled = !caps().rife;
+          b.title = caps().rife ? "" : "متاح في نسخة الويندوز";
+        }
+      });
     });
-    $$("[data-when]").forEach((el) => {
-      const [k, v] = el.dataset.when.split("=");
-      el.hidden = String(get(k)) !== v;
+    $$("#recipeGrid button").forEach((b) => {
+      const on = b.dataset.recipe === S.cards.color.recipe;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-checked", String(on));
     });
-    $$("#recipeGrid button").forEach((b) => b.classList.toggle("on", b.dataset.recipe === S.cards.color.recipe));
     const pct = Math.round((S.cards.color.strength ?? 1) * 100);
     $("#strength").value = String(pct);
+    setRangeFill($("#strength"));
     $("#strengthOut").textContent = `${pct}%`;
 
-    const fps = S.file?.info?.fps;
-    const smooth = S.cards.smooth;
-    let note;
-    if (smooth.mode === "protect") {
-      note = fps
-        ? fps >= 45
-          ? `المصدر ${fps} فريم: ستُضاعف دقة timescale (x${fps >= 100 ? 4 : 2}) مع موازنة stts، والمدة ومعدل الفريمات يبقيان كما هما.`
-          : `المصدر ${fps} فريم: لا تحتاج دقة الوقت مضاعفة. لرفع الفريمات اختر التوليد بالذكاء الاصطناعي.`
-        : "يحافظ على فريمات المصدر كما هي ويوازن جداول الوقت.";
-    } else {
-      note = S.init.models.rife ? `يولّد فريمات حقيقية حتى ${smooth.targetFps} فريم.` : `نموذج RIFE غير موجود. ضعه باسم rife-v4.26.onnx في: ${S.init.models.folder}`;
-    }
-    $("#smoothNote").textContent = note;
-
-    const m = S.init.models;
-    $("#aiStatus").innerHTML = [
-      `<span class="stat ${m.esrgan ? "gold" : ""}">Real-ESRGAN x2plus: ${m.esrgan ? "جاهز" : "غير موجود"}</span>`,
-      `<span class="stat ${m.rife ? "gold" : ""}">RIFE v4.26: ${m.rife ? "جاهز" : "غير موجود"}</span>`,
-      `<span class="stat">${S.init.gpu.platform === "win32" ? "DirectML ثم CPU" : "CPU"}</span>`,
-      `<span class="stat">Tile 512px</span>`,
-    ].join("");
+    $("#smoothNote").textContent = smoothNote();
+    $("#aiStatus").textContent = upscaleNote();
     renderActions();
+  }
+
+  function smoothNote() {
+    const fps = S.file?.info?.fps;
+    const { motion, targetFps } = S.cards.smooth;
+    if (motion === "protect") {
+      if (!fps) return `يحافظ على فريمات المصدر كما هي ويوازن جداول الوقت. اختر ${targetFps} فريم كهدف لمقاطعك.`;
+      if (fps >= targetFps - 1) return `المصدر ${fps} فريم: ستُضاعف دقة الوقت (x${fps >= 100 ? 4 : 2}) مع موازنة الجداول، والمعدل يبقى كما هو.`;
+      return caps().rife
+        ? `المصدر ${fps} فريم، أقل من ${targetFps}. للوصول إلى ${targetFps} فريم اختر التوليد الذكي.`
+        : `المصدر ${fps} فريم، أقل من ${targetFps}. توليد الفريمات متاح في نسخة الويندوز، وهنا تُحفظ فريمات المصدر كما هي.`;
+    }
+    if (!S.init.models.rife) return `نموذج RIFE غير موجود. ضعه باسم rife-v4.26.onnx في: ${S.init.models.folder}`;
+    return motion === "blur" ? `يولّد ${targetFps * 2} فريم ثم يدمجها إلى ${targetFps} لضبابية حركة طبيعية.` : `يولّد فريمات حقيقية حتى ${targetFps} فريم.`;
+  }
+
+  function upscaleNote() {
+    const c = caps();
+    const content = S.cards.upscale.content;
+    if (c.upscale === "shader") {
+      return `على الويب والآيفون يتم رفع الدقة بشيدر حدة تكيفي على كرت الشاشة مضبوط لمحتوى ${CONTENT[content]}، مع حد أقصى 1080x1920. نموذج Real-ESRGAN يعمل في نسخة الويندوز.`;
+    }
+    if (c.upscale === "none") return "غير متاح في وضع المعاينة.";
+    const m = S.init.models;
+    if (!m.esrgan) return `نموذج Real-ESRGAN غير موجود. ضعه باسم realesrgan-x2plus-fp16.onnx في: ${m.folder}`;
+    const model = content === "anime" && m.esrganAnime ? "realesr-animevideov3" : "Real-ESRGAN x2plus";
+    const provider = S.init.gpu.platform === "win32" ? "DirectML ثم CPU" : "CPU";
+    return `${model} لمحتوى ${CONTENT[content]} · ${provider} · مربعات 512px لحماية ذاكرة كرت الشاشة.`;
   }
 
   function renderSource() {
@@ -145,16 +188,15 @@
     if (!f) return;
     const i = f.info;
     $("#srcName").textContent = f.name;
-    const mb = (i.size / 1048576).toFixed(1);
     $("#srcStats").innerHTML = [
       `${i.width}x${i.height}`,
       `${i.fps} fps`,
       `${i.videoCodec}${i.profile ? " " + i.profile : ""}`,
       i.bitrate ? `${(i.bitrate / 1e6).toFixed(1)} Mbps` : null,
       `${i.duration.toFixed(1)} s`,
-      `${mb} MB`,
-      i.hasAudio ? `audio ${i.audio[0].codec}` : "no audio",
-      i.colorTransfer && /2084|b67/.test(i.colorTransfer) ? "HDR" : null,
+      `${(i.size / 1048576).toFixed(1)} MB`,
+      i.hasAudio ? `audio ${i.audio?.[0]?.codec || ""}`.trim() : "no audio",
+      i.colorTransfer && /2084|b67|pq|hlg/i.test(i.colorTransfer) ? "HDR" : null,
     ]
       .filter(Boolean)
       .map((t) => `<span class="stat">${esc(t)}</span>`)
@@ -177,15 +219,42 @@
       .map((c) => `<tr><td>${esc(c.label)}</td><td>${esc(c.value)}</td><td class="${c.ok ? "ok" : "bad"}">${c.ok ? "مطابق" : "راجع"}</td></tr>`)
       .join("");
     $("#reportSteps").innerHTML = r.steps.map((s) => `<li>${esc(s)}</li>`).join("");
+    const dl = $("#btnDownload");
+    dl.hidden = !r.downloadUrl;
+    if (r.downloadUrl) {
+      dl.href = r.downloadUrl;
+      dl.download = r.downloadName || "satr.mp4";
+    }
+    $("#btnReveal").hidden = !!r.downloadUrl;
+    $("#reportNote").textContent = r.note || "";
     $("#report").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  let lastProgress = 0;
   function setProgress(p, text) {
     $("#progress").hidden = p === null;
     if (p === null) return;
+    lastProgress = p;
     $("#progressFill").style.width = `${Math.round(p * 100)}%`;
     if (text !== undefined) $("#progressText").dataset.stage = text;
     $("#progressText").textContent = `${$("#progressText").dataset.stage || ""} · ${Math.round(p * 100)}%`;
+  }
+
+  function saveSettings() {
+    return api.saveSettings({ playerName: $("#playerName").value, preset: S.preset });
+  }
+
+  async function importFile() {
+    try {
+      const f = await api.importVideo();
+      if (!f) return;
+      S.file = f;
+      $("#report").hidden = true;
+      renderSource();
+      renderCards();
+    } catch (e) {
+      toast(e.message, true);
+    }
   }
 
   /* ---------------------------------------------------------------- events */
@@ -193,8 +262,8 @@
     $$(".preset").forEach((b) =>
       b.addEventListener("click", () => {
         S.preset = b.dataset.preset;
-        S.cards = clone(S.presets[S.preset]);
-        api.saveSettings({ playerName: $("#playerName").value, preset: S.preset });
+        S.cards = normalizeCards(S.presets[S.preset]);
+        saveSettings();
         renderCards();
       }),
     );
@@ -203,8 +272,9 @@
       t.addEventListener("click", (e) => {
         e.preventDefault();
         const k = t.dataset.toggle;
+        if (k === "upscale.on" && caps().upscale === "none") return toast("رفع الدقة غير متاح في وضع المعاينة", true);
         set(k, !get(k));
-        if (k === "upscale.on" && S.cards.upscale.on && !S.init.models.esrgan) {
+        if (k === "upscale.on" && S.cards.upscale.on && caps().upscale === "ai" && !S.init.models.esrgan) {
           toast(`نموذج Real-ESRGAN غير موجود. ضعه باسم realesrgan-x2plus-fp16.onnx في: ${S.init.models.folder}`, true);
         }
         renderCards();
@@ -214,16 +284,16 @@
     $$("[data-seg]").forEach((seg) =>
       seg.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-v]");
-        if (!b) return;
+        if (!b || b.disabled) return;
         const cur = get(seg.dataset.seg);
         set(seg.dataset.seg, typeof cur === "number" ? Number(b.dataset.v) : b.dataset.v);
-        if (seg.dataset.seg === "smooth.mode" && b.dataset.v === "protect") S.cards.smooth.motionBlur = false;
         renderCards();
       }),
     );
 
-    $("#recipeGrid").innerHTML = Object.entries(S.init.recipes)
-      .map(([id, label]) => `<button data-recipe="${esc(id)}">${esc(label)}</button>`)
+    const looks = [["satr", "بصمة سَطر السينمائية"], ...Object.entries(S.init.recipes)];
+    $("#recipeGrid").innerHTML = looks
+      .map(([id, label]) => `<button type="button" role="radio" data-recipe="${esc(id)}"${id === "satr" ? ' class="signature"' : ""}>${esc(label)}</button>`)
       .join("");
     $("#recipeGrid").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-recipe]");
@@ -234,9 +304,11 @@
 
     $("#strength").addEventListener("input", (e) => {
       S.cards.color.strength = Number(e.target.value) / 100;
+      setRangeFill(e.target);
       $("#strengthOut").textContent = `${e.target.value}%`;
-      $("#customBadge").hidden = matchesPreset();
-      $$(".preset").forEach((p) => p.classList.toggle("on", p.dataset.preset === S.preset && matchesPreset()));
+      const exact = matchesPreset();
+      $("#customBadge").hidden = exact;
+      $$(".preset").forEach((p) => p.classList.toggle("on", p.dataset.preset === S.preset && exact));
     });
 
     $("#btnCube").addEventListener("click", async () => {
@@ -251,41 +323,37 @@
     let nameTimer;
     $("#playerName").addEventListener("input", () => {
       clearTimeout(nameTimer);
-      nameTimer = setTimeout(() => api.saveSettings({ playerName: $("#playerName").value, preset: S.preset }), 400);
+      nameTimer = setTimeout(saveSettings, 400);
     });
 
-    $("[data-open='licenseDlg']").addEventListener("click", () => {
+    $("#licenseChip").addEventListener("click", () => {
       $("#licenseError").textContent = "";
       $("#licenseDlg").showModal();
     });
     $("#btnActivate").addEventListener("click", async (e) => {
       e.preventDefault();
       $("#licenseError").textContent = "";
-      const r = await api.activate($("#licenseKey").value);
-      if (r.ok) {
-        renderLicense(r.status);
-        $("#licenseDlg").close();
-        toast("تم تفعيل سَطر ستوديو");
-      } else {
-        $("#licenseError").textContent = r.message;
+      $("#btnActivate").disabled = true;
+      try {
+        const r = await api.activate($("#licenseKey").value);
+        if (r.ok) {
+          renderLicense(r.status);
+          $("#licenseDlg").close();
+          toast("تم تفعيل سَطر ستوديو");
+        } else {
+          $("#licenseError").textContent = r.message;
+        }
+      } finally {
+        $("#btnActivate").disabled = false;
       }
     });
 
-    $("#btnImport").addEventListener("click", async () => {
-      try {
-        const f = await api.importVideo();
-        if (!f) return;
-        S.file = f;
-        $("#report").hidden = true;
-        renderSource();
-        renderCards();
-      } catch (e) {
-        toast(e.message, true);
-      }
-    });
+    $("#btnImport").addEventListener("click", importFile);
+    $("#sourceEmpty").addEventListener("click", importFile);
 
     $("#btnPreview").addEventListener("click", async () => {
       const video = $("#phoneVideo");
+      video.removeAttribute("src");
       $("#phoneNote").textContent = S.cards.color.on ? "جاري تجهيز معاينة 6 ثوانٍ بالتلوين المختار..." : "";
       $("#phoneDlg").showModal();
       try {
@@ -302,9 +370,10 @@
       $("#phoneDlg").close();
     });
     $("#safeToggle").addEventListener("click", (e) => {
-      const on = !e.currentTarget.classList.contains("on");
-      e.currentTarget.classList.toggle("on", on);
-      e.currentTarget.setAttribute("aria-checked", String(on));
+      const btn = e.currentTarget;
+      const on = btn.getAttribute("aria-checked") !== "true";
+      btn.setAttribute("aria-checked", String(on));
+      $(".switch", btn).classList.toggle("on", on);
       $(".phone").classList.toggle("no-safe", !on);
     });
 
@@ -321,10 +390,10 @@
         if (r) {
           S.report = r;
           renderReport(r);
-          toast("تم التصدير والحفظ");
+          toast(r.downloadUrl ? "اكتملت المعالجة. اضغط تنزيل الفيديو لحفظه" : "تم التصدير والحفظ");
         }
       } catch (e) {
-        toast(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""), true);
+        toast(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""), true);
       } finally {
         S.busy = false;
         setProgress(null);
@@ -340,12 +409,11 @@
     $("#btnReveal").addEventListener("click", () => api.reveal(S.report.outputPath));
 
     api.onProgress(({ progress }) => setProgress(progress));
-    api.onStage(({ stage }) => setProgress(Number(($("#progressFill").style.width || "0").replace("%", "")) / 100, STAGES[stage] || stage));
+    api.onStage(({ stage }) => setProgress(lastProgress, STAGES[stage] || stage));
     api.onLicense((l) => renderLicense(l));
     api.onUpdate((u) => {
       const chip = $("#updateChip");
       chip.hidden = false;
-      chip.classList.toggle("on", u.state === "ready");
       chip.textContent =
         u.state === "ready" ? `تثبيت التحديث ${u.version}` : u.state === "downloading" ? `تنزيل التحديث ${u.percent}%` : u.state === "available" ? `تحديث ${u.version} متاح` : "تعذر التحديث";
       chip.onclick = u.state === "ready" ? () => api.installUpdate() : null;
@@ -353,16 +421,18 @@
   }
 
   async function boot() {
+    document.body.classList.add("booting");
     S.init = await api.init();
     if (S.init.presets) S.presets = S.init.presets;
     S.preset = S.init.settings.preset in S.presets ? S.init.settings.preset : "balanced";
-    S.cards = clone(S.presets[S.preset]);
-    $("#appVersion").textContent = `v${S.init.version}`;
+    S.cards = normalizeCards(S.presets[S.preset]);
+    $("#appVersion").textContent = `الإصدار ${S.init.version}${S.init.license?.hwid ? " · الجهاز " + S.init.license.hwid : ""}`;
     $("#playerName").value = S.init.settings.playerName || "";
     bind();
     renderLicense(S.init.license);
     renderSource();
     renderCards();
+    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("booting")));
   }
 
   boot().catch((e) => toast(e.message, true));

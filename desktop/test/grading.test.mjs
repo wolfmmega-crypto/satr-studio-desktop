@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { clip, hasFfmpeg, require, workDir } from "./helpers.mjs";
 
-const { RECIPES, SATR_CINEMATIC, applyRecipe, buildCube, gradingFilter, filterPath } = require("../src/main/grading.js");
+const { RECIPES, SATR_CINEMATIC, applyRecipe, satrPixel, curveAt, lutRGBA, buildCube, gradingFilter, filterPath } = require("../src/main/grading.js");
 
 describe("grading", () => {
   it("ships exactly the ten game recipes", () => {
@@ -49,6 +49,25 @@ describe("grading", () => {
     expect(gradingFilter({ mode: "off" })).toBe("");
   });
 
+  it("web Satr LUT follows the master curve and blends with strength", () => {
+    for (const [x, y] of [[0, 0.04], [0.35, 0.38], [0.7, 0.72], [1, 0.98]]) expect(curveAt([[0, 0.04], [0.35, 0.38], [0.7, 0.72], [1, 0.98]], x)).toBeCloseTo(y, 6);
+    for (let x = 0; x < 1; x += 0.01) expect(curveAt([[0, 0.04], [0.35, 0.38], [0.7, 0.72], [1, 0.98]], x + 0.01)).toBeGreaterThanOrEqual(curveAt([[0, 0.04], [0.35, 0.38], [0.7, 0.72], [1, 0.98]], x));
+    expect(satrPixel(0.2, 0.4, 0.6, 0)).toEqual([0.2, 0.4, 0.6]);
+    const lut = lutRGBA("satr", { size: 17 });
+    expect(lut.length).toBe(17 ** 3 * 4);
+    expect(lut[0]).toBeGreaterThan(0);
+    expect(lutRGBA("warzone", { size: 2 }).length).toBe(32);
+    expect(buildCube("satr").split("\n")[0]).toBe('TITLE "Satr Cinematic"');
+  });
+
+  it("Satr below full strength mixes back through split + blend", () => {
+    expect(gradingFilter({ mode: "satr" })).toBe(SATR_CINEMATIC);
+    expect(gradingFilter({ mode: "satr", strength: 0 })).toBe("");
+    expect(gradingFilter({ mode: "satr", strength: 0.6 })).toBe(
+      `split=2[satr_src][satr_in];[satr_in]${SATR_CINEMATIC}[satr_look];[satr_look][satr_src]blend=all_mode=normal:all_opacity=0.600`,
+    );
+  });
+
   (hasFfmpeg ? it : it.skip)("FFmpeg accepts every recipe LUT and the Satr chain", () => {
     const src = clip("grade.mp4", { w: 64, h: 64, seconds: 1, audio: false });
     for (const id of Object.keys(RECIPES)) {
@@ -57,5 +76,6 @@ describe("grading", () => {
       execFileSync("ffmpeg", ["-v", "error", "-i", src, "-frames:v", "1", "-vf", gradingFilter({ mode: "recipe" }, cube), "-f", "null", "-"]);
     }
     execFileSync("ffmpeg", ["-v", "error", "-i", src, "-frames:v", "1", "-vf", SATR_CINEMATIC, "-f", "null", "-"]);
+    execFileSync("ffmpeg", ["-v", "error", "-i", src, "-frames:v", "1", "-vf", `scale=64:64,${gradingFilter({ mode: "satr", strength: 0.5 })},format=yuv420p`, "-f", "null", "-"]);
   });
 });

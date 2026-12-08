@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>سَطر ستوديو</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="top">
+    <img src="logo.svg" alt="" width="26" height="26" />
+    <span class="name">سَطر ستوديو</span>
+    <span class="version" id="version"></span>
+  </header>
+
+  <section class="card">
+    <div class="status">
+      <span class="dot" id="engineDot"></span>
+      <div>
+        <div class="status-title" id="engineTitle">جاري الفحص...</div>
+        <div class="muted" id="engineSub"></div>
+      </div>
+    </div>
+    <div class="last" id="lastRadar" hidden></div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">الترخيص</div>
+    <div class="license" id="licenseActive" hidden>
+      <span class="dot on"></span><span id="licenseText"></span>
+    </div>
+    <form class="license-form" id="licenseForm">
+      <input id="licenseKey" placeholder="SATR-XXXX-XXXX-XXXX" dir="ltr" autocomplete="off" spellcheck="false" />
+      <button class="btn gold" type="submit" id="btnActivate">تفعيل</button>
+    </form>
+    <p class="error" id="licenseError"></p>
+    <p class="muted" id="licenseReason"></p>
+  </section>
+
+  <section class="card">
+    <button class="toggle" type="button" data-setting="hd" role="switch">
+      <span><span class="t">Upload HD تلقائي</span><span class="muted">يفعّل خيار الرفع بدقة عالية في صفحة الرفع</span></span>
+      <span class="switch" aria-hidden="true"></span>
+    </button>
+    <button class="toggle" type="button" data-setting="noFilters" role="switch">
+      <span><span class="t">حظر فلاتر المعاينة</span><span class="muted">يمنع تيك توك من تغيير إضاءة وألوان المعاينة</span></span>
+      <span class="switch" aria-hidden="true"></span>
+    </button>
+    <button class="toggle" type="button" data-setting="card" role="switch">
+      <span><span class="t">بطاقة سَطر العائمة</span><span class="muted">رادار الجودة وفاحص ما بعد النشر</span></span>
+      <span class="switch" aria-hidden="true"></span>
+    </button>
+  </section>
+
+  <a class="open" href="https://www.tiktok.com/tiktokstudio/upload" target="_blank" rel="noopener">فتح صفحة رفع تيك توك</a>
+  <script src="popup.js"></script>
+</body>
+</html>

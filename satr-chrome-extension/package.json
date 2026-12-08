@@ -1,0 +1,13 @@
+{
+  "name": "satr-chrome-extension",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Development scripts for the Satr Studio Chrome / Brave extension (not shipped in the extension zip)",
+  "scripts": {
+    "test": "vitest run",
+    "pack": "node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,32 @@
+/* Fonts for the Satr card (declared at document level so the shadow root can use them). */
+@font-face {
+  font-family: "Satr Readex";
+  src: url("chrome-extension://__MSG_@@extension_id__/fonts/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Satr Readex";
+  src: url("chrome-extension://__MSG_@@extension_id__/fonts/readex-pro-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+}
+
+/*
+ * Block preview adjustments: TikTok's editor tints the preview with CSS filters and overlay blend layers.
+ * With the option on, the preview shows the file exactly as exported from Satr.
+ */
+html.satr-nofilter video,
+html.satr-nofilter canvas,
+html.satr-nofilter [class*="preview" i] video,
+html.satr-nofilter [class*="player" i] video {
+  filter: none !important;
+  -webkit-filter: none !important;
+  mix-blend-mode: normal !important;
+}
+html.satr-nofilter [class*="filter-mask" i],
+html.satr-nofilter [class*="FilterMask" i],
+html.satr-nofilter [class*="filter-overlay" i] {
+  display: none !important;
+}

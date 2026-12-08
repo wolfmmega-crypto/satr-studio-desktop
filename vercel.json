@@ -3,8 +3,9 @@
   "framework": null,
   "buildCommand": "",
   "installCommand": "",
-  "outputDirectory": "static",
+  "outputDirectory": "site",
   "rewrites": [
+    { "source": "/api/license/:path*", "destination": "https://satr-admin-teal.vercel.app/api/:path*" },
     { "source": "/static/:path*", "destination": "/:path*" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
@@ -14,13 +15,27 @@
       "headers": [
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
         { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]
     },
     {
       "source": "/api/(.*)",
       "headers": [
-        { "key": "Cross-Origin-Embedder-Policy", "value": "unsafe-none" }
+        { "key": "Cross-Origin-Embedder-Policy", "value": "unsafe-none" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/manifest.json",
+      "headers": [
+        { "key": "Content-Type", "value": "application/manifest+json" }
       ]
     },
     {
