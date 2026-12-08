@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' satr-media:; font-src 'self'; connect-src 'self'" />
+  <title>سَطر ستوديو</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.svg" alt="" width="34" height="34" />
+      <div>
+        <div class="brand-name">سَطر ستوديو</div>
+        <div class="brand-sub" id="appVersion"></div>
+      </div>
+    </div>
+    <label class="player">
+      <span>اسم اللاعب</span>
+      <input id="playerName" maxlength="40" placeholder="اكتب اسمك ليظهر في تقرير الجودة" autocomplete="off" />
+    </label>
+    <div class="top-actions">
+      <button class="chip" id="updateChip" hidden></button>
+      <button class="chip" id="licenseChip" data-open="licenseDlg"></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="presets" aria-label="مستوى المعالجة">
+      <button class="preset" data-preset="quick">
+        <span class="preset-title">وضع سريع</span>
+        <span class="preset-sub">معيارية الحاوية فوراً بدون إعادة ترميز</span>
+      </button>
+      <button class="preset" data-preset="balanced">
+        <span class="preset-title">وضع متوازن <em>موصى به</em></span>
+        <span class="preset-sub">بصمة سَطر السينمائية + درع الحاوية الكامل</span>
+      </button>
+      <button class="preset" data-preset="max">
+        <span class="preset-title">وضع أقصى جودة</span>
+        <span class="preset-sub">Real-ESRGAN + RIFE مع البصمة والدرع</span>
+      </button>
+      <div class="preset-custom" id="customBadge" hidden>إعداد مخصص</div>
+    </section>
+
+    <section class="source" id="sourceCard">
+      <div class="source-empty" id="sourceEmpty">
+        <div class="source-title">لا يوجد فيديو</div>
+        <div class="muted">اضغط "استيراد فيديو" بالأسفل لاختيار المقطع</div>
+      </div>
+      <div class="source-info" id="sourceInfo" hidden>
+        <div class="source-title" id="srcName"></div>
+        <div class="stats" id="srcStats"></div>
+      </div>
+    </section>
+
+    <section class="cards">
+      <article class="card" data-card="shield">
+        <header class="card-head">
+          <div>
+            <h2>درع سَطر لمعيارية الحاوية</h2>
+            <p>موازنة المدد بين mvhd وmdhd وstts، وإعادة فهرسة الإزاحات مع stco/co64، وتوحيد ftyp إلى isom.</p>
+          </div>
+          <button class="switch" role="switch" data-toggle="shield.on" aria-label="تفعيل درع سَطر"></button>
+        </header>
+        <div class="card-body">
+          <label class="row"><span>نقل moov إلى بداية الملف (تشغيل ورفع فوري)</span><button class="switch sm" role="switch" data-toggle="shield.faststart"></button></label>
+          <label class="row"><span>بيانات اللون القياسية bt709 داخل الحاوية</span><button class="switch sm" role="switch" data-toggle="shield.color"></button></label>
+        </div>
+      </article>
+
+      <article class="card" data-card="smooth">
+        <header class="card-head">
+          <div>
+            <h2>نعومة الفريمات</h2>
+            <p>حماية فريمات المصدر 60 / 120 بموازنة timescale، أو توليد فريمات حقيقية بـ RIFE v4.26.</p>
+          </div>
+          <button class="switch" role="switch" data-toggle="smooth.on" aria-label="تفعيل نعومة الفريمات"></button>
+        </header>
+        <div class="card-body">
+          <div class="seg" data-seg="smooth.mode">
+            <button data-v="protect">حماية فريمات المصدر</button>
+            <button data-v="rife">توليد بالذكاء الاصطناعي</button>
+          </div>
+          <div class="when" data-when="smooth.mode=rife">
+            <div class="seg" data-seg="smooth.targetFps">
+              <button data-v="60">60 فريم</button>
+              <button data-v="120">120 فريم</button>
+            </div>
+            <label class="row"><span>نعومة حركة (Motion Blur)</span><button class="switch sm" role="switch" data-toggle="smooth.motionBlur"></button></label>
+          </div>
+          <div class="note" id="smoothNote"></div>
+        </div>
+      </article>
+
+      <article class="card wide" data-card="color">
+        <header class="card-head">
+          <div>
+            <h2>التلوين السينمائي ووصفات الألعاب</h2>
+            <p>بصمة سَطر السينمائية أو واحدة من 10 وصفات جاهزة، مع تصدير كل وصفة كملف <bdi dir="ltr">.cube</bdi>.</p>
+          </div>
+          <button class="switch" role="switch" data-toggle="color.on" aria-label="تفعيل التلوين"></button>
+        </header>
+        <div class="card-body">
+          <div class="seg" data-seg="color.mode">
+            <button data-v="satr">بصمة سَطر السينمائية</button>
+            <button data-v="recipe">وصفة لعبة</button>
+          </div>
+          <div class="when" data-when="color.mode=recipe">
+            <div class="recipes" id="recipeGrid"></div>
+            <div class="slider">
+              <label for="strength">قوة الوصفة <output id="strengthOut"></output></label>
+              <input type="range" id="strength" min="0" max="100" step="1" />
+            </div>
+            <button class="btn ghost" id="btnCube">توليد ملف <bdi dir="ltr">.cube</bdi></button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-card="upscale">
+        <header class="card-head">
+          <div>
+            <h2>محرك الذكاء الاصطناعي: رفع الدقة 2x</h2>
+            <p>Real-ESRGAN x2plus لاستعادة التفاصيل الدقيقة، يعمل بمربعات 512px لحماية ذاكرة كرت الشاشة.</p>
+          </div>
+          <button class="switch" role="switch" data-toggle="upscale.on" aria-label="تفعيل رفع الدقة"></button>
+        </header>
+        <div class="card-body">
+          <div class="stats" id="aiStatus"></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="report" id="report" hidden>
+      <header class="card-head">
+        <div>
+          <h2>تقرير الجودة</h2>
+          <p id="reportMeta"></p>
+        </div>
+        <div class="score" id="reportScore"></div>
+      </header>
+      <table class="checks"><tbody id="reportRows"></tbody></table>
+      <ul class="steps" id="reportSteps"></ul>
+      <div class="report-actions">
+        <button class="btn ghost" id="btnSaveReport">حفظ التقرير للمشاركة</button>
+        <button class="btn ghost" id="btnReveal">فتح مكان الملف</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="actions">
+    <div class="progress" id="progress" hidden>
+      <div class="bar"><div id="progressFill"></div></div>
+      <span id="progressText"></span>
+      <button class="btn ghost sm" id="btnCancel">إلغاء</button>
+    </div>
+    <div class="buttons">
+      <button class="btn ghost" id="btnImport">استيراد فيديو</button>
+      <button class="btn ghost" id="btnPreview" disabled>معاينة محاكي الآيفون (9:16)</button>
+      <button class="btn gold" id="btnExport" disabled>تصدير وحفظ</button>
+    </div>
+  </footer>
+
+  <dialog id="licenseDlg" class="dlg">
+    <form method="dialog" class="dlg-body">
+      <h2>تفعيل سَطر ستوديو</h2>
+      <p class="muted" id="licenseDetail"></p>
+      <input id="licenseKey" placeholder="SATR-XXXX-XXXX-XXXX" dir="ltr" autocomplete="off" />
+      <p class="error" id="licenseError"></p>
+      <div class="dlg-actions">
+        <button class="btn gold" id="btnActivate" value="activate">تفعيل</button>
+        <button class="btn ghost" value="cancel">إغلاق</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="phoneDlg" class="dlg phone-dlg">
+    <div class="phone">
+      <div class="phone-notch"></div>
+      <video id="phoneVideo" playsinline loop controls></video>
+      <div class="safe-zone top">منطقة الواجهة العلوية</div>
+      <div class="safe-zone side">أزرار التفاعل</div>
+      <div class="safe-zone bottom">الوصف واسم الحساب</div>
+    </div>
+    <div class="phone-side">
+      <h2>معاينة 9:16</h2>
+      <p class="muted">المناطق المظللة تغطيها واجهة التطبيق على الجوال. أبقِ النص والعناصر المهمة خارجها.</p>
+      <label class="row"><span>إظهار المناطق الآمنة</span><button class="switch sm on" role="switch" id="safeToggle" aria-checked="true"></button></label>
+      <p class="muted" id="phoneNote"></p>
+      <button class="btn ghost" id="btnPhoneClose">إغلاق</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="renderer.js"></script>
+</body>
+</html>

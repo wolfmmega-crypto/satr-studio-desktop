@@ -1,0 +1,101 @@
+name: Desktop release (Electron)
+
+# Push a tag like desktop-v3.0.0 to build SatrStudio-Setup.exe and publish it to GitHub Releases,
+# where electron-updater picks it up. workflow_dispatch builds without publishing.
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: mp4-patcher
+        working-directory: packages/mp4-patcher
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm test
+          npm run build
+      - name: desktop
+        working-directory: desktop
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: |
+          npm ci --onnxruntime-node-install=skip
+          npm test
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Build mp4-patcher
+        working-directory: packages/mp4-patcher
+        run: |
+          npm ci
+          npm run build
+
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        working-directory: desktop
+        shell: pwsh
+        run: npm version ("${{ github.ref_name }}".Replace("desktop-v", "")) --no-git-tag-version --allow-same-version
+
+      - name: Download FFmpeg (GPL build with NVENC)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = Invoke-RestMethod "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $asset = $rel.assets | Where-Object { $_.name -match '^ffmpeg-n[0-9.]+-latest-win64-gpl-shared-[0-9.]+\.zip$' } |
+            Sort-Object { [version](($_.name -replace '^ffmpeg-n([0-9.]+)-.*$', '$1') + '.0') } -Descending | Select-Object -First 1
+          $url = if ($asset) { $asset.browser_download_url } else { "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip" }
+          Invoke-WebRequest $url -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffx
+          $dir = (Get-ChildItem ffx -Directory | Select-Object -First 1).FullName
+          New-Item -ItemType Directory -Force desktop/vendor/ffmpeg | Out-Null
+          Copy-Item "$dir\bin\*" desktop/vendor/ffmpeg -Force
+          $enc = desktop/vendor/ffmpeg/ffmpeg.exe -hide_banner -encoders
+          if (-not ($enc | Select-String "h264_nvenc")) { throw "h264_nvenc missing from this FFmpeg build" }
+
+      - name: Fetch ONNX models (optional)
+        shell: pwsh
+        env:
+          ESRGAN_URL: ${{ vars.SATR_ESRGAN_ONNX_URL }}
+          RIFE_URL: ${{ vars.SATR_RIFE_ONNX_URL }}
+        run: |
+          New-Item -ItemType Directory -Force desktop/vendor/models | Out-Null
+          if ($env:ESRGAN_URL) { Invoke-WebRequest $env:ESRGAN_URL -OutFile desktop/vendor/models/realesrgan-x2plus-fp16.onnx }
+          if ($env:RIFE_URL) { Invoke-WebRequest $env:RIFE_URL -OutFile desktop/vendor/models/rife-v4.26.onnx }
+          Get-ChildItem desktop/vendor/models
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci --onnxruntime-node-install=skip
+
+      - name: Build installer
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: npx electron-builder --win nsis --publish ${{ startsWith(github.ref, 'refs/tags/desktop-v') && 'always' || 'never' }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SatrStudio-Setup
+          path: |
+            desktop/release/SatrStudio-Setup.exe
+            desktop/release/latest.yml

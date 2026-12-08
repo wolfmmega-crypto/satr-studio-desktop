@@ -305,7 +305,7 @@ function upgradeToV1(kind: TimeBoxKind, p: Uint8Array): Uint8Array {
 
 /** Returns a new payload with the given timing fields replaced. */
 export function writeTime(kind: TimeBoxKind, p: Uint8Array, next: Partial<TimeFields>): Uint8Array {
-  let out = p.slice();
+  let out: Uint8Array = p.slice();
   if (next.duration !== undefined && next.duration > U32_MAX && out[0] === 0) out = upgradeToV1(kind, out);
   const l = layout(kind, out);
   const dv = view(out);

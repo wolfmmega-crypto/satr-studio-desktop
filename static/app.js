@@ -428,7 +428,12 @@
     const el = $("#engineLabel");
     if (el) el.textContent = ENGINE_LABELS[s.container_boost] || "";
     $$("[data-o]").forEach((o) => {
-      const v = s[o.dataset.o];
+      let v = s[o.dataset.o];
+      if (v === undefined || v === null || v === "") {
+        const input = document.querySelector(`[data-s="${o.dataset.o}"]`);
+        v = input && input.value !== "" ? Number(input.value) : null;
+      }
+      if (v === null || Number.isNaN(v)) { o.textContent = ""; return; }
       o.textContent = (typeof v === "number" && !Number.isInteger(v) ? v.toFixed(2) : v) + (o.dataset.unit || "");
     });
     $$("[data-show]").forEach((el) => {

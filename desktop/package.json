@@ -1,0 +1,97 @@
+{
+  "name": "satr-studio",
+  "productName": "Satr Studio",
+  "version": "3.0.0",
+  "description": "Satr Studio desktop: AI upscale and frame interpolation, cinematic grading and MP4 container compliance for vertical video.",
+  "main": "src/main/main.js",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Satr",
+  "scripts": {
+    "start": "electron .",
+    "test": "vitest run",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis --publish never",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "build": {
+    "appId": "com.satr.studio",
+    "productName": "Satr Studio",
+    "copyright": "Satr",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!**/*.map",
+      "!node_modules/@satr/mp4-patcher/{src,test,scripts}/**",
+      "!node_modules/@satr/mp4-patcher/*.{ts,json}",
+      "node_modules/@satr/mp4-patcher/package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/onnxruntime-node/**"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/ffmpeg",
+        "to": "ffmpeg",
+        "filter": [
+          "*.exe",
+          "*.dll"
+        ]
+      },
+      {
+        "from": "vendor/models",
+        "to": "models",
+        "filter": [
+          "*.onnx"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "SatrStudio-Setup.${ext}",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
+        "!node_modules/onnxruntime-node/bin/napi-v*/linux/**",
+        "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Satr Studio",
+      "artifactName": "SatrStudio-Setup.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "wolfmmega-crypto",
+        "repo": "satr-studio-desktop",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "@satr/mp4-patcher": "file:../packages/mp4-patcher",
+    "electron-updater": "^6.8.11",
+    "onnxruntime-node": "^1.31.1"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "vitest": "^5.1.2"
+  }
+}
