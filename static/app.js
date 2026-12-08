@@ -74,7 +74,7 @@
     { id: "bw", name: "أبيض وأسود", en: "Black & White", sw: "linear-gradient(135deg,#0a0a0a,#737373 50%,#fafafa)" },
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
-  const KEEP_ON_PRESET = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost", "quick_boost"];
+  const KEEP_ON_PRESET = ["hifi60", "color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost", "quick_boost"];
   const ENGINE_LABELS = { off: "", auto: "تلقائي ذكي", obx: "OBX Stealth", max: "Max", safe: "Safe" };
   let WEB_MODE = false;
 
@@ -514,7 +514,7 @@
     }
     if (k === "bitrate_mbps" && S.settings.maxrate_mbps < v) S.settings.maxrate_mbps = v;
     if (k === "maxrate_mbps" && S.settings.bitrate_mbps > v) S.settings.bitrate_mbps = v;
-    const presetIndependent = ["color_preset", "motion_blur", "auto_post", "post_mode", "caption"];
+    const presetIndependent = ["hifi60", "color_preset", "motion_blur", "auto_post", "post_mode", "caption"];
     if (!presetIndependent.includes(k)) S.settings.preset = "custom";
     syncForm();
     settingsChanged(k);
@@ -1056,6 +1056,14 @@
           <tr><th>الألوان</th><td>${esc(sv.color_primaries || (isHdr(sv) ? "HDR" : "—"))}</td><td class="out">BT.709</td></tr></tbody></table></div>`;
       }
     }
+    if (j.status === "done" && j.verify) {
+      const vf = j.verify, bad = vf.checks.filter((c) => !c.ok);
+      done += `<details class="mt-3 rounded-2xl border ${vf.ok ? "border-emerald-300/25 bg-emerald-300/[.05]" : "border-rose-300/30 bg-rose-300/[.06]"} px-3 py-2 text-xs" ${vf.ok ? "" : "open"}>
+        <summary class="cursor-pointer ${vf.ok ? "text-emerald-200" : "text-rose-200"}">فحص <bdi dir="ltr">ffprobe</bdi>: ${vf.ok ? "الملف مطابق لمواصفات 60fps" : `${bad.length} من ${vf.checks.length} بنود غير مطابقة`}</summary>
+        <table class="mt-2 w-full text-[11px]"><thead><tr class="text-slate-400"><th class="text-start">البند</th><th class="text-start">المطلوب</th><th class="text-start">الفعلي</th><th></th></tr></thead><tbody>
+        ${vf.checks.map((c) => `<tr><td>${esc(c.name)}</td><td dir="auto">${esc(c.expected)}</td><td dir="auto" class="${c.ok ? "text-slate-200" : "text-rose-200"}">${esc(c.actual)}</td><td>${c.ok ? "مطابق" : "غير مطابق"}</td></tr>`).join("")}
+        </tbody></table></details>`;
+    }
     const err = j.status === "error" ? `<pre class="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded-2xl bg-black/30 p-3 font-mono text-[11px] text-rose-200 scroll-thin" dir="ltr">${esc(j.error)}</pre>` : "";
     const notes = (j.notes || []).length ? `<ul class="mt-2 space-y-0.5 text-[11px] text-slate-400">${j.notes.map((n) => `<li dir="auto">${esc(n)}</li>`).join("")}</ul>` : "";
     const actions = [];
@@ -1340,7 +1348,7 @@
       $("#postCapCount").textContent = `${$("#postCaption").value.length} / 2200`;
       const linked = !!S.tiktok?.linked;
       $("#postNotLinked").classList.toggle("hidden", linked);
-      $("#postBtn").disabled = !linked;
+      $("#postBtn").disabled = false; // without a saved session the sign-in window opens by itself
       openDlg("post");
     }
     $("#postCaption").addEventListener("input", (e) => { $("#postCapCount").textContent = `${e.target.value.length} / 2200`; });

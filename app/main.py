@@ -255,8 +255,6 @@ def create_jobs(req: JobRequest):
         raise HTTPException(404, f"Unknown file ids: {missing}")
     if not req.file_ids:
         raise HTTPException(400, "لم يتم اختيار أي فيديو")
-    if req.settings.auto_post and not poster.status()["linked"]:
-        raise HTTPException(400, "اربط حساب تيك توك أولاً من الإعدادات، أو أطفئ النشر التلقائي")
     jobs = [manager.public(manager.submit(FILES[fid], req.settings)) for fid in req.file_ids]
     return {"jobs": jobs}
 
@@ -377,8 +375,6 @@ def post_job(job_id: str, req: PostRequest):
     job = manager.get(job_id)
     if not job or job["status"] != "done" or not job.get("output_path"):
         raise HTTPException(404, "الفيديو غير جاهز")
-    if not poster.status()["linked"]:
-        raise HTTPException(409, "اربط حساب تيك توك أولاً من الإعدادات")
     if job.get("post_status") in ("queued", "uploading", "publishing", "awaiting_review"):
         raise HTTPException(409, "هذا الفيديو قيد النشر الحين")
     poster.post_now(job, req.caption.strip(), req.post_mode)

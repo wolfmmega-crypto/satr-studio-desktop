@@ -173,7 +173,7 @@ body.studio-pc #app details { border-color: var(--st-line) !important; backgroun
 
 /* sticky action dock with the gold progress bar */
 .st-dock {
-  position: sticky; bottom: 12px; z-index: 5;
+  position: sticky; bottom: 12px; z-index: 40; isolation: isolate;
   padding: 14px 16px; border-radius: var(--st-r);
   background: rgba(17,17,17,.94); border: 1px solid var(--st-line);
   backdrop-filter: blur(12px);
@@ -212,3 +212,5 @@ body.studio-pc #app .st-dock { background: #111111; }
 body.studio-pc #app .st-card .label { font-size: 12px; line-height: 1.5; color: var(--st-mute); }
 body.studio-pc #app .st-card .field > span.label:first-child { margin-top: 0; }
 @media (min-width: 1280px) { .st-controls { align-items: start; } }
+.st-dock-post { padding-top: 10px; border-top: 1px solid var(--st-line); }
+.st-dock-post textarea { min-height: 64px; resize: vertical; }

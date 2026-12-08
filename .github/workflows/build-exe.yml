@@ -129,6 +129,8 @@ jobs:
         run: |
           if (-not (Test-Path dist\SatrStudio\SatrStudio.exe)) { throw "folder build missing" }
           if (-not (Test-Path dist\SatrStudio\_internal\bin\ffmpeg.exe)) { throw "ffmpeg not bundled in the folder build" }
+          if (-not (Test-Path dist\SatrStudio\_internal\playwright\driver\node.exe)) { throw "Playwright driver not bundled" }
+          if (-not (Test-Path dist\SatrStudio\_internal\satr-chrome-extension\manifest.json)) { throw "browser extension not bundled" }
           Move-Item dist\SatrStudio-Portable.exe dist\SatrStudio.exe -Force
           $f = Get-Item dist\SatrStudio.exe
           "portable {0:N1} MB" -f ($f.Length / 1MB)

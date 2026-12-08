@@ -44,7 +44,10 @@ class Settings(BaseModel):
     # TikTok upload: size = Satr Core (1080x1920 CFR 60, H.264 High@4.2, CRF 16 / 16 Mbps), max = Satr Max (picture copied),
     # slowmo60 (Core spec, every frame kept, 2x duration), normal (your own settings)
     tiktok_mode: Literal["normal", "size", "direct", "max", "slowmo60"] = "size"
-    out_res: Literal["1080", "2160"] = "1080"  # Safe-Pass size: 1080x1920 or a lanczos upscale to 2160x3840
+    out_res: Literal["1080", "2160"] = "1080"
+    # High-fidelity 60 fps export: 1080x1920, constant 60 fps (the stream says 60 and holds 60), H.264 High@4.2,
+    # BT.709, 14 Mbps CBR, no scene-cut keyframes, audio resampled from zero; checked with ffprobe afterwards
+    hifi60: bool = False  # Safe-Pass size: 1080x1920 or a lanczos upscale to 2160x3840
     # audio / container
     audio_bitrate: int = Field(320, ge=64, le=512)
     audio_normalize: bool = False

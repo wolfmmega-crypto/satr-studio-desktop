@@ -2,14 +2,15 @@
 #  dist/SatrStudio/            folder build (instant start, nothing to unpack): packed by installer/SatrStudio.iss
 #  dist/SatrStudio-Portable.exe one-file build, kept so old copies can update themselves into the installed app
 # Build: pyinstaller SatrStudio.spec --noconfirm   (GitHub Actions does this on every push to main)
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 datas = [("static", "static"), ("satr-chrome-extension", "satr-chrome-extension")]
 import glob, os
 for f in glob.glob("bin/*.exe") + glob.glob("bin/*.dll"):
     datas.append((f, "bin"))
+datas += collect_data_files("playwright")  # Playwright's driver (node + package) for TikTok Studio posting
 
-hiddenimports = (["app.updater", "app.ai_engine", "app.autotune"] + collect_submodules("uvicorn") + collect_submodules("webview") + collect_submodules("yt_dlp")
+hiddenimports = (["app.updater", "app.ai_engine", "app.autotune", "app.verify", "app.tiktok"] + collect_submodules("playwright") + collect_submodules("uvicorn") + collect_submodules("webview") + collect_submodules("yt_dlp")
                  + ["multipart", "python_multipart", "h11"])
 
 a = Analysis(["run.py"], pathex=["."], datas=datas, hiddenimports=hiddenimports,

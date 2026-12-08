@@ -391,6 +391,17 @@ SAFEPASS_X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate
 SAFEPASS_NVENC = ["-c:v", "h264_nvenc", "-preset", "p6", "-rc", "vbr", "-cq", "19", "-b:v", "12M", "-maxrate", "13M",
                   "-bufsize", "26M", "-profile:v", "high", "-level:v", "4.2", "-pix_fmt", "yuv420p", "-g", "120",
                   *SAFEPASS_COLOR]
+# High-fidelity 60 fps (Settings.hifi60): 1080x1920, constant 60 fps, H.264 High@4.2, 14 Mbps CBR,
+# fixed 2-second closed GOP with no scene-cut keyframes, BT.709 limited range
+HIFI60_X264 = ["-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-level:v", "4.2",
+               "-b:v", "14M", "-minrate", "14M", "-maxrate", "14M", "-bufsize", "28M",
+               "-x264-params", "nal-hrd=cbr:force-cfr=1", "-pix_fmt", "yuv420p",
+               "-g", "120", "-keyint_min", "120", "-sc_threshold", "0", *SAFEPASS_COLOR, "-color_range", "tv"]
+HIFI60_NVENC = ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-profile:v", "high", "-level:v", "4.2",
+                "-rc", "cbr", "-b:v", "14M", "-maxrate", "14M", "-bufsize", "28M", "-pix_fmt", "yuv420p",
+                "-g", "120", "-strict_gop", "1", "-no-scenecut", "1", "-forced-idr", "1", "-bf", "3",
+                "-spatial-aq", "1", "-temporal-aq", "1", "-rc-lookahead", "32", *SAFEPASS_COLOR, "-color_range", "tv"]
+HIFI60_AUDIO = ["-af", "aresample=async=1:first_pts=0", *AAC_192]
 HDR_TRANSFERS = ("smpte2084", "arib-std-b67")
 
 
@@ -437,18 +448,26 @@ def build_safepass_command(src: str, out: str, info: dict, frames: dict | None =
     notes: list[str] = []
     vf = safepass_filter(v, s, notes, bool(frames))
     gpu = bool(s) and s.encoder != "cpu" and not force_cpu and toolchain.nvenc_ok("h264")
+    hifi = bool(s) and s.hifi60
+    if hifi and s.out_res != "1080":
+        s = s.model_copy(update={"out_res": "1080"})  # this mode is defined at 1080x1920 / Level 4.2
+        vf = safepass_filter(v, s, [], bool(frames))
     uhd = bool(s) and s.out_res == "2160"
     enc = list(SAFEPASS_NVENC if gpu else SAFEPASS_X264)
-    if uhd:  # 2160x3840: High@5.1, up to 18 Mbps
+    if hifi:
+        enc = list(HIFI60_NVENC if gpu else HIFI60_X264)
+    elif uhd:  # 2160x3840: High@5.1, up to 18 Mbps
         swap = {"13M": "18M", "26M": "36M", "12M": "16M", "4.2": "5.1"}
         enc = [swap.get(a, a) for a in enc]
     cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
            *(["-framerate", f"{frames['fps']:g}", "-i", frames["pattern"], "-i", src] if frames else ["-i", src]),
            "-map", "0:v:0", "-vf", vf, "-r", "60", "-fps_mode", "cfr", *enc]
-    cmd += ["-map", f"{1 if frames else 0}:a:0", *AAC_192] if info.get("audio") else ["-an"]
+    cmd += ["-map", f"{1 if frames else 0}:a:0", *(HIFI60_AUDIO if hifi else AAC_192)] if info.get("audio") else ["-an"]
     cmd += ["-map_metadata", "-1", "-max_muxing_queue_size", "2048", *MUX, out]
     cap = "18" if uhd else "13"
     head = (f"NVENC p6 CQ 19 · بحد {cap} Mbps" if gpu else f"x264 medium CRF 18 بحد {cap} Mbps")
+    if hifi:
+        head = ("NVENC p6" if gpu else "x264 slow") + " · CBR 14 Mbps · High@4.2 · GOP ثابت ثانيتين"
     size = "2160x3840 (تكبير lanczos)" if uhd else "1080x1920"
     return cmd, {"encoder": "h264_nvenc" if gpu else "libx264", "gpu": gpu, "out_fps": 60.0,
                  "notes": [f"معالجة سَطر {'4K' if uhd else 'القياسية'}: {size} · 60fps ثابت · {head}", *notes]}

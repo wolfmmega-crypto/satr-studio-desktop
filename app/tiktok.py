@@ -1,15 +1,21 @@
-"""Posting finished videos to TikTok through its web uploader.
+"""Posting finished videos to TikTok Studio through its web uploader (Playwright, Chromium-based browser).
 
-Runs a real, visible browser window with a persistent profile in tiktok_session/, so the user
-logs in once with "Link TikTok account". All page selectors come from client_config.json -> tiktok.selectors.
-One task at a time: a browser profile can only be open in one window.
+The login session is kept as a Playwright storage state in <app data>/session/state.json: the user signs in
+once, by hand, in a visible window, and later posts reuse that session in the background. When the session
+has expired, the visible sign-in window opens again by itself and the post carries on once the user is in.
+Passwords never pass through the app. A page element that cannot be found leaves a diagnostic screenshot in
+<app data>/screenshots/. All page selectors come from client_config.json -> tiktok.selectors.
+One task at a time.
 """
 from __future__ import annotations
 
 import json
+import os
 import queue
 import re
+import shutil
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -17,8 +23,11 @@ from typing import Callable
 
 from .config import CONFIG, user_data_dir
 
-SESSION_DIR = user_data_dir() / "tiktok_session"  # survives moving or updating the exe
-STATE_FILE = SESSION_DIR / "linked.json"
+DATA_DIR = user_data_dir()  # survives moving or updating the exe
+SESSION_DIR = DATA_DIR / "session"
+STATE_JSON = SESSION_DIR / "state.json"  # Playwright storage state: cookies + local storage
+SCREENSHOT_DIR = DATA_DIR / "screenshots"
+LEGACY_PROFILE = DATA_DIR / "tiktok_session"  # persistent browser profile used before state.json
 
 
 class TikTokError(Exception):
@@ -39,24 +48,37 @@ class TikTokPoster:
         return CONFIG["tiktok"]
 
     def status(self) -> dict:
-        linked = {}
-        if STATE_FILE.exists():
-            try:
-                linked = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                pass
-        return {"linked": bool(linked.get("linked")), "linked_at": linked.get("linked_at"),
+        return {"linked": self._session_valid(), "linked_at": self._linked_at(),
                 "busy": self.busy, "queued": self.q.qsize()}
+
+    @staticmethod
+    def _session_cookies() -> list[dict]:
+        try:
+            state = json.loads(STATE_JSON.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return []
+        return [c for c in state.get("cookies", []) if c.get("name") == "sessionid" and c.get("value")]
+
+    def _session_valid(self) -> bool:
+        """A saved sessionid cookie that has not expired (-1 = session cookie, kept as valid)."""
+        now = time.time()
+        return any(c.get("expires", -1) in (-1, None) or c["expires"] > now for c in self._session_cookies())
+
+    @staticmethod
+    def _linked_at() -> int | None:
+        try:
+            return int(STATE_JSON.stat().st_mtime)
+        except OSError:
+            return None
 
     def request_link(self) -> None:
         self.q.put(("link", None))
 
     def unlink(self) -> None:
-        import shutil
-
         if self.busy:
             raise TikTokError("busy")
-        shutil.rmtree(SESSION_DIR, ignore_errors=True)
+        STATE_JSON.unlink(missing_ok=True)
+        shutil.rmtree(LEGACY_PROFILE, ignore_errors=True)
         self.on_status(self.status())
 
     def post_now(self, job: dict, caption: str, post_mode: str) -> None:
@@ -104,55 +126,112 @@ class TikTokPoster:
         self.on_job_update(job)
 
     # ----------------------------------------------------------------- browser
-    def _open(self, pw):
-        SESSION_DIR.mkdir(parents=True, exist_ok=True)
-        import os
-
-        headless = os.environ.get("SATR_BROWSER_HEADLESS") == "1"  # tests only; TikTok needs a real window
-        opts = dict(user_data_dir=str(SESSION_DIR), headless=headless, viewport=None,
-                    args=["--start-maximized"], accept_downloads=False)
+    def _launch(self, pw, headless: bool, tmp: str):
+        """A fresh browser (Chrome, then Edge, or browser_executable) and a context with the saved session."""
+        opts = dict(headless=headless, downloads_path=tmp, args=[] if headless else ["--start-maximized"])
         exe = self.cfg.get("browser_executable")
+        browser = None
         if exe:
-            return pw.chromium.launch_persistent_context(executable_path=exe, **opts)
-        channel = self.cfg.get("browser_channel", "auto")
-        channels = ["chrome", "msedge"] if channel == "auto" else [channel]  # Google Chrome first, Edge if it isn't installed
-        last: Exception | None = None
-        for ch in channels:
-            try:
-                return pw.chromium.launch_persistent_context(channel=ch, **opts)
-            except Exception as exc:
-                last = exc
-        raise TikTokError(self._friendly(last or Exception("no browser")))
+            browser = pw.chromium.launch(executable_path=exe, **opts)
+        else:
+            channel = self.cfg.get("browser_channel", "auto")
+            channels = ["chrome", "msedge"] if channel == "auto" else [channel]
+            if os.environ.get("SATR_BROWSER_BUNDLED") == "1":  # tests: Playwright's own Chromium
+                channels = [None]
+            last: Exception | None = None
+            for ch in channels:
+                try:
+                    browser = pw.chromium.launch(**({"channel": ch} if ch else {}), **opts)
+                    break
+                except Exception as exc:
+                    last = exc
+            if browser is None:
+                raise TikTokError(self._friendly(last or Exception("no browser")))
+        ctx = browser.new_context(
+            storage_state=str(STATE_JSON) if STATE_JSON.exists() else None,
+            viewport={"width": 1440, "height": 900} if headless else None, accept_downloads=False)
+        return browser, ctx
 
     def _logged_in(self, ctx) -> bool:
         url = self.cfg.get("cookie_url", "https://www.tiktok.com")
         return any(c["name"] == "sessionid" and c["value"] for c in ctx.cookies(url))
 
-    def _link(self) -> None:
-        from playwright.sync_api import sync_playwright
+    @staticmethod
+    def _save_state(ctx) -> None:
+        """Write state.json atomically, readable by the current user only where the OS supports it."""
+        SESSION_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = STATE_JSON.with_suffix(".json.tmp")
+        ctx.storage_state(path=str(tmp))
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, STATE_JSON)
 
-        with sync_playwright() as pw:
-            ctx = self._open(pw)
+    def _migrate_legacy(self, pw) -> None:
+        """Earlier versions kept a whole browser profile; keep the user's sign-in by exporting it once."""
+        if STATE_JSON.exists() or not LEGACY_PROFILE.exists():
+            return
+        try:
+            ctx = pw.chromium.launch_persistent_context(str(LEGACY_PROFILE), headless=True,
+                                                        **({} if os.environ.get("SATR_BROWSER_BUNDLED") == "1"
+                                                           else {"channel": "chrome"}))
             try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
-                if not self._logged_in(ctx):
-                    page.goto(self.cfg["login_url"], wait_until="domcontentloaded")
-                deadline = time.time() + 15 * 60
-                while time.time() < deadline:
-                    if self._logged_in(ctx):
-                        STATE_FILE.write_text(json.dumps({"linked": True, "linked_at": int(time.time())}),
-                                              encoding="utf-8")
-                        page.wait_for_timeout(1500)  # let TikTok finish writing its cookies
-                        return
-                    if not ctx.pages:
-                        raise TikTokError("تم إغلاق النافذة قبل تسجيل الدخول")
-                    time.sleep(1.5)
-                raise TikTokError("انتهت مهلة تسجيل الدخول (15 دقيقة)")
+                if self._logged_in(ctx):
+                    self._save_state(ctx)
             finally:
+                ctx.close()
+        except Exception:
+            pass  # the user signs in again in the visible window
+        if STATE_JSON.exists():
+            shutil.rmtree(LEGACY_PROFILE, ignore_errors=True)
+
+    def _link(self, pw=None) -> None:
+        """Visible window on TikTok's login page; returns once the user is signed in and the state is saved."""
+        if pw is None:
+            from playwright.sync_api import sync_playwright
+
+            with sync_playwright() as pw2:
+                return self._link(pw2)
+        tmp = tempfile.mkdtemp(prefix="satr_login_")
+        browser = None
+        try:
+            headless = os.environ.get("SATR_BROWSER_HEADLESS") == "1"  # tests only
+            browser, ctx = self._launch(pw, headless, tmp)
+            page = ctx.new_page()
+            if not self._logged_in(ctx):
+                page.goto(self.cfg["login_url"], wait_until="domcontentloaded")
+            deadline = time.time() + 15 * 60
+            while time.time() < deadline:
+                if self._logged_in(ctx):
+                    page.wait_for_timeout(1500)  # let TikTok finish writing its cookies
+                    self._save_state(ctx)
+                    return
+                if page.is_closed():
+                    raise TikTokError("تم إغلاق النافذة قبل تسجيل الدخول")
+                page.wait_for_timeout(1500)
+            raise TikTokError("انتهت مهلة تسجيل الدخول (15 دقيقة)")
+        finally:
+            if browser:
                 try:
-                    ctx.close()
+                    browser.close()
                 except Exception:
                     pass
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def _screenshot(self, page, job: dict, what: str) -> str:
+        """Diagnostic picture of the page when an element is missing. Returns the file path, or ""."""
+        try:
+            SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+            path = SCREENSHOT_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}_{job.get('id', 'job')}_{what}.png"
+            page.screenshot(path=str(path), full_page=True)
+            return str(path)
+        except Exception:
+            return ""
+
+    def _missing(self, page, job: dict, what: str, message: str) -> TikTokError:
+        shot = self._screenshot(page, job, what)
+        return TikTokError(f"{message}. لقطة تشخيصية: {shot}" if shot else message)
 
     def _find_in_frames(self, page, selector: str, timeout_s: float):
         """TikTok has served the uploader both in the page and inside an iframe; look in every frame."""
@@ -191,81 +270,112 @@ class TikTokPoster:
         video = Path(job["output_path"])
         if not video.exists():
             raise TikTokError("ملف الفيديو غير موجود")
-        if not self.status()["linked"]:
-            raise TikTokError("اربط حساب تيك توك أولاً من الإعدادات")
-        sel = self.cfg["selectors"]
         settings = job["settings"]
         caption = (settings.caption or "").strip()
+        # publish mode runs in the background; review mode needs a window the user can act in
+        headless = settings.post_mode == "publish" and bool(self.cfg.get("post_headless", True))
+        if os.environ.get("SATR_BROWSER_HEADLESS") == "1":
+            headless = True
 
+        tmp = tempfile.mkdtemp(prefix="satr_post_")
+        browser = None
         with sync_playwright() as pw:
-            ctx = self._open(pw)
             try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                self._migrate_legacy(pw)
+                if not self._session_valid():
+                    self._set(job, "uploading", "سجّل دخولك إلى تيك توك في النافذة التي فُتحت")
+                    self._link(pw)
+                browser, ctx = self._launch(pw, headless, tmp)
+                page = ctx.new_page()
                 self._set(job, "uploading", "فتح صفحة الرفع")
                 page.goto(self.cfg["upload_url"], wait_until="domcontentloaded", timeout=60_000)
-                if sel["login_url_part"] in page.url or not self._logged_in(ctx):
-                    if STATE_FILE.exists():
-                        STATE_FILE.unlink()
-                    raise TikTokError("انتهت جلسة تيك توك. اضغط «ربط حساب تيك توك» من جديد")
-
-                frame, file_input = self._find_in_frames(page, sel["file_input"], 60)
-                if not file_input:
-                    raise TikTokError("لم يتم العثور على حقل رفع الملف (قد تكون صفحة تيك توك تغيّرت؛ حدّث selectors في client_config.json)")
-                file_input.set_input_files(str(video))
-                self._set(job, "uploading", "رفع الفيديو إلى تيك توك")
-
-                if caption:
-                    _, editor = self._find_in_frames(page, sel["caption_editor"], 90)
-                    if not editor:
-                        raise TikTokError("لم يتم العثور على خانة الوصف")
-                    editor.click()
-                    page.keyboard.press("Meta+A" if sys.platform == "darwin" else "Control+A")
-                    page.keyboard.press("Backspace")
-                    self._type_caption(page, caption)
-
-                # wait until TikTok has the whole file: upload at 100%, nothing processing, Post enabled
-                _, button = self._find_in_frames(page, sel["post_button"], 120)
-                if not button:
-                    raise TikTokError("لم يتم العثور على زر النشر")
-                self._wait_uploaded(page, frame, button,
-                                    float(self.cfg.get("upload_timeout_min", 20)) * 60)
-                if self._switch_on(page, sel.get("hq_toggles", [])):
-                    self._set(job, "uploading", "تم تفعيل الرفع بجودة عالية")
-                checked = self._switch_on(page, sel.get("check_toggles", []))
-                problem = self._wait_checks(page, float(self.cfg.get("check_timeout_min", 5)) * 60, job, checked)
-                # the checks can briefly disable Post again: confirm it is ready right before clicking
-                self._wait_uploaded(page, frame, button, 120)
-
-                if settings.post_mode == "publish" and not problem:
-                    self._set(job, "publishing", "نشر الفيديو")
-                    button.click()
-                    end = time.time() + 180
-                    while time.time() < end:
-                        if self._post_succeeded(page, frame):
-                            self._set(job, "posted", "تم النشر على تيك توك")
-                            return
-                        page.wait_for_timeout(1000)
-                    self._set(job, "posted_unconfirmed", "تم الضغط على نشر، لكن لم تظهر رسالة تأكيد. تحقق من حسابك")
-                    return
-
-                # review mode: leave the window for the user and watch for the post or the window closing
-                self._set(job, "awaiting_review", f"ما نشرته تلقائياً: {problem}. راجعه في نافذة المتصفح" if problem
-                          and settings.post_mode == "publish" else "الفيديو جاهز في تيك توك. راجعه واضغط «نشر» في نافذة المتصفح")
-                end = time.time() + float(self.cfg.get("review_timeout_min", 30)) * 60
-                while time.time() < end:
-                    if page.is_closed() or not ctx.pages:
-                        self._set(job, "closed", "أُغلقت النافذة بدون تأكيد النشر")
-                        return
-                    if self._post_succeeded(page, frame):
-                        self._set(job, "posted", "تم النشر على تيك توك")
-                        return
-                    page.wait_for_timeout(1000)
-                self._set(job, "closed", "انتهت مهلة المراجعة وأُغلقت النافذة")
-            finally:
+                if self.cfg["selectors"]["login_url_part"] in page.url or not self._logged_in(ctx):
+                    # the session has expired: sign in again in a visible window, then carry on
+                    browser.close()
+                    browser = None
+                    STATE_JSON.unlink(missing_ok=True)
+                    self._set(job, "uploading", "انتهت الجلسة. سجّل دخولك في النافذة التي فُتحت")
+                    self._link(pw)
+                    browser, ctx = self._launch(pw, headless, tmp)
+                    page = ctx.new_page()
+                    page.goto(self.cfg["upload_url"], wait_until="domcontentloaded", timeout=60_000)
+                    if self.cfg["selectors"]["login_url_part"] in page.url:
+                        raise self._missing(page, job, "login", "ما زالت صفحة تيك توك تطلب تسجيل الدخول")
+                self._upload_and_post(page, ctx, job, video, caption, settings)
                 try:
-                    ctx.close()
+                    self._save_state(ctx)  # TikTok rotates its cookies: keep the newest ones
                 except Exception:
                     pass
+            finally:
+                if browser:
+                    try:
+                        browser.close()
+                    except Exception:
+                        pass
+                shutil.rmtree(tmp, ignore_errors=True)
+
+    def _upload_and_post(self, page, ctx, job: dict, video: Path, caption: str, settings) -> None:
+        sel = self.cfg["selectors"]
+        frame, file_input = self._find_in_frames(page, sel["file_input"], 60)
+        if not file_input:
+            raise self._missing(page, job, "file_input",
+                                "لم يتم العثور على حقل رفع الملف (قد تكون صفحة تيك توك تغيّرت؛ حدّث selectors في client_config.json)")
+        file_input.set_input_files(str(video))
+        self._set(job, "uploading", "رفع الفيديو إلى تيك توك")
+
+        if caption:
+            _, editor = self._find_in_frames(page, sel["caption_editor"], 90)
+            if not editor:
+                raise self._missing(page, job, "caption", "لم يتم العثور على خانة الوصف")
+            editor.click()
+            page.keyboard.press("Meta+A" if sys.platform == "darwin" else "Control+A")
+            page.keyboard.press("Backspace")
+            self._type_caption(page, caption)
+
+        # wait until TikTok has the whole file: upload at 100%, nothing processing, Post enabled
+        _, button = self._find_in_frames(page, sel["post_button"], 120)
+        if not button:
+            raise self._missing(page, job, "post_button", "لم يتم العثور على زر النشر")
+        self._wait_uploaded(page, frame, button, float(self.cfg.get("upload_timeout_min", 20)) * 60)
+        if self._switch_on(page, sel.get("hq_toggles", [])):
+            self._set(job, "uploading", "تم تفعيل الرفع بجودة عالية")
+        checked = self._switch_on(page, sel.get("check_toggles", []))
+        problem = self._wait_checks(page, float(self.cfg.get("check_timeout_min", 5)) * 60, job, checked)
+        # the checks can briefly disable Post again: confirm it is ready right before clicking
+        self._wait_uploaded(page, frame, button, 120)
+
+        if settings.post_mode == "publish" and not problem:
+            self._set(job, "publishing", "نشر الفيديو")
+            button.click()
+            end = time.time() + 180
+            while time.time() < end:
+                if self._post_succeeded(page, frame):
+                    self._set(job, "posted", "تم النشر على تيك توك")
+                    return
+                page.wait_for_timeout(1000)
+            shot = self._screenshot(page, job, "no_confirmation")
+            self._set(job, "posted_unconfirmed", "تم الضغط على نشر، لكن لم تظهر رسالة تأكيد. تحقق من حسابك"
+                      + (f". لقطة تشخيصية: {shot}" if shot else ""))
+            return
+        if settings.post_mode == "publish" and problem and self.cfg.get("post_headless", True):
+            shot = self._screenshot(page, job, "check_problem")
+            self._set(job, "closed", f"ما نشرته تلقائياً: {problem}. راجع الفيديو في TikTok Studio"
+                      + (f". لقطة تشخيصية: {shot}" if shot else ""))
+            return
+
+        # review mode: leave the window for the user and watch for the post or the window closing
+        self._set(job, "awaiting_review", f"ما نشرته تلقائياً: {problem}. راجعه في نافذة المتصفح" if problem
+                  else "الفيديو جاهز في تيك توك. راجعه واضغط «نشر» في نافذة المتصفح")
+        end = time.time() + float(self.cfg.get("review_timeout_min", 30)) * 60
+        while time.time() < end:
+            if page.is_closed():
+                self._set(job, "closed", "أُغلقت النافذة بدون تأكيد النشر")
+                return
+            if self._post_succeeded(page, frame):
+                self._set(job, "posted", "تم النشر على تيك توك")
+                return
+            page.wait_for_timeout(1000)
+        self._set(job, "closed", "انتهت مهلة المراجعة وأُغلقت النافذة")
 
     # ------------------------------------------------------------------ waiting helpers
     def _busy(self, page) -> bool:

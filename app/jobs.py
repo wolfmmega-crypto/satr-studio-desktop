@@ -18,7 +18,7 @@ from .models import Settings
 
 PUBLIC_KEYS = ("id", "file_id", "filename", "status", "progress", "speed", "fps", "eta", "elapsed",
                "encoder", "gpu", "notes", "output", "output_size", "out_info", "error", "preset",
-               "created", "started", "finished", "src_size", "auto_post", "post_status", "post_note", "stage", "src_info")
+               "created", "started", "finished", "src_size", "verify", "auto_post", "post_status", "post_note", "stage", "src_info")
 
 
 def _safe_stem(name: str) -> str:
@@ -161,7 +161,7 @@ class JobManager:
         if job["src_info"].get("image"):
             return self._run_image(job, s)
         # Quick boost: header-only fix, no re-encoding
-        if s.quick_boost:
+        if s.quick_boost and not s.hifi60:
             return self._run_quick_boost(job, s)
         final = self._unique_output(job)
         tmp = final.with_name(final.stem + ".part.mp4")
@@ -269,7 +269,7 @@ class JobManager:
                 return
             if rc == 0:
                 os.replace(tmp, final)
-                if s.container_boost and s.container_boost != "off":
+                if s.container_boost and s.container_boost != "off" and not s.hifi60:
                     try:
                         from .mp4_enhance import enhance_mp4_container
                         _stage_names = {"safe": "حماية الجودة الآمنة", "max": "حماية الجودة القصوى",
@@ -287,6 +287,12 @@ class JobManager:
                            output_size=final.stat().st_size)
                 job["elapsed"] = round(job["finished"] - job["started"], 1)
                 job["out_info"] = probe(final)
+                if s.hifi60:
+                    from .verify import verify_hifi60
+                    job["stage"] = "التحقق من الملف عبر ffprobe"
+                    self._emit(job)
+                    job["verify"] = verify_hifi60(final)
+                    job["stage"] = ""
                 self._emit(job)
                 self.on_done(job)
                 return

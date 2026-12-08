@@ -382,6 +382,9 @@
               <span class="st-state" aria-hidden="true"></span>
             </header>
             <div class="st-card-body space-y-4"><div class="field">
+                <label class="toggle"><input type="checkbox" data-s="hifi60" /><span class="sw"></span>تصدير <bdi dir="ltr">60fps</bdi> عالي الدقة</label>
+                <p class="hint mt-1"><bdi dir="ltr">1080×1920 · 60fps CFR · H.264 High 4.2 · BT.709 · 14 Mbps CBR</bdi>. يُفحص الملف بعد التصدير عبر <bdi dir="ltr">ffprobe</bdi> وتظهر النتيجة في بطاقة المهمة.</p>
+              </div><div class="field">
                 <label>الفريمات <span class="en">FPS</span></label>
                 <div class="seg" data-seg="fps">
                   <button data-v="0">الأصلي</button>
@@ -479,24 +482,7 @@
           <article class="st-card st-publish">
             <header class="st-card-head"><span class="st-ico"><svg class="ico"><use href="#i-tiktok"/></svg></span><h2>النشر<span class="en">Publish</span></h2></header>
             <div class="st-card-body"><div class="mt-4 space-y-3">
-              <label class="toggle"><input type="checkbox" data-s="auto_post" /><span class="sw"></span>
-                <span>نشر تلقائي على تيك توك فور الانتهاء</span></label>
-              <div id="postBox" class="mt-3 hidden space-y-3">
-                <div id="ttNotLinked" class="hidden rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-3 text-xs text-amber-100">
-                  حساب تيك توك غير مربوط. <button class="underline underline-offset-4" data-open="settings">اربطه من الإعدادات</button>
-                </div>
-                <div class="field">
-                  <label>الكابشن والهاشتاقات <output id="capCount"></output></label>
-                  <textarea data-s="caption" rows="3" maxlength="2200" class="input" placeholder="وصف الفيديو… #fyp #gaming"></textarea>
-                </div>
-                <div class="field">
-                  <label>بعد اكتمال الرفع في تيك توك</label>
-                  <div class="seg" data-seg="post_mode">
-                    <button data-v="review">أراجع وأنشر بنفسي</button>
-                    <button data-v="publish">انشر مباشرة</button>
-                  </div>
-                </div>
-              </div>
+              <p class="text-xs text-slate-400">النشر المباشر وحقل الوصف موجودان في شريط التصدير بالأسفل.</p>
             </div><details class="group mt-4 rounded-[20px] border border-white/10 bg-black/15">
               <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-xs text-slate-300">
                 إضافة المتصفح للرفع التلقائي
@@ -512,6 +498,26 @@
           <div class="st-dock">
             <div class="flex items-center justify-between text-xs text-slate-400">
               <span id="curPresetName"></span><span id="curEncoder" class="font-mono" dir="ltr"></span>
+            </div>
+            <div class="st-dock-post mt-3">
+              <label class="toggle"><input type="checkbox" data-s="auto_post" /><span class="sw"></span>
+                <span>نشر مباشر على <bdi dir="ltr">TikTok Studio</bdi> بعد التصدير</span></label>
+              <div id="postBox" class="mt-3 hidden space-y-3 text-start">
+                <div id="ttNotLinked" class="hidden rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-3 text-xs text-amber-100">
+                  لا توجد جلسة تيك توك محفوظة. ستُفتح نافذة تسجيل الدخول تلقائياً عند أول نشر، ثم يكمل النشر في الخلفية.
+                </div>
+                <div class="field">
+                  <label>الكابشن والهاشتاقات <output id="capCount"></output></label>
+                  <textarea data-s="caption" rows="2" maxlength="2200" class="input" placeholder="وصف الفيديو… #fyp #gaming"></textarea>
+                </div>
+                <div class="field">
+                  <label>بعد اكتمال الرفع في تيك توك</label>
+                  <div class="seg" data-seg="post_mode">
+                    <button data-v="review">أراجع وأنشر بنفسي</button>
+                    <button data-v="publish">انشر مباشرة</button>
+                  </div>
+                </div>
+              </div>
             </div>
             <button id="btnStart" class="btn-cta st-go mt-3 w-full" disabled>
               <svg class="ico"><use href="#i-play"/></svg><span id="btnStartLabel">ابدأ المعالجة</span>
@@ -613,7 +619,7 @@
       </div>
       <p id="postFile" class="mt-3 truncate text-xs text-slate-400" dir="auto"></p>
       <div id="postNotLinked" class="mt-4 hidden rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-3 text-xs text-amber-100">
-        حساب تيك توك غير مربوط. <button type="button" class="underline underline-offset-4" data-open="settings">اربطه من الإعدادات</button>
+        لا توجد جلسة تيك توك محفوظة. ستُفتح نافذة تسجيل الدخول تلقائياً، ثم يكمل النشر.
       </div>
       <label for="postCaption" class="mt-4 block text-xs text-slate-300">الكابشن والهاشتاقات (اختياري) <output id="postCapCount" class="ms-1 font-mono text-slate-500" dir="ltr"></output></label>
       <textarea id="postCaption" rows="4" maxlength="2200" class="input mt-2" placeholder="وصف الفيديو… #fyp #gaming"></textarea>
