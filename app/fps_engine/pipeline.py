@@ -49,14 +49,21 @@ class Options:
     fit: str = "pad"                # pad | crop (only when the aspect ratio differs)
     quality: str = "max"            # max | balanced
     audio_kbps: int = 320
+    crf: int | None = None          # Studio: quality target (CRF for x264/x265, CQ for NVENC) instead of the profile's
+    bitrate_mbps: float | None = None  # Studio: average video bitrate instead of a quality target
+    motion_blur: bool = False       # blend pairs of real or generated frames at twice the output rate
 
     def check(self) -> None:
         if self.mode not in MODES:
             raise PlanError(f"unknown mode {self.mode!r}")
-        if self.target_fps not in (0, 60, 120):
-            raise PlanError("target_fps must be 60 or 120 (or 0 in native mode)")
-        if self.mode != "native" and self.target_fps == 0:
+        if self.target_fps not in (0, 30, 60, 120):
+            raise PlanError("target_fps must be 30, 60 or 120 (or 0 in native mode)")
+        if self.mode != "native" and self.target_fps not in (60, 120):
             raise PlanError("motion and ai modes need target_fps 60 or 120")
+        if self.crf is not None and not 0 <= self.crf <= 51:
+            raise PlanError("crf must be 0-51")
+        if self.bitrate_mbps is not None and not 0.5 <= self.bitrate_mbps <= 200:
+            raise PlanError("bitrate_mbps must be 0.5-200")
         if self.codec not in ("h264", "hevc") or self.encoder not in ("auto", "gpu", "cpu"):
             raise PlanError("codec must be h264/hevc and encoder auto/gpu/cpu")
         if self.fit not in ("pad", "crop") or self.quality not in ("max", "balanced"):
@@ -174,7 +181,21 @@ def plan(src: str | Path, opts: Options, info: dict | None = None, timing: dict 
             notes.append(f"source is already {float(src_rate):g} fps: no frames generated, "
                          f"{'kept' if target == src_rate else 'reduced'} to {float(target):g} fps")
         out_rate = target
-    interpolate = mode in ("motion", "ai") and out_rate > src_rate
+    # motion blur: average pairs of frames at twice the output rate (a 360-degree shutter look).
+    # Uses real frames when the source has them, generated frames in motion / ai mode, else nothing.
+    blur = "off"
+    gen_rate = out_rate
+    if opts.motion_blur:
+        ratio = src_rate / (2 * out_rate)
+        if src_rate >= 2 * out_rate and abs(float(ratio) - round(float(ratio))) < 0.01:
+            blur = "real"
+            notes.append(f"motion blur from real frames: pairs of {float(2 * out_rate):g} fps frames blended")
+        elif mode in ("motion", "ai"):
+            blur, gen_rate = "generated", 2 * out_rate
+            notes.append(f"motion blur: frames generated at {float(gen_rate):g} fps, then pairs blended")
+        else:
+            notes.append("motion blur skipped: it needs frames above the output rate (use Motion or AI mode)")
+    interpolate = mode in ("motion", "ai") and gen_rate > src_rate
     if mode == "ai" and interpolate and not rife_available():
         raise PlanError("AI mode needs the RIFE engine (installed with Prism/Silk from the app's AI tab)")
 
@@ -194,20 +215,29 @@ def plan(src: str | Path, opts: Options, info: dict | None = None, timing: dict 
         notes.append(f"colour matrix {in_m}/{in_r} converted to BT.709 limited range")
     shrink = v["width"] * v["height"] >= w * h
     steps: list[str] = []
+    blend = ["tmix=frames=2:weights=1 1", "framestep=2", f"fps=fps={_rate_str(out_rate)}"]
     if mode == "ai" and interpolate:
         # frames at the source's real rate, already at the output size (RIFE cost scales with pixels)
         extract_vf = ",".join(pre + [f"fps=fps={_rate_str(src_rate)}", scale])
-        vf = f"scale=flags={SCALE_FLAGS}:out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1"
-        steps = [f"frames at {float(src_rate):g} fps", f"RIFE 4.26 → {float(out_rate):g} fps", "encode"]
+        vf = ",".join((blend if blur == "generated" else [])
+                      + [f"scale=flags={SCALE_FLAGS}:out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1"])
+        steps = [f"frames at {float(src_rate):g} fps", f"RIFE 4.26 → {float(gen_rate):g} fps"] \
+            + (["blend frame pairs"] if blur == "generated" else []) + ["encode"]
     else:
         extract_vf = None
         rate_chain = [f"fps=fps={_rate_str(src_rate)}"]
         if interpolate:
             # minterpolate stops at the last source frame. Holding that frame for two more source intervals
             # and cutting at duration x rate makes video and audio end together, with no timestamp gaps
-            rate_chain += ["tpad=stop_mode=clone:stop=2", _minterpolate(out_rate),
-                           f"trim=end_frame={round(duration * float(out_rate))}"]
-            steps = [f"CFR at {float(src_rate):g} fps", f"motion-compensated interpolation → {float(out_rate):g} fps"]
+            rate_chain += ["tpad=stop_mode=clone:stop=2", _minterpolate(gen_rate),
+                           f"trim=end_frame={round(duration * float(gen_rate))}"]
+            steps = [f"CFR at {float(src_rate):g} fps", f"motion-compensated interpolation → {float(gen_rate):g} fps"]
+            if blur == "generated":
+                rate_chain += blend
+                steps.append("blend frame pairs")
+        elif blur == "real":
+            rate_chain = [resample_filter(float(src_rate), 2 * out_rate, kind == "cfr")] + blend
+            steps = [f"{float(src_rate):g} → {float(2 * out_rate):g} fps", "blend real frame pairs"]
         elif out_rate != src_rate:
             rate_chain = [resample_filter(float(src_rate), out_rate, kind == "cfr")]
             steps = [f"{float(src_rate):g} → {float(out_rate):g} fps (frame drop)"]
@@ -221,7 +251,8 @@ def plan(src: str | Path, opts: Options, info: dict | None = None, timing: dict 
         "mode": mode, "mode_label": MODES[mode], "options": asdict(opts),
         "src_kind": kind, "src_rate": _rate_str(src_rate), "src_fps": round(float(src_rate), 3),
         "out_rate": _rate_str(out_rate), "out_fps": round(float(out_rate), 3),
-        "interpolated": interpolate, "width": w, "height": h,
+        "interpolated": interpolate, "gen_rate": _rate_str(gen_rate), "motion_blur": blur,
+        "width": w, "height": h,
         "encoder": enc, "gpu": gpu, "codec": opts.codec,
         "vf": vf, "extract_vf": extract_vf, "steps": steps, "notes": notes,
         "duration": duration, "expected_frames": round(duration * float(out_rate)),
@@ -237,12 +268,14 @@ def encode_command(src: str | Path, out: str | Path, p: dict, frames_pattern: st
            "-progress", "pipe:1", "-nostats"]
     if frames_pattern:
         # image sequence: each picture is one frame at exactly 1/rate
-        cmd += ["-framerate", p["out_rate"], "-i", frames_pattern, "-i", str(src),
+        cmd += ["-framerate", p.get("gen_rate") or p["out_rate"], "-i", frames_pattern, "-i", str(src),
                 "-map", "0:v:0", "-map", "1:a:0?"]
     else:
         cmd += ["-i", str(src), "-map", "0:v:0", "-map", "0:a:0?"]
     cmd += ["-vf", p["vf"], "-fps_mode", "cfr", "-r", p["out_rate"], "-pix_fmt", "yuv420p"]
-    cmd += encoder_args(p["codec"], p["encoder"], rate, p["width"], p["height"], p["options"]["quality"])
+    o = p["options"]
+    cmd += encoder_args(p["codec"], p["encoder"], rate, p["width"], p["height"], o["quality"],
+                        crf=o.get("crf"), bitrate_mbps=o.get("bitrate_mbps"))
     cmd += COLOR_ARGS
     if p["has_audio"]:
         cmd += ["-c:a", "aac", "-b:a", f"{p['options']['audio_kbps']}k", "-ar", "48000",
@@ -267,7 +300,7 @@ def rife_command(in_dir: Path, out_dir: Path, target_frames: int) -> list[str]:
 
 
 def rife_target_frames(p: dict, src_frames: int) -> int:
-    return max(src_frames, round(src_frames * Fraction(p["out_rate"]) / Fraction(p["src_rate"])))
+    return max(src_frames, round(src_frames * Fraction(p.get("gen_rate") or p["out_rate"]) / Fraction(p["src_rate"])))
 
 
 # -------------------------------------------------------------------------- run

@@ -75,7 +75,7 @@
     { id: "pastel", name: "ناعم باستيل", en: "Soft Pastel", sw: "linear-gradient(135deg,#fbcfe8,#c7d2fe 50%,#bbf7d0)" },
   ];
   const BROADCAST_MODES = ["broadcast60", "broadcast30"];
-  const KEEP_ON_PRESET = ["hifi60", "color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost", "quick_boost", "fps_engine"];
+  const KEEP_ON_PRESET = ["hifi60", "color_preset", "motion_blur", "auto_post", "post_mode", "caption", "fit_mode", "ai_upscale", "silk", "container_boost", "quick_boost", "fps_engine", "satr_workflow"];
   const ENGINE_LABELS = { off: "", auto: "تلقائي ذكي", obx: "OBX Stealth", max: "Max", safe: "Safe" };
   let WEB_MODE = false;
 
@@ -478,6 +478,7 @@
       $$("button", seg).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     });
     syncFpsEngine();
+    syncSatrWf();
     const el = $("#engineLabel");
     if (el) el.textContent = ENGINE_LABELS[s.container_boost] || "";
     $$("[data-o]").forEach((o) => {
@@ -556,6 +557,7 @@
   function bindForm() {
     bindFx();
     bindFpsEngine();
+    bindSatrWf();
     $$("[data-s]").forEach((el) => {
       el.addEventListener("input", () => {
         let v;
@@ -756,9 +758,79 @@
       syncFpsEngine();
       settingsChanged("fps_engine");
     });
-    on("#fpsMode", (v) => { S.settings.fps_engine = v === "off" ? null : { ...base(), mode: v }; });
+    on("#fpsMode", (v) => { S.settings.fps_engine = v === "off" ? null : { ...base(), mode: v }; if (v !== "off") { S.settings.satr_workflow = null; syncSatrWf(); } });
     on("#fpsTarget", (v) => { S.settings.fps_engine = { ...base(), target_fps: Number(v) }; });
     on("#fpsCodec", (v) => { S.settings.fps_engine = { ...base(), codec: v }; });
+  }
+
+  // SATR workflows (app/fps_engine/workflows.py): every mode reads its own output back
+  const WF_HINTS = {
+    off: "",
+    turbo: "نسخ الفيديو والصوت كما هما إلى MP4 بدون أي إعادة ترميز، ثم التأكد أن الصورة مطابقة للأصل بايت ببايت",
+    turbo_safe: "ينسخ ما يصلح للنسخ ويعيد ترميز الباقي فقط، وإذا فشل الفحص يرجع لإعادة ترميز آمنة",
+    studio: "إعادة ترميز عالية الجودة H.264 / H.265 بنفس الفريمات الحقيقية",
+    preserve: "نفس الدقة ونفس الفريمات والتوقيت، ويحافظ على HDR وبيانات الألوان",
+    gaming_motion: "فريمات وسطية مولّدة (minterpolate أو RIFE) مع تقرير التشويش والأشباح",
+    tiktok_prep: "ملف جاهز للرفع اليدوي: H.264 High، 1080×1920، حتى 60 fps حقيقية، AAC 48kHz",
+  };
+  function syncSatrWf() {
+    const w = S.settings.satr_workflow, name = w ? w.name : "off";
+    ["#satrWf", "#satrWf2"].forEach((id) => $$("button", $(id)).forEach((b) => b.classList.toggle("on", b.dataset.v === name)));
+    $("#satrWfHint").textContent = WF_HINTS[name] || "";
+  }
+  function bindSatrWf() {
+    const pick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const v = b.dataset.v;
+      S.settings.satr_workflow = v === "off" ? null : { ...(S.settings.satr_workflow || {}), name: v };
+      if (v !== "off") S.settings.fps_engine = null;  // one engine per export
+      syncSatrWf();
+      syncFpsEngine();
+      settingsChanged("satr_workflow");
+    };
+    $("#satrWf").addEventListener("click", pick);
+    $("#satrWf2").addEventListener("click", pick);
+    $("#btnDiagnose").addEventListener("click", runDiagnose);
+  }
+  async function runDiagnose() {
+    const id = S.previewId || [...S.selected][0] || S.files.find((x) => x.info && !x.info.image)?.id;
+    if (!id) { toast("اختر فيديو أولاً", "err"); return; }
+    const f = S.files.find((x) => x.id === id);
+    $("#modalTitle").textContent = `تشخيص: ${f ? f.name : ""}`;
+    $("#modalBody").innerHTML = `<p class="text-xs text-slate-400">يقرأ الملف ويحلل توقيت كل فريم...</p>`;
+    openDlg("modal");
+    try {
+      const r = await api("/api/satr/diagnose", { method: "POST", body: JSON.stringify({ file_id: id }) });
+      $("#modalBody").innerHTML = diagnoseHtml(r);
+    } catch (err) { $("#modalBody").innerHTML = `<p class="text-rose-200">${esc(err.message)}</p>`; }
+  }
+  function diagnoseHtml(r) {
+    const v = r.video, a = r.audio, t = r.timestamps, n = (x) => (x == null || x === "" ? "—" : x);
+    const row = (k, val) => `<tr><th class="text-start text-slate-400">${k}</th><td dir="ltr">${esc(String(n(val)))}</td></tr>`;
+    const modes = Object.entries(r.modes).map(([k, m]) => `<tr><td dir="ltr">${esc(k)}</td><td>${m.ok ? "يعمل" : "لا يعمل"}</td>
+      <td dir="auto">${esc(m.action || "")}${[...m.reasons, ...m.notes].map((x) => `<div class="text-slate-400">${esc(x)}</div>`).join("")}</td></tr>`).join("");
+    return `<table class="w-full text-xs"><tbody>
+      ${row("الترميز", `${v.codec} ${n(v.profile)} · ${v.pix_fmt} · ${v.bit_depth}-bit`)}
+      ${row("الدقة", `${v.width}×${v.height}${v.rotation ? ` (rot ${v.rotation})` : ""}`)}
+      ${row("الفريمات", `معلن ${n(v.declared_fps)} · مقاس ${n(v.measured_fps)} · ساعة التسجيل ${n(v.capture_fps)} · ${n(v.timing)}`)}
+      ${row("معدل البت", `${n(v.bitrate_kbps)} kbps`)}
+      ${row("HDR", v.hdr ? `${v.hdr}${v.dolby_vision ? " + Dolby Vision" : ""}` : "SDR")}
+      ${row("الألوان", `${n(v.color.primaries)} / ${n(v.color.transfer)} / ${n(v.color.matrix)} / ${n(v.color.range)}`)}
+      ${row("الصوت", a ? `${a.codec} ${n(a.sample_rate)} Hz · ${n(a.channels)} ch · ${n(a.bitrate_kbps)} kbps` : "بدون صوت")}
+      ${row("التوقيت", `${t.frames} فريم · ثبات ${n(t.intervals?.consistency_pct)}% · σ ${n(t.intervals?.stdev_ms)} ms · PTS/DTS ${t.pts_dts.ok ? "سليم" : "فيه خلل"}`)}
+      </tbody></table>
+      <table class="mt-3 w-full text-xs"><thead><tr class="text-slate-400"><th class="text-start">الوضع</th><th class="text-start">الحالة</th><th class="text-start">ماذا سيفعل / لماذا</th></tr></thead><tbody>${modes}</tbody></table>`;
+  }
+  async function openSyncPreview(id) {
+    $("#modalTitle").textContent = "معاينة متزامنة: الأصل | الناتج";
+    $("#modalBody").innerHTML = `<p class="text-xs text-slate-400">يجهز مقطعاً واحداً فيه الأصل والناتج جنباً إلى جنب على نفس الساعة (بطيء ×2)...</p>`;
+    openDlg("modal");
+    try {
+      const r = await api("/api/satr/preview", { method: "POST", body: JSON.stringify({ job_id: id, slow: 2 }) });
+      $("#modalBody").innerHTML = `<video src="${r.url}?t=${Date.now()}" class="max-h-[72vh] w-full rounded-2xl bg-black" controls autoplay muted loop playsinline webkit-playsinline></video>
+        <p class="mt-2 text-xs text-slate-400" dir="auto">${r.frames} فريم، كل فريم يقابل نفس اللحظة في الجهتين (${r.compare_fps} fps، يعرض ببطء ×${r.slow_motion})</p>`;
+    } catch (err) { $("#modalBody").innerHTML = `<p class="text-rose-200">${esc(err.message)}</p>`; }
   }
 
   async function runFpsLab(id) {
@@ -1143,6 +1215,7 @@
       actions.push(`<button class="btn btn-sm" data-ext-guide="1" title="إضافة المتصفح للرفع التلقائي">${icon("gear")}إضافة المتصفح</button>`);
       actions.push(`<button class="btn btn-sm" data-openout="1">${icon("download")}فتح مجلد الناتج</button>`);
       actions.push(`<button class="btn btn-sm" data-compare="${j.id}">${icon("split")}قبل وبعد</button>`);
+      if (!j.src_info?.image) actions.push(`<button class="btn btn-sm" data-syncpv="${j.id}" title="الأصل والناتج جنباً إلى جنب على نفس الساعة">${icon("split")}معاينة متزامنة</button>`);
       actions.push(`<button class="btn btn-sm" data-fpslab="${j.id}" title="إعادة ترميز تجريبية بإعدادات منصة مفترضة وقياس SSIM / PSNR / VMAF">${icon("split")}مختبر الرفع</button>`);
       const posting = ["queued", "uploading", "publishing", "awaiting_review"].includes(j.post_status);
       if (!posting) actions.push(`<button class="btn btn-sm" data-post="${j.id}">${icon("tiktok")}نشر تلقائي في تيك توك</button>`);
@@ -1396,6 +1469,8 @@
       const c = e.target.closest("[data-cancel]"), d = e.target.closest("[data-deljob]"), cmp = e.target.closest("[data-compare]");
       const pb = e.target.closest("[data-post]");
       if (pb) { openPost(pb.dataset.post); return; }
+      const sp = e.target.closest("[data-syncpv]");
+      if (sp) { openSyncPreview(sp.dataset.syncpv); return; }
       const lb = e.target.closest("[data-fpslab]");
       if (lb) { if (!(S.fpsLab || {})[lb.dataset.fpslab]?.busy) runFpsLab(lb.dataset.fpslab); return; }
       const dl = e.target.closest("[data-dl]");

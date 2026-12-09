@@ -37,9 +37,16 @@ If the source is already at or above the target rate, `motion` and `ai` generate
   - `POST /api/fps/lab {"job_id", "profiles": ["sim60"]}`
 - **Benchmark:** `python -m app.fps_engine.bench --out bench_out --codecs h264,hevc --encoders cpu,gpu --lab sim60,sim30` writes `report.json` and `report.md`. Add `--input clip.mp4` to benchmark your own clip; the clip itself is then the reference.
 
+## SATR workflows, diagnostics and the research lab
+
+Six workflows (Turbo, Turbo Safe, Studio, Native Preservation, Gaming Motion, TikTok Preparation), the
+diagnostic report, the artifact detectors, the configurable compression presets, the synchronized
+preview and the Gaming Quality Research Lab are described with their measured results in
+[research-lab.md](research-lab.md).
+
 ## Upload simulation lab
 
-TikTok does not publish its transcoding settings, so the lab **does not reproduce TikTok**. It re-encodes each candidate with an *assumed* platform-like rung: `sim60` (1080×1920 H.264, ≤60 fps, about 4 Mbit/s) or `sim30` (≤30 fps, about 2.5 Mbit/s). It then scores every candidate against the same reference on the same clock. Adjust `lab.SIM_PROFILES` to match what you measure on real uploads.
+TikTok does not publish its transcoding settings, so the lab **does not reproduce TikTok**. It re-encodes each candidate with an *assumed* platform-like rung, for example `sim60` (1080×1920 H.264, ≤60 fps, about 4 Mbit/s) or `sim30` (≤30 fps, about 2.5 Mbit/s). It then scores every candidate against the same reference on the same clock. More presets (`1080p_hi`, `1080p_std`, `1080p_h265`, `720p`, `540p_low`) and custom rungs written as `WIDTHxHEIGHT@FPS:KBPS[:h264|hevc]` are listed in [research-lab.md](research-lab.md).
 
 ## Benchmark results
 

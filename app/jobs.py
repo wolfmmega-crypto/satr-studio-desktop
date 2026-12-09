@@ -160,6 +160,8 @@ class JobManager:
         s: Settings = job["settings"]
         if job["src_info"].get("image"):
             return self._run_image(job, s)
+        if s.satr_workflow is not None:
+            return self._run_satr_workflow(job, s)
         if s.fps_engine is not None:
             return self._run_fps_engine(job, s)
         # Quick boost: header-only fix, no re-encoding
@@ -201,6 +203,48 @@ class JobManager:
             self._encode(job, s, final, tmp, frames)
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+    def _run_satr_workflow(self, job: dict, s: Settings) -> None:
+        """Turbo / Turbo Safe / Studio / Native Preservation / Gaming Motion / TikTok Preparation, with read-back checks."""
+        from .fps_engine import workflows as wf
+
+        o = s.satr_workflow
+        job.update(status="running", started=time.time(), stage=f"{wf.WORKFLOWS[o.name]}", progress=0.0)
+        self._emit(job)
+        kw: dict = {}
+        if o.name in ("turbo_safe", "preserve", "tiktok_prep"):
+            kw = {"encoder": o.encoder}
+        elif o.name == "studio":
+            kw = {"codec": o.codec, "encoder": o.encoder, "crf": o.crf, "bitrate_mbps": o.bitrate_mbps}
+        elif o.name == "gaming_motion":
+            kw = {"codec": o.codec, "encoder": o.encoder, "target_fps": o.target_fps, "engine": o.engine,
+                  "motion_blur": o.motion_blur}
+        final = self._unique_output(job, tag=o.name)
+        try:
+            r = wf.run_workflow(o.name, job["src_path"], final, **kw)
+        except wf.WorkflowError as e:
+            job.update(status="error", error=str(e), finished=time.time(), stage="")
+            self._emit(job)
+            return
+        except Exception as e:  # noqa: BLE001 - shown to the user
+            job.update(status="error", error=f"{wf.WORKFLOWS[o.name]}: {e}", finished=time.time(), stage="")
+            self._emit(job)
+            return
+        if job["status"] == "canceled":
+            final.unlink(missing_ok=True)
+            return
+        notes = list(r.get("notes") or [])
+        if r.get("action"):
+            notes.insert(0, f"{wf.WORKFLOWS[o.name]}: {r['action']}")
+        if r.get("fallback"):
+            notes.append(f"fallback: {r['fallback']}")
+        job["notes"] = list(dict.fromkeys(job["notes"] + notes))
+        job["workflow"] = {k: r.get(k) for k in ("workflow", "reencoded", "fallback", "upload_steps", "artifacts")}
+        job.update(status="done", progress=100.0, eta=0, finished=time.time(), stage="", verify=r["verify"],
+                   output=final.name, output_path=str(final), output_size=final.stat().st_size)
+        job["elapsed"] = round(job["finished"] - job["started"], 1)
+        job["out_info"] = probe(final)
+        self._emit(job)
 
     def _run_fps_engine(self, job: dict, s: Settings) -> None:
         """SATR FPS Engine export: plan -> (RIFE frames) -> encode -> read-back validation."""

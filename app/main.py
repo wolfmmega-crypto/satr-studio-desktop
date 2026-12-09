@@ -194,7 +194,12 @@ async def fps_lab(req: FpsLabRequest):
     job = manager.get(req.job_id)
     if not job or job.get("status") != "done" or not job.get("output_path"):
         raise HTTPException(404, "Finished job not found")
-    bad = [p for p in req.profiles if p not in lab.SIM_PROFILES]
+    bad = []
+    for p in req.profiles:
+        try:
+            lab.resolve_profile(p)
+        except ValueError:
+            bad.append(p)
     if bad or not req.profiles:
         raise HTTPException(400, f"Unknown lab profiles: {bad}")
     work = OUTPUT_DIR / "_lab" / req.job_id
@@ -206,6 +211,57 @@ async def fps_lab(req: FpsLabRequest):
         raise HTTPException(500, str(e))
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+class SatrDiagnoseRequest(BaseModel):
+    file_id: str
+    deep: bool = False
+
+
+class SatrPreviewRequest(BaseModel):
+    job_id: str
+    slow: float = Field(1.0, ge=1.0, le=8.0)
+
+
+@app.post("/api/satr/diagnose", dependencies=[Depends(require_license)])
+async def satr_diagnose(req: SatrDiagnoseRequest):
+    """Codec, fps, resolution, bitrate, HDR, audio and timestamps, plus why each SATR mode can or can't run."""
+    f = FILES.get(req.file_id)
+    if not f:
+        raise HTTPException(404, "File not found")
+    from .fps_engine.diagnose import diagnose
+    try:
+        rep = await run_in_threadpool(diagnose, f["path"], req.deep)
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+    rep.pop("_hdr_side", None)
+    return rep
+
+
+@app.post("/api/satr/preview", dependencies=[Depends(require_license)])
+async def satr_preview(req: SatrPreviewRequest):
+    """Render source | output side by side on one clock (optionally slowed down) for frame-accurate comparison."""
+    job = manager.get(req.job_id)
+    if not job or job.get("status") != "done" or not job.get("output_path") or job["src_info"].get("image"):
+        raise HTTPException(404, "Finished video job not found")
+    from .fps_engine.preview import side_by_side
+    out = OUTPUT_DIR / "_preview" / f"{req.job_id}.mp4"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        r = await run_in_threadpool(side_by_side, job["src_path"], job["output_path"], out, None, 720, req.slow,
+                                    ("SOURCE", "SATR"), 30)
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
+    r.pop("path", None)
+    return {**r, "url": f"/api/satr/preview/{req.job_id}"}
+
+
+@app.get("/api/satr/preview/{job_id}", dependencies=[Depends(require_license)])
+def satr_preview_file(job_id: str):
+    p = OUTPUT_DIR / "_preview" / f"{Path(job_id).name}.mp4"
+    if not p.exists():
+        raise HTTPException(404, "No preview")
+    return FileResponse(p, media_type="video/mp4")
 
 
 @app.get("/api/ai")

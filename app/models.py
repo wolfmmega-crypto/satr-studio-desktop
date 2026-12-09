@@ -16,6 +16,18 @@ class FpsEngineOptions(BaseModel):
     quality: Literal["max", "balanced"] = "max"
 
 
+class SatrWorkflowOptions(BaseModel):
+    """SATR workflows (app/fps_engine/workflows.py). When set on Settings it replaces the normal pipeline."""
+    name: Literal["turbo", "turbo_safe", "studio", "preserve", "gaming_motion", "tiktok_prep"] = "turbo_safe"
+    codec: Literal["h264", "hevc"] = "h264"           # studio, gaming_motion
+    encoder: Literal["auto", "gpu", "cpu"] = "auto"
+    crf: Optional[int] = Field(None, ge=0, le=51)       # studio: constant quality
+    bitrate_mbps: Optional[float] = Field(None, gt=0, le=200)  # studio: average bitrate instead of crf
+    target_fps: Literal[60, 120] = 60                  # gaming_motion
+    engine: Literal["minterpolate", "rife"] = "minterpolate"
+    motion_blur: bool = False
+
+
 class Settings(BaseModel):
     preset: str = "ultra_crisp"
     # geometry
@@ -74,6 +86,7 @@ class Settings(BaseModel):
     tiktok_bypass: bool = False
     # SATR FPS Engine: frame-accurate 60 / 120 fps export with read-back validation (None = normal pipeline)
     fps_engine: Optional[FpsEngineOptions] = None
+    satr_workflow: Optional[SatrWorkflowOptions] = None
     # publishing
     auto_post: bool = False
     post_mode: Literal["review", "publish"] = "review"

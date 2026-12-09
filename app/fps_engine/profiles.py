@@ -60,28 +60,37 @@ def pick_encoder(codec: str, encoder: str) -> tuple[str, bool]:
     return sw, False
 
 
-def encoder_args(codec: str, name: str, rate: Fraction, width: int, height: int, quality: str = "max") -> list[str]:
+def encoder_args(codec: str, name: str, rate: Fraction, width: int, height: int, quality: str = "max",
+                 crf: int | None = None, bitrate_mbps: float | None = None) -> list[str]:
+    """Encoder arguments. crf / bitrate_mbps (Studio mode) replace the profile's quality target or switch
+    to an average bitrate (VBR, cap 1.5x, buffer 2x)."""
     fps = float(rate)
     rc = _rates(codec, fps, quality)
+    if crf is not None:
+        rc = {**rc, "crf": crf, "cq": crf}
+    if bitrate_mbps:
+        rc = {**rc, "avg": bitrate_mbps, "max": round(bitrate_mbps * 1.5, 2)}
     gop = max(1, round(fps * 2))          # a keyframe every 2 s
     avg, mx = f"{rc['avg']:g}M", f"{rc['max']:g}M"
     buf = f"{rc['max'] * 2:g}M"
     if name == "libx264":
+        target = ["-b:v", avg] if bitrate_mbps else ["-crf", str(rc["crf"])]
         return ["-c:v", "libx264", "-preset", "slow" if quality == "max" else "medium",
-                "-crf", str(rc["crf"]), "-maxrate", mx, "-bufsize", buf,
+                *target, "-maxrate", mx, "-bufsize", buf,
                 "-profile:v", "high", "-level:v", h264_level(width, height, fps),
                 "-g", str(gop), "-keyint_min", str(max(1, round(fps / 2))), "-bf", "3",
                 # aq-mode 3 keeps dark areas (common in games) from banding; light deblock keeps HUD text sharp
                 "-x264-params", "aq-mode=3:aq-strength=0.8:deblock=-1,-1"]
     if name == "libx265":
-        params = (f"crf={rc['crf']}:vbv-maxrate={int(rc['max'] * 1000)}:vbv-bufsize={int(rc['max'] * 2000)}:"
+        target = f"bitrate={int(rc['avg'] * 1000)}" if bitrate_mbps else f"crf={rc['crf']}"
+        params = (f"{target}:vbv-maxrate={int(rc['max'] * 1000)}:vbv-bufsize={int(rc['max'] * 2000)}:"
                   f"keyint={gop}:min-keyint={max(1, round(fps / 2))}:aq-mode=3:bframes=4:log-level=error:"
                   "colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited")
         return ["-c:v", "libx265", "-preset", "slow" if quality == "max" else "medium",
                 "-profile:v", "main", "-x265-params", params, "-tag:v", "hvc1"]
     if name in ("h264_nvenc", "hevc_nvenc"):
         args = ["-c:v", name, "-preset", "p7" if quality == "max" else "p5", "-tune", "hq",
-                "-rc", "vbr", "-cq", str(rc["cq"]), "-b:v", avg, "-maxrate", mx, "-bufsize", buf,
+                "-rc", "vbr", *([] if bitrate_mbps else ["-cq", str(rc["cq"])]), "-b:v", avg, "-maxrate", mx, "-bufsize", buf,
                 "-multipass", "fullres", "-rc-lookahead", "32", "-spatial_aq", "1", "-temporal_aq", "1",
                 "-aq-strength", "8", "-bf", "3", "-b_ref_mode", "middle", "-g", str(gop)]
         if name == "h264_nvenc":
