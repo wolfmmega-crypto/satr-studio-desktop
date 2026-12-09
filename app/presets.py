@@ -2,6 +2,23 @@
 
 PRESETS = [
     {
+        "id": "satr_ultra_bypass",
+        "name": "سَطر ألترا — ضد ضغط تيك توك (1080p60 CBR 16M + Bypass)",
+        "badge": "ضد الضغط",
+        "tagline": "1080p · 60fps CFR · NVENC H.264 High@4.2 · CBR 16 Mbps · تجاوز ضغط تيك توك تلقائي",
+        "description": "يصدّر بجودة 16 Mbps CBR ثم يرقّع حاوية MP4 تلقائياً: btrt يعلن بت ريت منخفض + تعديل timescales + حشو NAL نظيف — سيرفر تيك توك يتخطّى إعادة الترميز والجودة الفعلية تبقى عالية في mdat.",
+        "settings": {
+            "width": 1080, "height": 1920, "fit_mode": "blur", "blur_strength": 20,
+            "fps": 60, "interpolation": "none",
+            "codec": "h264", "encoder": "gpu", "rate_control": "cbr",
+            "bitrate_mbps": 16, "maxrate_mbps": 16, "cq": 18, "quality_preset": "max",
+            "sharpen": 0.0, "smart_sharpen": True, "denoise": "off", "deband": False,
+            "color_preset": "none", "saturation": 1.12, "contrast": 1.06, "brightness": 0.0, "vibrance": 0.0,
+            "hdr_tonemap": True, "audio_bitrate": 320, "audio_normalize": False, "strip_metadata": True,
+            "tiktok_bypass": True,
+        },
+    },
+    {
         "id": "satr_ultra",
         "name": "Satr Ultra 1080p60",
         "badge": "سَطر ألترا",

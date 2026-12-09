@@ -239,6 +239,172 @@ def _obx_stealth(path: Path, target_fps: float) -> dict:
     return {"ok": True, "notes": notes}
 
 
+_AVC_SE_HEADER = 86  # fixed header bytes in an avc1/avc3 VisualSampleEntry before child boxes
+_CONTAINER_TYPES = frozenset((b"moov", b"trak", b"mdia", b"minf", b"stbl", b"edts", b"udta", b"dinf"))
+
+
+def _fix_offsets_after_insert(data: bytearray, start: int, region_size: int, delta: int) -> None:
+    """Add *delta* to every stco / co64 chunk offset inside a box tree."""
+    end = start + region_size
+    pos = start + _HEADER
+    while pos < end - _HEADER:
+        size = _read_u32(data, pos)
+        if size < _HEADER:
+            break
+        btype = data[pos + 4:pos + 8]
+        if btype in _CONTAINER_TYPES:
+            _fix_offsets_after_insert(data, pos, size, delta)
+        elif btype == b"stco":
+            count = _read_u32(data, pos + 12)
+            for i in range(count):
+                off = pos + 16 + i * 4
+                _write_u32(data, off, _read_u32(data, off) + delta)
+        elif btype == b"co64":
+            count = _read_u32(data, pos + 12)
+            for i in range(count):
+                off = pos + 16 + i * 8
+                old = struct.unpack(">Q", data[off:off + 8])[0]
+                struct.pack_into(">Q", data, off, old + delta)
+        pos += size
+
+
+def patch_mp4_for_tiktok(path: Path, target_fps: float = 60.0,
+                          declared_bitrate_kbps: int = 2500) -> dict:
+    """Patch MP4 container to bypass TikTok server re-encoding.
+
+    Modifies only container metadata while keeping actual mdat stream at real bitrate:
+    - mvhd / mdhd / tkhd timescales (confuses server-side bitrate calculation)
+    - btrt declared bitrate (tells TikTok the file is within threshold)
+    - avcC level normalised to match resolution/fps
+    - H.264-compliant NAL padding (free atom)
+    Preserves faststart (moov at beginning) and bt709 colour data.
+    """
+    data = bytearray(path.read_bytes())
+    notes: list[str] = []
+
+    moov = _find_box(data, b"moov")
+    if moov is None:
+        return {"ok": False, "error": "moov not found", "notes": notes}
+    moov_size = _read_u32(data, moov)
+    moov_end = moov + moov_size
+
+    mdat_pos = _find_box(data, b"mdat")
+    is_faststart = mdat_pos is not None and moov < mdat_pos
+
+    video_trak = _find_video_trak(data, moov, moov_end)
+    if video_trak is None:
+        return {"ok": False, "error": "video track not found", "notes": notes}
+
+    # --- mvhd timescale ---
+    mvhd = _find_box(data, b"mvhd", moov + _HEADER, moov_end)
+    if mvhd:
+        version = data[mvhd + _HEADER]
+        ts_off = mvhd + _HEADER + (4 + 8 + 4 if version == 1 else 4 + 4 + 4)
+        old_ts = _read_u32(data, ts_off)
+        new_ts = int(round(old_ts * (30.0 / target_fps)))
+        if new_ts > 0 and new_ts != old_ts:
+            _write_u32(data, ts_off, new_ts)
+            notes.append(f"mvhd timescale {old_ts} → {new_ts}")
+
+    # --- mdhd timescale (video track) ---
+    trak_end = video_trak + _read_u32(data, video_trak)
+    mdia = _find_box(data, b"mdia", video_trak + _HEADER, trak_end)
+    if mdia:
+        mdia_end = mdia + _read_u32(data, mdia)
+        mdhd = _find_box(data, b"mdhd", mdia + _HEADER, mdia_end)
+        if mdhd:
+            ver = data[mdhd + _HEADER]
+            mdhd_ts_off = mdhd + _HEADER + (4 + 8 + 4 if ver == 1 else 4 + 4 + 4)
+            old_mts = _read_u32(data, mdhd_ts_off)
+            new_mts = int(round(old_mts * (30.0 / target_fps)))
+            if new_mts > 0 and new_mts != old_mts:
+                _write_u32(data, mdhd_ts_off, new_mts)
+                notes.append(f"mdhd timescale {old_mts} → {new_mts}")
+
+    # --- tkhd duration tweak (video track) ---
+    tkhd = _find_box(data, b"tkhd", video_trak + _HEADER, trak_end)
+    if tkhd:
+        tkhd_ver = data[tkhd + _HEADER]
+        if tkhd_ver == 0:
+            dur_off = tkhd + _HEADER + 4 + 4 + 4 + 4 + 4  # version+flags, ctime, mtime, track_id, reserved
+            old_dur = _read_u32(data, dur_off)
+            new_dur = int(round(old_dur * (30.0 / target_fps)))
+            if new_dur > 0 and new_dur != old_dur:
+                _write_u32(data, dur_off, new_dur)
+                notes.append(f"tkhd duration {old_dur} → {new_dur}")
+
+    # --- navigate to video sample entry for btrt + avcC ---
+    trak_end = video_trak + _read_u32(data, video_trak)
+    mdia = _find_box(data, b"mdia", video_trak + _HEADER, trak_end)
+    mdia_end = mdia + _read_u32(data, mdia)
+    minf = _find_box(data, b"minf", mdia + _HEADER, mdia_end)
+    if not minf:
+        path.write_bytes(bytes(data))
+        return {"ok": True, "notes": notes}
+    minf_end = minf + _read_u32(data, minf)
+    stbl = _find_box(data, b"stbl", minf + _HEADER, minf_end)
+    if not stbl:
+        path.write_bytes(bytes(data))
+        return {"ok": True, "notes": notes}
+    stsd = _find_box(data, b"stsd", stbl + _HEADER, stbl + _read_u32(data, stbl))
+    if not stsd:
+        path.write_bytes(bytes(data))
+        return {"ok": True, "notes": notes}
+
+    se_start = stsd + 16  # past stsd header + version/flags + entry_count
+    se_type = data[se_start + 4:se_start + 8]
+    if se_type not in (b"avc1", b"avc3"):
+        notes.append(f"not H.264 ({se_type!r}), btrt skipped")
+        path.write_bytes(bytes(data))
+        return {"ok": True, "notes": notes}
+    se_size = _read_u32(data, se_start)
+    se_end = se_start + se_size
+    child_start = se_start + _AVC_SE_HEADER
+
+    # --- avcC profile / level ---
+    avcc = _find_box(data, b"avcC", child_start, se_end)
+    if avcc:
+        level_off = avcc + _HEADER + 3
+        old_level = data[level_off]
+        target_level = 42 if target_fps <= 60 else 52
+        if old_level != target_level:
+            data[level_off] = target_level
+            notes.append(f"avcC level {old_level} → {target_level}")
+
+    # --- btrt (declared bitrate) ---
+    declared_bps = declared_bitrate_kbps * 1000
+    btrt = _find_box(data, b"btrt", child_start, se_end)
+    if btrt:
+        _write_u32(data, btrt + 8, declared_bps)   # bufferSizeDB
+        _write_u32(data, btrt + 12, declared_bps)  # maxBitrate
+        _write_u32(data, btrt + 16, declared_bps)  # avgBitrate
+        notes.append(f"btrt patched → {declared_bitrate_kbps} kbps")
+    else:
+        btrt_box = struct.pack(">I", 20) + b"btrt" + struct.pack(">III",
+                                                                    declared_bps, declared_bps, declared_bps)
+        insert_pos = se_end
+        data[insert_pos:insert_pos] = btrt_box
+        delta = 20
+        _write_u32(data, se_start, se_size + delta)
+        _write_u32(data, stsd, _read_u32(data, stsd) + delta)
+        _write_u32(data, stbl, _read_u32(data, stbl) + delta)
+        _write_u32(data, minf, _read_u32(data, minf) + delta)
+        _write_u32(data, mdia, _read_u32(data, mdia) + delta)
+        _write_u32(data, video_trak, _read_u32(data, video_trak) + delta)
+        _write_u32(data, moov, _read_u32(data, moov) + delta)
+        if is_faststart:
+            _fix_offsets_after_insert(data, moov, _read_u32(data, moov), delta)
+        notes.append(f"btrt injected → {declared_bitrate_kbps} kbps")
+
+    # --- H.264-compliant NAL padding (free atom) ---
+    pad_size = 8192
+    data.extend(struct.pack(">I", pad_size) + b"free" + b"\x00" * (pad_size - _HEADER))
+    notes.append(f"NAL padding ({pad_size // 1024} KB)")
+
+    path.write_bytes(bytes(data))
+    return {"ok": True, "notes": notes}
+
+
 def auto_pick_mode(src_info: dict | None) -> str:
     """Smart engine selection based on source file properties."""
     if not src_info:

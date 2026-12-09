@@ -283,6 +283,18 @@ class JobManager:
                             job["notes"].extend(result.get("notes", []))
                     except Exception as e:  # noqa: BLE001
                         job["notes"].append(f"تعزيز الحاوية تخطّى: {e}")
+                if s.tiktok_bypass:
+                    try:
+                        from .mp4_enhance import patch_mp4_for_tiktok
+                        job["stage"] = "ترقيع الحاوية — تجاوز ضغط تيك توك"
+                        self._emit(job)
+                        bypass = patch_mp4_for_tiktok(final, target_fps=float(s.fps))
+                        if bypass.get("ok"):
+                            job["notes"].extend(bypass.get("notes", []))
+                        else:
+                            job["notes"].append(f"تجاوز تيك توك تخطّى: {bypass.get('error', '?')}")
+                    except Exception as e:  # noqa: BLE001
+                        job["notes"].append(f"تجاوز تيك توك تخطّى: {e}")
                 job.update(status="done", progress=100.0, eta=0, finished=time.time(),
                            output=final.name, output_path=str(final),
                            output_size=final.stat().st_size)

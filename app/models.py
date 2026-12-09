@@ -59,6 +59,8 @@ class Settings(BaseModel):
     container_boost: Literal["off", "safe", "max", "obx", "auto"] = "off"
     # quick header-only fix: adjust MP4 container without re-encoding
     quick_boost: bool = False
+    # post-encode container bypass: patch btrt / timescales so TikTok skips re-encoding
+    tiktok_bypass: bool = False
     # publishing
     auto_post: bool = False
     post_mode: Literal["review", "publish"] = "review"
