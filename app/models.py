@@ -16,6 +16,7 @@ class FpsEngineOptions(BaseModel):
     quality: Literal["max", "balanced"] = "max"
     motion_blur: bool = False
     blur_strength: float = Field(1.0, ge=0.05, le=1.0)
+    denoise: Literal["off", "light", "deep"] = "off"  # gaming denoise; never a temporal averager
 
 
 class SatrWorkflowOptions(BaseModel):

@@ -313,3 +313,43 @@ def test_square_over_blur_layout_and_blur_strength(game, tmp_path):
     q = Options(mode="motion", target_fps=60, motion_blur=True, blur_strength=0.6)
     from app.fps_engine.pipeline import plan
     assert "weights=1 0.6" in plan(game["g30"], q)["vf"]
+
+
+def test_gaming_denoise_levels_plan(game):
+    """off adds nothing; light is hqdn3d, deep is nlmeans + a light unsharp; both run on the source's own
+    frames before any rate change, interpolation or scaling; no level is a temporal averager."""
+    from app.fps_engine.pipeline import DENOISE, GHOSTING_FILTERS, Options, PlanError, plan
+    off = plan(game["g30"], Options(mode="motion", target_fps=120))
+    assert not any(k in off["vf"] for k in ("hqdn3d", "nlmeans", "unsharp")) and off["denoise"] == "off"
+    light = plan(game["g30"], Options(mode="motion", target_fps=120, denoise="light"))
+    assert "hqdn3d=2.0:1.5:3.0:2.5" in light["vf"]
+    assert light["vf"].index("hqdn3d") < light["vf"].index("minterpolate") < light["vf"].index("scale=")
+    deep = plan(game["g60"], Options(mode="native", target_fps=60, denoise="deep"))
+    assert "nlmeans=s=1.5:p=5:r=9,unsharp=5:5:0.25:5:5:0" in deep["vf"]
+    assert deep["steps"][0] == "gaming denoise: deep"
+    for level in ("light", "deep"):
+        vf = plan(game["g30"], Options(mode="motion", target_fps=60, denoise=level))["vf"]
+        assert not any(g in vf for g in GHOSTING_FILTERS)
+    assert not any(f.split("=")[0] in GHOSTING_FILTERS for chain in DENOISE.values() for f in chain)
+    with pytest.raises(PlanError):
+        plan(game["g60"], Options(denoise="atadenoise"))
+
+
+def test_gaming_denoise_cleans_grain_measured(game, tmp_path):
+    """Grainy capture: each level brings the export closer to the clean footage (measured SSIM),
+    keeps every real frame, and adds no ghosting."""
+    from app.fps_engine.metrics import compare
+    from app.fps_engine.pipeline import Options, run
+    noisy = tmp_path / "noisy.mp4"
+    _ff("-i", str(game["g60"]), "-vf", "noise=alls=6:allf=t", "-c:v", "libx264", "-crf", "8", "-preset", "veryfast",
+        "-an", str(noisy))
+    ssim = {}
+    for level in ("off", "light", "deep"):
+        out = tmp_path / f"dn_{level}.mp4"
+        run(noisy, out, Options(mode="native", target_fps=0, size="source", encoder="cpu", denoise=level))
+        assert analyze_timing(out)["frame_count"] == analyze_timing(noisy)["frame_count"]
+        ssim[level] = compare(out, game["g60"], 60, 480, 480, vmaf=False)["ssim"]
+        if level != "off":
+            assert analyze_motion(out)["ghosting"]["flagged"] <= analyze_motion(tmp_path / "dn_off.mp4")["ghosting"]["flagged"]
+    print("denoise ssim vs clean", ssim)
+    assert ssim["light"] > ssim["off"] + 0.003 and ssim["deep"] > ssim["light"] + 0.01, ssim

@@ -864,7 +864,7 @@
   // Every export from this screen goes through app/fps_engine: Studio = the FPS engine with the chosen
   // size / layout / frame rate / blur, Turbo and Safe = the verified stream-copy workflows.
   const SX_KEY = "satr.sx";
-  const SX_DEFAULT = { size: "1080x1920", fit: "blur", fps: 60, blur: false, blurAmt: 60, mode: "studio", cur: null, view: "src" };
+  const SX_DEFAULT = { size: "1080x1920", fit: "blur", fps: 60, blur: false, blurAmt: 60, denoise: "off", mode: "studio", cur: null, view: "src" };
   S.sx = (() => { try { return { ...SX_DEFAULT, ...JSON.parse(localStorage.getItem(SX_KEY) || "{}"), cur: null, view: "src" }; } catch { return { ...SX_DEFAULT }; } })();
   S.caps = null;
   const sxSave = () => { try { const { cur, view, ...keep } = S.sx; localStorage.setItem(SX_KEY, JSON.stringify(keep)); } catch { /* private mode */ } };
@@ -883,7 +883,8 @@
     if (x.mode === "studio") {
       const engine = x.fps === 0 ? "native" : S.caps?.rife ? "ai" : "motion";
       s.fps_engine = { mode: engine, target_fps: x.fps, codec: "h264", encoder: "auto", size: x.size, fit: x.fit,
-        quality: "max", motion_blur: !!x.blur, blur_strength: Math.max(0.1, Math.min(1, x.blurAmt / 100)) };
+        quality: "max", motion_blur: !!x.blur, blur_strength: Math.max(0.1, Math.min(1, x.blurAmt / 100)),
+        denoise: ["off", "light", "deep"].includes(x.denoise) ? x.denoise : "off" };
     } else {
       s.satr_workflow = { name: x.mode, encoder: "auto" };
     }
@@ -917,26 +918,26 @@
     const x = S.sx, f = sxFile();
     if (f) x.cur = f.id;
     const mark = (id, v) => $$("button", $(id)).forEach((b) => b.classList.toggle("on", b.dataset.v === String(v)));
-    mark("#sxRes", x.size); mark("#sxLayout", x.fit); mark("#sxFps", x.fps); mark("#sxMode", x.mode);
+    mark("#sxRes", x.size); mark("#sxLayout", x.fit); mark("#sxFps", x.fps); mark("#sxDenoise", x.denoise); mark("#sxMode", x.mode);
     $("#sxBlur").checked = !!x.blur;
     $("#sxBlurAmt").value = x.blurAmt;
     $("#sxBlurAmt").disabled = !x.blur;
     $("#sxBlurOut").textContent = `${x.blurAmt}%`;
     const copy = x.mode !== "studio";
-    ["#sxResCard", "#sxLayoutCard", "#sxFpsCard", "#sxBlurCard"].forEach((id) => $(id).classList.toggle("is-off", copy));
-    $("#sxModeNote").textContent = {
+    ["#sxResCard", "#sxLayoutCard", "#sxFpsCard", "#sxDenoiseCard", "#sxBlurCard"].forEach((id) => $(id).classList.toggle("is-off", copy));
+    $("#sxMode").title = {
       turbo: "سريع: ينسخ الفيديو والصوت كما هما بدون إعادة ترميز، ويتأكد أن الصورة مطابقة للأصل. الدقة والتخطيط والفريمات تبقى مثل المصدر.",
       turbo_safe: "آمن: ينسخ ما يصلح للنسخ ويعيد ترميز الباقي فقط، وإذا فشل فحص النسخة يعيد الترميز بنفس الدقة والفريمات.",
       studio: "استوديو: ترميز كامل بالدقة والتخطيط والفريمات المختارة، ثم فحص الملف الناتج.",
     }[x.mode];
     const v = f?.info?.video;
     const srcFps = v?.fps ? Math.round(v.fps * 100) / 100 : null;
-    let fpsNote = "";
-    if (x.fps && srcFps) {
-      fpsNote = srcFps >= x.fps ? `المصدر ${srcFps} fps: لا تُولّد فريمات، وتُحفظ الفريمات الحقيقية.`
-        : `يولّد الفريمات الوسطية من ${srcFps} إلى ${x.fps} fps بـ ${S.caps?.rife ? "RIFE على كرت الشاشة" : "تعويض الحركة (minterpolate)"}.`;
-    } else if (x.fps === 0) fpsNote = "يبقي فريمات المصدر الحقيقية وتوقيتها كما هي.";
-    $("#sxFpsNote").textContent = fpsNote;
+    // how the frame rate is reached: one short row in the info card, the long form as a tooltip
+    let fpsHow = "فريمات المصدر";
+    if (x.fps && srcFps && srcFps < x.fps) fpsHow = S.caps?.rife ? "توليد RIFE" : "توليد minterpolate";
+    else if (x.fps && srcFps && srcFps > x.fps) fpsHow = "حذف فريمات زائدة";
+    $("#sxFps").title = x.fps === 0 ? "فريمات المصدر الحقيقية وتوقيتها كما هي"
+      : srcFps && srcFps < x.fps ? `الفريمات الوسطية تُولّد من ${srcFps} إلى ${x.fps}` : "بدون توليد: الفريمات الحقيقية فقط";
 
     // file cards
     const cards = sxVideoFiles().map((g) => {
@@ -959,6 +960,7 @@
       ["المدة", fmtDur(f.info.duration)],
       ["الدقة", copy ? "مثل المصدر" : `\u2066${ow}×${oh}\u2069 عمودي`],
       ["الفريمات المستهدفة", copy ? `${srcFps} fps (مثل المصدر)` : x.fps ? `${x.fps} fps` : `${srcFps} fps (الأصلي)`],
+      ...(copy ? [] : [["طريقة الفريمات", fpsHow], ["مضاد التشويش", { off: "إيقاف", light: "خفيف · hqdn3d", deep: "عميق · nlmeans" }[x.denoise] || "إيقاف"]]),
       ["الترميز", copy ? (x.mode === "turbo" ? "نسخ بدون ترميز" : "نسخ، أو ترميز عند الحاجة") : `${enc.gpu ? "NVENC" : "CPU"} H.264`],
     ];
     if (outV) rows.push(["الناتج المقاس", `${outV.width}×${outV.height} | ${srcFpsText(outV.fps)}${j.verify ? (j.verify.ok ? " | الفحص مطابق" : " | الفحص غير مطابق") : ""}`]);
@@ -1035,7 +1037,7 @@
       sxSave();
       renderSx();
     });
-    seg("#sxRes", "size"); seg("#sxLayout", "fit"); seg("#sxFps", "fps", Number); seg("#sxMode", "mode"); seg("#sxView", "view");
+    seg("#sxRes", "size"); seg("#sxLayout", "fit"); seg("#sxFps", "fps", Number); seg("#sxDenoise", "denoise"); seg("#sxMode", "mode"); seg("#sxView", "view");
     $("#sxBlur").addEventListener("change", (e) => { S.sx.blur = e.target.checked; sxSave(); renderSx(); });
     $("#sxBlurAmt").addEventListener("input", (e) => { S.sx.blurAmt = Number(e.target.value); $("#sxBlurOut").textContent = `${S.sx.blurAmt}%`; sxSave(); });
     $("#sxFiles").addEventListener("click", async (e) => {

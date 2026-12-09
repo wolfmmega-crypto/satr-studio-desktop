@@ -266,3 +266,26 @@ html, body { background: var(--sx-bg) !important; color: var(--sx-text); }
   .sx-page { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .sx-progress i, .sx-sw, .sx-sw::after { transition: none; } }
+
+/* right column: one continuous control panel, sections split by hairlines (no card inside card) */
+.sx-panel {
+  background: var(--sx-card); border: 1px solid var(--sx-line); border-radius: 14px; padding: 0 16px;
+}
+.sx-sec { padding: 16px 0; border-top: 1px solid rgba(229, 213, 181, 0.10); }
+.sx-sec:first-child { border-top: 0; }
+.sx-sec.is-off { opacity: .4; pointer-events: none; }
+.sx-panel .sx-k { margin-bottom: 10px; color: var(--sx-muted); font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.sx-panel .sx-seg { gap: 6px; }
+.sx-panel .sx-seg button { flex-direction: row; gap: 4px; min-height: 38px; padding: 6px 8px; font-size: 13px; font-weight: 500; border-radius: 9px; }
+.sx-panel .sx-seg button.on { font-weight: 600; }
+.sx-panel .sx-range { margin-top: 12px; }
+
+/* header: hardware badge and a single settings button */
+.sx-gear {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px;
+  background: transparent; border: 1px solid var(--sx-line); color: var(--sx-muted); cursor: pointer;
+}
+.sx-gear:hover { color: var(--sx-text); border-color: var(--sx-line-2); }
+.sx-gear .ico { width: 17px; height: 17px; }
+.sx-tab-tag { font-size: 11px; color: var(--sx-muted); margin-inline-start: 2px; }
+.sx-tab.on .sx-tab-tag { color: inherit; opacity: .75; }

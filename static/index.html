@@ -143,15 +143,12 @@
       </div>
       <nav class="sx-tabs" role="tablist" aria-label="أقسام البرنامج">
         <button role="tab" class="sx-tab on" data-sxtab="process" aria-selected="true">معالجة الفيديو</button>
-        <button role="tab" class="sx-tab" data-sxtab="check" aria-selected="false">فحص الجودة (<bdi dir="ltr">ffprobe</bdi>)</button>
+        <button role="tab" class="sx-tab" data-sxtab="check" aria-selected="false">فحص الجودة <bdi dir="ltr" class="sx-tab-tag">ffprobe</bdi></button>
         <button role="tab" class="sx-tab" data-sxtab="export" aria-selected="false">إعدادات التصدير</button>
       </nav>
       <div class="sx-hw">
         <span id="hwBadge" class="sx-hw-badge" dir="rtl"><i class="sx-dot"></i><span>فحص الجهاز…</span></span>
-        <span id="licChip" class="chip chip-ok hidden"></span>
-        <button id="btnUpdate" class="btn-icon upd-btn" title="تحديث البرنامج" aria-label="تحديث البرنامج"><svg class="ico"><use href="#i-download"/></svg><span class="upd-dot hidden"></span></button>
-        <button id="btnRefreshSys" class="btn-icon" title="إعادة فحص FFmpeg و NVENC" aria-label="إعادة الفحص"><svg class="ico"><use href="#i-refresh"/></svg></button>
-        <button class="btn-icon" data-open="settings" title="الإعدادات" aria-label="الإعدادات"><svg class="ico"><use href="#i-gear"/></svg></button>
+        <button class="sx-gear" data-open="settings" title="الإعدادات" aria-label="الإعدادات"><svg class="ico"><use href="#i-gear"/></svg></button>
       </div>
       <div id="stBanner" class="st-banner hidden" role="status"></div>
     </header>
@@ -178,54 +175,56 @@
       <!-- right column: quality and frames -->
       <aside class="sx-col" aria-label="إعدادات الجودة والفريمات">
         <h2 class="sx-h">إعدادات الجودة والفريمات</h2>
-
-        <div class="sx-card" id="sxResCard">
-          <h3 class="sx-k">الدقة <bdi dir="ltr">(Resolution)</bdi></h3>
-          <div class="sx-seg" id="sxRes">
-            <button data-v="1080x1920"><b><bdi dir="ltr">1080p</bdi></b><small>عمودي</small></button>
-            <button data-v="2160x3840"><b><bdi dir="ltr">4K UHD</bdi></b><small>عمودي</small></button>
-          </div>
-        </div>
-
-        <div class="sx-card" id="sxLayoutCard">
-          <h3 class="sx-k">تخطيط الألعاب <bdi dir="ltr">(9:16)</bdi></h3>
-          <div class="sx-seg" id="sxLayout">
-            <button data-v="blur"><b>مربع <bdi dir="ltr">1:1</bdi> + خلفية مموهة</b></button>
-            <button data-v="crop"><b>قص كامل <bdi dir="ltr">(Crop)</bdi></b></button>
-          </div>
-        </div>
-
-        <div class="sx-card" id="sxFpsCard">
-          <h3 class="sx-k">وضع الفريمات <bdi dir="ltr">(SATR FPS Engine)</bdi></h3>
-          <div class="sx-seg sx-seg3" id="sxFps">
-            <button data-v="0"><b>الأصلي</b><small><bdi dir="ltr">Original</bdi></small></button>
-            <button data-v="60"><b><bdi dir="ltr">60 FPS</bdi></b></button>
-            <button data-v="120"><b><bdi dir="ltr">120 FPS</bdi></b></button>
-          </div>
-          <p class="sx-note" id="sxFpsNote"></p>
-        </div>
-
-        <div class="sx-card" id="sxBlurCard">
-          <label class="sx-switch"><input type="checkbox" id="sxBlur" /><span class="sx-sw"></span>
-            <span>تمويه الحركة الذكي <bdi dir="ltr">(Motion Blur)</bdi></span></label>
-          <div class="sx-range"><input type="range" id="sxBlurAmt" min="10" max="100" step="5" value="60" /><output id="sxBlurOut" dir="ltr">60%</output></div>
-        </div>
-
-        <div class="sx-card">
-          <h3 class="sx-k">نمط المعالجة <bdi dir="ltr">(Processing Mode)</bdi></h3>
-          <div class="sx-seg sx-seg3" id="sxMode">
-            <button data-v="turbo_safe"><b>آمن</b><small><bdi dir="ltr">Safe</bdi></small></button>
-            <button data-v="turbo"><b>سريع</b><small><bdi dir="ltr">Turbo</bdi></small></button>
-            <button data-v="studio"><b>استوديو</b><small><bdi dir="ltr">Studio</bdi></small></button>
-          </div>
-          <p class="sx-note" id="sxModeNote"></p>
+        <div class="sx-panel">
+          <section class="sx-sec" id="sxResCard">
+            <h3 class="sx-k">الدقة</h3>
+            <div class="sx-seg" id="sxRes">
+              <button data-v="1080x1920"><bdi dir="ltr">1080p</bdi> عمودي</button>
+              <button data-v="2160x3840"><bdi dir="ltr">4K</bdi> عمودي</button>
+            </div>
+          </section>
+          <section class="sx-sec" id="sxLayoutCard">
+            <h3 class="sx-k">تخطيط الألعاب</h3>
+            <div class="sx-seg" id="sxLayout">
+              <button data-v="blur">مربع + تمويه</button>
+              <button data-v="crop">قص كامل</button>
+            </div>
+          </section>
+          <section class="sx-sec" id="sxFpsCard">
+            <h3 class="sx-k">معدل الفريمات</h3>
+            <div class="sx-seg sx-seg3" id="sxFps">
+              <button data-v="0">الأصل</button>
+              <button data-v="60"><bdi dir="ltr">60 FPS</bdi></button>
+              <button data-v="120"><bdi dir="ltr">120 FPS</bdi></button>
+            </div>
+          </section>
+          <section class="sx-sec" id="sxDenoiseCard">
+            <h3 class="sx-k">مضاد التشويش</h3>
+            <div class="sx-seg sx-seg3" id="sxDenoise">
+              <button data-v="off" title="بدون أي تنعيم: حدة التسجيل كما هي">إيقاف</button>
+              <button data-v="light" title="hqdn3d: يزيل التحبب ومربعات الضغط ويحافظ على تفاصيل السلاح ونصوص الواجهة">خفيف</button>
+              <button data-v="deep" title="nlmeans ثم حدة خفيفة: للمقاطع ذات التحبب العالي، أبطأ">عميق</button>
+            </div>
+          </section>
+          <section class="sx-sec" id="sxBlurCard">
+            <label class="sx-switch"><input type="checkbox" id="sxBlur" /><span class="sx-sw"></span><span>تمويه الحركة</span></label>
+            <div class="sx-range"><input type="range" id="sxBlurAmt" min="10" max="100" step="5" value="60" aria-label="قوة تمويه الحركة" /><output id="sxBlurOut" dir="ltr">60%</output></div>
+          </section>
+          <section class="sx-sec">
+            <h3 class="sx-k">نمط المعالجة</h3>
+            <div class="sx-seg sx-seg3" id="sxMode">
+              <button data-v="turbo_safe">آمن</button>
+              <button data-v="turbo">سريع</button>
+              <button data-v="studio">استوديو</button>
+            </div>
+          </section>
         </div>
       </aside>
 
       <!-- centre column: 9:16 preview -->
       <main class="sx-col sx-center" aria-label="معاينة الفيديو">
         <div class="sx-center-head">
-          <h2 class="sx-h">معاينة الفيديو <bdi dir="ltr">(Preview 9:16)</bdi></h2>
+          <h2 class="sx-h">المعاينة</h2>
           <div class="sx-seg sx-seg-mini" id="sxView">
             <button data-v="src" class="on">قبل</button>
             <button data-v="out" disabled>بعد</button>
@@ -237,7 +236,7 @@
             <div class="sx-fg-box"><video id="sxVid" class="sx-fg" muted playsinline webkit-playsinline preload="metadata"></video></div>
             <span class="sx-badge sx-badge-before" id="sxBadgeBefore">قبل: —</span>
             <span class="sx-badge sx-badge-after" id="sxBadgeAfter">بعد: —</span>
-            <div class="sx-empty" id="sxEmpty">أضف مقطع اللعبة من العمود الأيسر لتظهر معاينته هنا</div>
+            <div class="sx-empty" id="sxEmpty">لا يوجد مقطع</div>
           </div>
         </div>
         <div class="sx-player">
@@ -254,12 +253,11 @@
             <button type="button" class="sx-ib" id="sxMute" title="الصوت" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="sxMuteWave" d="M16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
           </div>
         </div>
-        <p class="sx-hint">المعاينة تعرض التخطيط والقص على مقطعك نفسه. الفريمات الحقيقية تُولّد وتُقاس عند التصدير، وتظهر في «بعد» عند انتهاء المعالجة.</p>
       </main>
 
       <!-- left column: files and processing -->
       <aside class="sx-col" aria-label="ملفات اللعبة والمعالجة">
-        <h2 class="sx-h">ملفات اللعبة والمعالجة</h2>
+        <h2 class="sx-h">الملفات والتصدير</h2>
         <!-- dropzone -->
         <label id="dropzone" for="fileInput" class="st-dropzone">
           <input id="fileInput" type="file" accept="video/mp4,video/quicktime,video/x-m4v,video/*,image/*,.mkv,.mts,.m2ts,.ts,.webp,.tif,.tiff" multiple class="hidden" />
@@ -297,6 +295,9 @@
     <section class="sx-page sx-check hidden" id="sxCheck" data-sxpage="check">
       <div class="sx-check-head">
         <div id="sysBadges" class="ms-auto flex flex-wrap items-center gap-2"></div>
+        <span id="licChip" class="chip chip-ok hidden"></span>
+        <button id="btnUpdate" class="btn-icon upd-btn" title="تحديث البرنامج" aria-label="تحديث البرنامج"><svg class="ico"><use href="#i-download"/></svg><span class="upd-dot hidden"></span></button>
+        <button id="btnRefreshSys" class="btn-icon" title="إعادة فحص FFmpeg و NVENC" aria-label="إعادة الفحص"><svg class="ico"><use href="#i-refresh"/></svg></button>
         <button type="button" class="btn btn-sm" id="btnDiagnoseTop">تشخيص المقطع الحالي</button>
       </div>
         <!-- jobs list -->

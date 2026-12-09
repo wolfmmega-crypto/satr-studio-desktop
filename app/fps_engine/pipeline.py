@@ -39,6 +39,24 @@ class PlanError(ValueError):
     pass
 
 
+# Gaming Denoise: spatial / short-window filters only. Temporal averagers (atadenoise, tmix, tmedian,
+# lagfun) smear fast motion into ghost trails, so they are never part of a denoise level.
+DENOISE = {
+    "off": [],
+    "light": ["hqdn3d=2.0:1.5:3.0:2.5"],
+    "deep": ["nlmeans=s=1.5:p=5:r=9", "unsharp=5:5:0.25:5:5:0"],
+}
+GHOSTING_FILTERS = ("atadenoise", "tmix", "tmedian", "lagfun")
+
+
+def denoise_filters(level: str) -> list[str]:
+    if level not in DENOISE:
+        raise PlanError(f"denoise must be one of {', '.join(DENOISE)}")
+    chain = DENOISE[level]
+    assert not any(f.split("=")[0] in GHOSTING_FILTERS for f in chain), "ghosting filter in a denoise level"
+    return list(chain)
+
+
 @dataclass
 class Options:
     mode: str = "native"            # native | motion | ai
@@ -53,6 +71,7 @@ class Options:
     bitrate_mbps: float | None = None  # Studio: average video bitrate instead of a quality target
     motion_blur: bool = False       # blend pairs of real or generated frames at twice the output rate
     blur_strength: float = 1.0      # weight of the second frame of each pair (1.0 = equal blend)
+    denoise: str = "off"            # off | light (hqdn3d) | deep (nlmeans + light unsharp)
 
     def check(self) -> None:
         if self.mode not in MODES:
@@ -71,6 +90,7 @@ class Options:
             raise PlanError("fit must be pad/crop/blur and quality max/balanced")
         if not 0.05 <= self.blur_strength <= 1.0:
             raise PlanError("blur_strength must be 0.05-1.0")
+        denoise_filters(self.denoise)
 
 
 # --------------------------------------------------------------------- helpers
@@ -219,7 +239,12 @@ def plan(src: str | Path, opts: Options, info: dict | None = None, timing: dict 
     duration = float(timing.get("duration") or info.get("duration") or 0)
     v = info["video"]
     tm = _tonemap(info, notes)
-    pre = ["setpts=PTS-STARTPTS"] + ([tm] if tm else [])
+    # denoise the source's own frames, before any rate change, interpolation or scaling:
+    # cleaner blocks for motion matching, and no generated or blended frame is filtered twice
+    dn = denoise_filters(opts.denoise)
+    if dn:
+        notes.append(f"gaming denoise ({opts.denoise}): {', '.join(f.split('=')[0] for f in dn)}")
+    pre = ["setpts=PTS-STARTPTS"] + ([tm] if tm else []) + dn
     # after the HDR tone-map the picture is already BT.709 limited range
     in_m, in_r = ("bt709", "tv") if tm else source_matrix(v)
     scale = _scale_filter(w, h, opts.fit, in_m, in_r)
@@ -259,11 +284,13 @@ def plan(src: str | Path, opts: Options, info: dict | None = None, timing: dict 
         vf = ",".join(pre + ([scale] + rate_chain if shrink else rate_chain + [scale]))
         steps.append("encode")
 
+    if dn:
+        steps.insert(0, f"gaming denoise: {opts.denoise}")
     return {
         "mode": mode, "mode_label": MODES[mode], "options": asdict(opts),
         "src_kind": kind, "src_rate": _rate_str(src_rate), "src_fps": round(float(src_rate), 3),
         "out_rate": _rate_str(out_rate), "out_fps": round(float(out_rate), 3),
-        "interpolated": interpolate, "gen_rate": _rate_str(gen_rate), "motion_blur": blur,
+        "interpolated": interpolate, "gen_rate": _rate_str(gen_rate), "motion_blur": blur, "denoise": opts.denoise,
         "width": w, "height": h,
         "encoder": enc, "gpu": gpu, "codec": opts.codec,
         "vf": vf, "extract_vf": extract_vf, "steps": steps, "notes": notes,
