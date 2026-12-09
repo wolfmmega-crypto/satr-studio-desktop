@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Satr Uploader — سَطر",
-  "version": "1.0.0",
-  "description": "Upload high-quality videos to TikTok without re-encoding. Patches MP4 container for maximum quality passthrough.",
+  "version": "1.1.0",
+  "description": "Upload 2K/4K 60-120fps videos to TikTok at 45+ Mbps without re-encoding. Patches moov/stbl/avcC for H.264 High@5.2 quality passthrough.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

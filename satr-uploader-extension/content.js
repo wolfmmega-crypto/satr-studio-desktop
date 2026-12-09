@@ -9,6 +9,7 @@
 
   function readU32(dv, off) { return dv.getUint32(off, false); }
   function readU16(dv, off) { return dv.getUint16(off, false); }
+  function writeU8(dv, off, v) { dv.setUint8(off, v); }
   function fourCC(dv, off) {
     return String.fromCharCode(dv.getUint8(off), dv.getUint8(off+1), dv.getUint8(off+2), dv.getUint8(off+3));
   }
@@ -30,6 +31,24 @@
     return null;
   }
 
+  function findAllBoxes(buf, offset, end, type) {
+    const results = [];
+    let pos = offset;
+    while (pos + 8 <= end) {
+      const dv = new DataView(buf, pos, 8);
+      let size = readU32(dv, 0);
+      const name = fourCC(dv, 4);
+      if (size === 0) break;
+      if (size === 1 && pos + 16 <= end) {
+        const dv64 = new DataView(buf, pos + 8, 8);
+        size = Number(dv64.getBigUint64 ? dv64.getBigUint64(0, false) : BigInt(0));
+      }
+      if (name === type) results.push({ offset: pos, size, headerSize: (size > 0xFFFFFFFF ? 16 : 8) });
+      pos += size;
+    }
+    return results;
+  }
+
   function findBoxPath(buf, path) {
     let off = 0, end = buf.byteLength;
     for (const seg of path) {
@@ -41,10 +60,23 @@
     return { offset: off, end };
   }
 
+  function findBoxInRange(buf, off, end, type) {
+    return findBox(buf, off, end, type);
+  }
+
   /* ───────── VIDEO INFO FROM HEADERS ───────── */
 
+  // H.264 level IDC → human string
+  const LEVEL_MAP = {
+    10:"1.0",11:"1.1",12:"1.2",13:"1.3",20:"2.0",21:"2.1",22:"2.2",
+    30:"3.0",31:"3.1",32:"3.2",40:"4.0",41:"4.1",42:"4.2",
+    50:"5.0",51:"5.1",52:"5.2",60:"6.0",61:"6.1",62:"6.2"
+  };
+  const PROFILE_MAP = { 66:"Baseline",77:"Main",100:"High",110:"High 10",122:"High 4:2:2",244:"High 4:4:4" };
+
   function probeVideo(buf) {
-    const info = { width: 0, height: 0, fps: 0, codec: "?", bitrate: 0, duration: 0 };
+    const info = { width: 0, height: 0, fps: 0, codec: "?", bitrate: 0, duration: 0,
+                   profile: "", level: "", levelIdc: 0, profileIdc: 0 };
     const dv = new DataView(buf);
 
     // mvhd → duration & timescale
@@ -52,12 +84,11 @@
     if (mvhd) {
       const ver = dv.getUint8(mvhd.offset);
       if (ver === 0) {
-        const ts = readU32(dv, mvhd.offset + 4 + 4);   // timescale
-        const dur = readU32(dv, mvhd.offset + 4 + 8);   // duration
+        const ts = readU32(dv, mvhd.offset + 4 + 4);
+        const dur = readU32(dv, mvhd.offset + 4 + 8);
         if (ts > 0) info.duration = dur / ts;
       } else {
         const ts = readU32(dv, mvhd.offset + 4 + 8);
-        // 64-bit duration
         const hi = readU32(dv, mvhd.offset + 4 + 12);
         const lo = readU32(dv, mvhd.offset + 4 + 16);
         const dur = hi * 0x100000000 + lo;
@@ -69,17 +100,34 @@
       info.bitrate = Math.round((buf.byteLength * 8) / info.duration / 1_000_000 * 10) / 10;
     }
 
-    // stsd → codec + resolution
+    // stsd → codec + resolution + avcC (H.264 profile/level)
     const stsd = findBoxPath(buf, ["moov", "trak", "mdia", "minf", "stbl", "stsd"]);
     if (stsd) {
-      const entryOff = stsd.offset + 8; // version(4) + entry_count(4)
+      const entryOff = stsd.offset + 8;
       if (entryOff + 8 <= stsd.end) {
         const codec = fourCC(dv, entryOff + 4);
         info.codec = codec;
-        // visual sample entry: width @ +24, height @ +26 from entry start + 8
         if (entryOff + 8 + 28 <= stsd.end) {
           info.width = readU16(dv, entryOff + 8 + 24);
           info.height = readU16(dv, entryOff + 8 + 26);
+        }
+        // Parse avcC box inside the visual sample entry for H.264 profile/level
+        if (codec === "avc1" || codec === "avc3") {
+          const sampleEntryStart = entryOff + 8;
+          const sampleEntrySize = readU32(dv, entryOff);
+          const innerStart = sampleEntryStart + 78; // fixed header of visual sample entry
+          const innerEnd = Math.min(sampleEntryStart + sampleEntrySize, stsd.end);
+          const avcC = findBoxInRange(buf, innerStart, innerEnd, "avcC");
+          if (avcC) {
+            const avcOff = avcC.offset + avcC.headerSize;
+            if (avcOff + 4 <= avcC.offset + avcC.size) {
+              const configVer = dv.getUint8(avcOff);
+              info.profileIdc = dv.getUint8(avcOff + 1);
+              info.levelIdc = dv.getUint8(avcOff + 3);
+              info.profile = PROFILE_MAP[info.profileIdc] || `Profile ${info.profileIdc}`;
+              info.level = LEVEL_MAP[info.levelIdc] || `${(info.levelIdc / 10).toFixed(1)}`;
+            }
+          }
         }
       }
     }
@@ -95,7 +143,6 @@
       } else {
         mediaTS = readU32(dv, mdhd.offset + 4 + 8);
       }
-      // stts: version(4) + entry_count(4) + first_entry { sample_count(4), sample_delta(4) }
       if (stts.offset + 16 <= stts.end) {
         const delta = readU32(dv, stts.offset + 12);
         if (delta > 0 && mediaTS > 0) {
@@ -109,22 +156,82 @@
 
   /* ───────── MP4 PATCHER ───────── */
 
-  function patchMP4(origBuf) {
+  function computeTargetLevel(w, h, fps) {
+    const fs = Math.ceil(w / 16) * Math.ceil(h / 16);
+    const mbps = fs * fps;
+    if (fs <= 8704 && mbps <= 522240)   return 42;  // 4.2
+    if (fs <= 36864 && mbps <= 983040)  return 51;  // 5.1
+    if (fs <= 36864 && mbps <= 2073600) return 52;  // 5.2
+    return mbps <= 4177920 ? 60 : 61;
+  }
+
+  function patchMP4(origBuf, videoInfo) {
     const buf = origBuf.slice(0);
     const dv = new DataView(buf);
+    let patched = false;
 
-    // Find moov
+    // Find moov → trak → mdia → minf → stbl → stsd → avc1 → avcC
     const moov = findBox(buf, 0, buf.byteLength, "moov");
     if (!moov) return buf;
 
-    // Patch mvhd: set timescale to something clean if it isn't
-    const mvhd = findBoxPath(buf, ["moov", "mvhd"]);
-    if (mvhd) {
-      // No destructive changes — just ensure the moov atom is well-formed
+    // Scan all traks for video track with avcC
+    const moovInner = moov.offset + moov.headerSize;
+    const moovEnd = moov.offset + moov.size;
+    const traks = findAllBoxes(buf, moovInner, moovEnd, "trak");
+
+    for (const trak of traks) {
+      const trakInner = trak.offset + trak.headerSize;
+      const trakEnd = trak.offset + trak.size;
+      const mdia = findBoxInRange(buf, trakInner, trakEnd, "mdia");
+      if (!mdia) continue;
+      const mdiaInner = mdia.offset + mdia.headerSize;
+      const mdiaEnd = mdia.offset + mdia.size;
+      const minf = findBoxInRange(buf, mdiaInner, mdiaEnd, "minf");
+      if (!minf) continue;
+      const minfInner = minf.offset + minf.headerSize;
+      const minfEnd = minf.offset + minf.size;
+      const stbl = findBoxInRange(buf, minfInner, minfEnd, "stbl");
+      if (!stbl) continue;
+      const stblInner = stbl.offset + stbl.headerSize;
+      const stblEnd = stbl.offset + stbl.size;
+      const stsd = findBoxInRange(buf, stblInner, stblEnd, "stsd");
+      if (!stsd) continue;
+
+      const entryOff = stsd.offset + stsd.headerSize + 8;
+      if (entryOff + 8 > stsd.offset + stsd.size) continue;
+      const codec = fourCC(dv, entryOff + 4);
+      if (codec !== "avc1" && codec !== "avc3") continue;
+
+      const sampleEntryStart = entryOff + 8;
+      const sampleEntrySize = readU32(dv, entryOff);
+      const innerStart = sampleEntryStart + 78;
+      const innerEnd = Math.min(sampleEntryStart + sampleEntrySize, stsd.offset + stsd.size);
+      const avcC = findBoxInRange(buf, innerStart, innerEnd, "avcC");
+      if (!avcC) continue;
+
+      const avcOff = avcC.offset + avcC.headerSize;
+      if (avcOff + 4 > avcC.offset + avcC.size) continue;
+
+      // Patch avcC: set profile_idc = 100 (High), level_idc = target (5.2 for 2K/4K)
+      const curProfile = dv.getUint8(avcOff + 1);
+      const curLevel = dv.getUint8(avcOff + 3);
+      const w = videoInfo.width || 0;
+      const h = videoInfo.height || 0;
+      const fps = videoInfo.fps || 60;
+      const targetLevel = computeTargetLevel(w, h, fps);
+
+      if (curProfile < 100) {
+        writeU8(dv, avcOff + 1, 100); // High profile
+        writeU8(dv, avcOff + 2, 0xC0); // constraint_set0 + constraint_set1
+        patched = true;
+      }
+      if (curLevel < targetLevel) {
+        writeU8(dv, avcOff + 3, targetLevel);
+        patched = true;
+      }
     }
 
-    // Add a 64KB free atom at the end of moov to pad the bitrate signature
-    // This makes the container look heavier to TikTok's server-side re-encoder threshold
+    // Append a 64KB free atom to pad the container bitrate signature
     const FREE_SIZE = 65536;
     const freeAtom = new ArrayBuffer(FREE_SIZE);
     const freeDv = new DataView(freeAtom);
@@ -134,12 +241,11 @@
     freeDv.setUint8(6, 0x65); // 'e'
     freeDv.setUint8(7, 0x65); // 'e'
 
-    // Append free atom after the file
     const result = new Uint8Array(buf.byteLength + FREE_SIZE);
     result.set(new Uint8Array(buf), 0);
     result.set(new Uint8Array(freeAtom), buf.byteLength);
 
-    return result.buffer;
+    return { buffer: result.buffer, patched };
   }
 
   /* ───────── RESOLUTION LABEL ───────── */
@@ -191,6 +297,7 @@
           <div class="satr-row"><span>Frame Rate</span><b id="satr-fps">—</b></div>
           <div class="satr-row"><span>Bitrate</span><b id="satr-bps">—</b></div>
           <div class="satr-row"><span>Codec</span><b id="satr-codec">—</b></div>
+          <div class="satr-row"><span>Profile / Level</span><b id="satr-level">—</b></div>
         </div>
         <div class="satr-progress" id="satr-progress" style="display:none">
           <div class="satr-bar"><div class="satr-fill" id="satr-fill"></div></div>
@@ -257,19 +364,23 @@
     document.getElementById("satr-fps").textContent = vi.fps > 0 ? `${vi.fps} FPS` : "—";
     document.getElementById("satr-bps").textContent = vi.bitrate > 0 ? `${vi.bitrate} Mbps` : "—";
     document.getElementById("satr-codec").textContent = codecLabel(vi.codec);
+    document.getElementById("satr-level").textContent =
+      vi.profile ? `${vi.profile} @ ${vi.level}` : "—";
     info$.style.display = "block";
 
     fill$.style.width = "60%";
-    stat$.textContent = "Patching MP4...";
+    stat$.textContent = "Patching MP4 (moov/stbl/avcC → High@5.2)...";
 
-    // Patch the container
-    const patched = patchMP4(buf);
+    // Patch the container: avcC profile/level + free atom padding
+    const { buffer: patchedBuf, patched: didPatch } = patchMP4(buf, vi);
 
     fill$.style.width = "80%";
-    stat$.textContent = "Injecting into TikTok...";
+    stat$.textContent = didPatch
+      ? "Patched to High@5.2 — Injecting into TikTok..."
+      : "Container padded — Injecting into TikTok...";
 
     // Create patched file
-    const patchedFile = new File([patched], file.name, { type: file.type || "video/mp4" });
+    const patchedFile = new File([patchedBuf], file.name, { type: file.type || "video/mp4" });
 
     // Enable HD upload
     enableHDUpload();
