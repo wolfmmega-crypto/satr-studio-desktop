@@ -6,7 +6,7 @@ PRESETS = [
         "name": "سَطر ألترا — ضد ضغط تيك توك (1080p60 CBR 16M + Bypass)",
         "badge": "ضد الضغط",
         "tagline": "1080p · 60fps CFR · NVENC H.264 High@4.2 · CBR 16 Mbps · تجاوز ضغط تيك توك تلقائي",
-        "description": "يصدّر بجودة 16 Mbps CBR ثم يرقّع حاوية MP4 تلقائياً: btrt يعلن بت ريت منخفض + تعديل timescales + حشو NAL نظيف — سيرفر تيك توك يتخطّى إعادة الترميز والجودة الفعلية تبقى عالية في mdat.",
+        "description": "يصدّر 1080p60 بمعدل ثابت CBR 16 Mbps، ثم يرقّع حاوية MP4 تلقائياً: صندوق btrt يعلن بت ريت منخفض + حشو نظيف في آخر الملف. الصورة والصوت والتوقيت وألوان BT.709 وترتيب faststart تبقى كما هي بالضبط.",
         "settings": {
             "width": 1080, "height": 1920, "fit_mode": "blur", "blur_strength": 20,
             "fps": 60, "interpolation": "none",

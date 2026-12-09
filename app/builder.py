@@ -465,6 +465,23 @@ def safepass_filter(v: dict, s: Settings | None, notes: list[str], frames: bool 
     return ",".join(chain)
 
 
+def _safepass_cbr(enc: list[str], mbps: float) -> list[str]:
+    """Swap Safe-Pass's VBR/CRF rate options for a constant bitrate of *mbps*."""
+    drop = {"-rc", "-cq", "-crf", "-b:v", "-maxrate", "-bufsize"}
+    out: list[str] = []
+    it = iter(enc)
+    for a in it:
+        if a in drop:
+            next(it, None)
+            continue
+        out.append(a)
+    b, buf = f"{mbps:g}M", f"{mbps * 2:g}M"
+    rate = ["-b:v", b, "-minrate", b, "-maxrate", b, "-bufsize", buf]
+    if "h264_nvenc" in out:
+        return out + ["-rc", "cbr", *rate]
+    return out + [*rate, "-x264-params", "nal-hrd=cbr"]
+
+
 def build_safepass_command(src: str, out: str, info: dict, frames: dict | None = None,
                            s: Settings | None = None, force_cpu: bool = False) -> tuple[list[str], dict]:
     v = info.get("video") or {}
@@ -484,6 +501,8 @@ def build_safepass_command(src: str, out: str, info: dict, frames: dict | None =
     elif uhd:
         swap = {"13M": "18M", "26M": "36M", "12M": "16M"}
         enc = [swap.get(a, a) for a in enc]
+    if s and s.tiktok_bypass and not hifi and s.rate_control == "cbr":
+        enc = _safepass_cbr(enc, s.bitrate_mbps)
     enc = [lvl if a == "__LVL__" else a for a in enc]
     cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
            *(["-framerate", f"{frames['fps']:g}", "-i", frames["pattern"], "-i", src] if frames else ["-i", src]),

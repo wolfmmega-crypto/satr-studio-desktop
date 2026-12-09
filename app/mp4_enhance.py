@@ -251,7 +251,7 @@ def _fix_offsets_after_insert(data: bytearray, start: int, region_size: int, del
         size = _read_u32(data, pos)
         if size < _HEADER:
             break
-        btype = data[pos + 4:pos + 8]
+        btype = bytes(data[pos + 4:pos + 8])
         if btype in _CONTAINER_TYPES:
             _fix_offsets_after_insert(data, pos, size, delta)
         elif btype == b"stco":
@@ -270,14 +270,12 @@ def _fix_offsets_after_insert(data: bytearray, start: int, region_size: int, del
 
 def patch_mp4_for_tiktok(path: Path, target_fps: float = 60.0,
                           declared_bitrate_kbps: int = 2500) -> dict:
-    """Patch MP4 container to bypass TikTok server re-encoding.
+    """Declare a low bitrate in the video sample entry's btrt box and append a free atom.
 
-    Modifies only container metadata while keeping actual mdat stream at real bitrate:
-    - mvhd / mdhd / tkhd timescales (confuses server-side bitrate calculation)
-    - btrt declared bitrate (tells TikTok the file is within threshold)
-    - avcC level normalised to match resolution/fps
-    - H.264-compliant NAL padding (free atom)
-    Preserves faststart (moov at beginning) and bt709 colour data.
+    Timing boxes (mvhd / mdhd / tkhd / stts) and avcC are left untouched: rescaling a
+    timescale without the sample durations slows the video to half speed and desyncs audio,
+    and avcC must keep matching the SPS. mdat, faststart order and colour boxes stay as they are.
+    *target_fps* is kept for call compatibility.
     """
     data = bytearray(path.read_bytes())
     notes: list[str] = []
@@ -285,8 +283,7 @@ def patch_mp4_for_tiktok(path: Path, target_fps: float = 60.0,
     moov = _find_box(data, b"moov")
     if moov is None:
         return {"ok": False, "error": "moov not found", "notes": notes}
-    moov_size = _read_u32(data, moov)
-    moov_end = moov + moov_size
+    moov_end = moov + _read_u32(data, moov)
 
     mdat_pos = _find_box(data, b"mdat")
     is_faststart = mdat_pos is not None and moov < mdat_pos
@@ -295,45 +292,7 @@ def patch_mp4_for_tiktok(path: Path, target_fps: float = 60.0,
     if video_trak is None:
         return {"ok": False, "error": "video track not found", "notes": notes}
 
-    # --- mvhd timescale ---
-    mvhd = _find_box(data, b"mvhd", moov + _HEADER, moov_end)
-    if mvhd:
-        version = data[mvhd + _HEADER]
-        ts_off = mvhd + _HEADER + (4 + 8 + 4 if version == 1 else 4 + 4 + 4)
-        old_ts = _read_u32(data, ts_off)
-        new_ts = int(round(old_ts * (30.0 / target_fps)))
-        if new_ts > 0 and new_ts != old_ts:
-            _write_u32(data, ts_off, new_ts)
-            notes.append(f"mvhd timescale {old_ts} → {new_ts}")
-
-    # --- mdhd timescale (video track) ---
-    trak_end = video_trak + _read_u32(data, video_trak)
-    mdia = _find_box(data, b"mdia", video_trak + _HEADER, trak_end)
-    if mdia:
-        mdia_end = mdia + _read_u32(data, mdia)
-        mdhd = _find_box(data, b"mdhd", mdia + _HEADER, mdia_end)
-        if mdhd:
-            ver = data[mdhd + _HEADER]
-            mdhd_ts_off = mdhd + _HEADER + (4 + 8 + 4 if ver == 1 else 4 + 4 + 4)
-            old_mts = _read_u32(data, mdhd_ts_off)
-            new_mts = int(round(old_mts * (30.0 / target_fps)))
-            if new_mts > 0 and new_mts != old_mts:
-                _write_u32(data, mdhd_ts_off, new_mts)
-                notes.append(f"mdhd timescale {old_mts} → {new_mts}")
-
-    # --- tkhd duration tweak (video track) ---
-    tkhd = _find_box(data, b"tkhd", video_trak + _HEADER, trak_end)
-    if tkhd:
-        tkhd_ver = data[tkhd + _HEADER]
-        if tkhd_ver == 0:
-            dur_off = tkhd + _HEADER + 4 + 4 + 4 + 4 + 4  # version+flags, ctime, mtime, track_id, reserved
-            old_dur = _read_u32(data, dur_off)
-            new_dur = int(round(old_dur * (30.0 / target_fps)))
-            if new_dur > 0 and new_dur != old_dur:
-                _write_u32(data, dur_off, new_dur)
-                notes.append(f"tkhd duration {old_dur} → {new_dur}")
-
-    # --- navigate to video sample entry for btrt + avcC ---
+    # --- navigate to the video sample entry ---
     trak_end = video_trak + _read_u32(data, video_trak)
     mdia = _find_box(data, b"mdia", video_trak + _HEADER, trak_end)
     mdia_end = mdia + _read_u32(data, mdia)
@@ -360,16 +319,6 @@ def patch_mp4_for_tiktok(path: Path, target_fps: float = 60.0,
     se_size = _read_u32(data, se_start)
     se_end = se_start + se_size
     child_start = se_start + _AVC_SE_HEADER
-
-    # --- avcC profile / level ---
-    avcc = _find_box(data, b"avcC", child_start, se_end)
-    if avcc:
-        level_off = avcc + _HEADER + 3
-        old_level = data[level_off]
-        target_level = 42 if target_fps <= 60 else 52
-        if old_level != target_level:
-            data[level_off] = target_level
-            notes.append(f"avcC level {old_level} → {target_level}")
 
     # --- btrt (declared bitrate) ---
     declared_bps = declared_bitrate_kbps * 1000

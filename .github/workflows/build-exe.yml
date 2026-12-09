@@ -132,7 +132,8 @@ jobs:
           if (-not (Test-Path dist\SatrStudio\_internal\bin\ffmpeg.exe)) { throw "ffmpeg not bundled in the folder build" }
           if (-not (Test-Path dist\SatrStudio\_internal\playwright\driver\node.exe)) { throw "Playwright driver not bundled" }
           if (-not (Test-Path dist\SatrStudio\_internal\satr-chrome-extension\manifest.json)) { throw "browser extension not bundled" }
-          Move-Item dist\SatrStudio-Portable.exe dist\SatrStudio.exe -Force
+          if (-not (Test-Path dist\SatrStudio-Portable.exe)) { throw "portable build missing" }
+          Copy-Item dist\SatrStudio-Portable.exe dist\SatrStudio.exe -Force
           $f = Get-Item dist\SatrStudio.exe
           "portable {0:N1} MB" -f ($f.Length / 1MB)
           if ($f.Length -lt 20MB) { throw "exe is unexpectedly small" }
@@ -168,6 +169,7 @@ jobs:
           path: |
             dist/SatrStudio-Setup.exe
             dist/SatrStudio.exe
+            dist/SatrStudio-Portable.exe
             dist/satr-uploader-extension.zip
 
       - name: Publish release
@@ -179,12 +181,13 @@ jobs:
           files: |
             dist/SatrStudio-Setup.exe
             dist/SatrStudio.exe
+            dist/SatrStudio-Portable.exe
             dist/satr-uploader-extension.zip
             aibundle/satr-ai-windows.zip
           body: |
             سَطر · Satr Studio للويندوز
             - حمّل `SatrStudio-Setup.exe` وثبّته (بدون صلاحيات أدمن)، يطلع له اختصار على سطح المكتب وقائمة ابدأ، ويفتح فوراً ويتحدث لحاله.
-            - `SatrStudio.exe` نسخة محمولة للي عندهم النسخة القديمة: تثبّت البرنامج السريع تلقائياً.
+            - `SatrStudio.exe` و `SatrStudio-Portable.exe` نفس النسخة المحمولة (ملف واحد بدون تثبيت). وللي عندهم النسخة القديمة: تثبّت البرنامج السريع تلقائياً.
             - يستخدم كرت NVIDIA (NVENC) تلقائياً، ويتحول للمعالج إذا لم يتوفر.
             - FFmpeg مضمّن (بناء GPL من BtbN/FFmpeg-Builds).
             - `satr-uploader-extension.zip` إضافة المتصفح للرفع المباشر.
