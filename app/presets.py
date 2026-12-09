@@ -2,6 +2,22 @@
 
 PRESETS = [
     {
+        "id": "satr_ultra",
+        "name": "Satr Ultra 4K",
+        "badge": "سَطر ألترا",
+        "tagline": "2160p · 60fps · NVENC H.264 High@5.2 · 45–55 Mbps · Deband + CAS",
+        "description": "أعلى جودة ممكنة مع سلسلة فلاتر سَطر ألترا: deband ثم denoise ثم lanczos ثم CAS 1.4 مع ألوان Vivid ومحرك NVENC.",
+        "settings": {
+            "width": 2160, "height": 3840, "fit_mode": "blur", "blur_strength": 24,
+            "fps": 60, "interpolation": "blend",
+            "codec": "h264", "encoder": "gpu", "rate_control": "vbr",
+            "bitrate_mbps": 45, "maxrate_mbps": 55, "cq": 16, "quality_preset": "max",
+            "sharpen": 1.4, "smart_sharpen": True, "denoise": "light", "deband": True,
+            "color_preset": "vivid", "saturation": 1.15, "contrast": 1.08, "brightness": 0.0, "vibrance": 0.3,
+            "hdr_tonemap": True, "audio_bitrate": 320, "audio_normalize": False, "strip_metadata": True,
+        },
+    },
+    {
         "id": "ultra_crisp",
         "name": "TikTok Ultra Crisp",
         "badge": "الموصى به",

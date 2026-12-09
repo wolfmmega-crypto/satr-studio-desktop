@@ -676,6 +676,7 @@
     settingsChanged();
   }
   const SMART = {
+    satr_ultra: { sharpen: 1.4, smart_sharpen: true, color_preset: "vivid", interpolation: "blend", motion_blur: "off", hdr_tonemap: true, contrast: 1.08, saturation: 1.15, vibrance: 0.3 },
     gaming: { sharpen: 0.8, smart_sharpen: false, color_preset: "vivid", interpolation: "blend", motion_blur: "off", hdr_tonemap: true },
     real: { sharpen: 0.4, smart_sharpen: false, color_preset: "none", interpolation: "blend", motion_blur: "on", hdr_tonemap: true },
     smooth: { sharpen: 0.6, smart_sharpen: false, interpolation: "mci", motion_blur: "on", hdr_tonemap: true },
@@ -686,6 +687,14 @@
     syncForm();
     settingsChanged();
     toast(`تم تطبيق قالب: ${b.querySelector("b").textContent}`);
+  }));
+  // 3-tab sidebar switching
+  $$(".st-tabs [role=tab]").forEach((tab) => tab.addEventListener("click", () => {
+    $$(".st-tabs [role=tab]").forEach((t) => { t.classList.remove("on"); t.setAttribute("aria-selected", "false"); });
+    tab.classList.add("on"); tab.setAttribute("aria-selected", "true");
+    $$(".st-tab-panel").forEach((p) => p.classList.add("st-tab-hidden"));
+    const panel = document.getElementById(tab.getAttribute("aria-controls"));
+    if (panel) panel.classList.remove("st-tab-hidden");
   }));
   // estimated quality score /100 (same formula as the web)
   function qScore(o) {

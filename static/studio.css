@@ -142,7 +142,7 @@ body.studio-pc #app .st-card.is-on { border-color: rgba(212,175,55,.35); box-sha
 .st-card-body { padding: 16px; }
 @media (min-width: 1280px) {
   .st-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .st-controls > .st-topbar, .st-controls > .st-tier, .st-controls > .st-publish, .st-controls > .st-dock, .st-controls > .lg { grid-column: 1 / -1; }
+  .st-controls > .st-topbar, .st-controls > .st-tier, .st-controls > .st-tabs, .st-controls > .st-tab-panel, .st-controls > .st-publish, .st-controls > .st-dock, .st-controls > .lg { grid-column: 1 / -1; }
   .st-controls > * + * { margin-top: 0 !important; }
 }
 
@@ -214,3 +214,39 @@ body.studio-pc #app .st-card .field > span.label:first-child { margin-top: 0; }
 @media (min-width: 1280px) { .st-controls { align-items: start; } }
 .st-dock-post { padding-top: 10px; border-top: 1px solid var(--st-line); }
 .st-dock-post textarea { min-height: 64px; resize: vertical; }
+
+/* ---------- 3-tab Liquid Glass sidebar */
+.st-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px;
+  border-radius: 16px;
+  background: rgba(17,17,17,.7);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.08);
+  box-shadow: 0 4px 24px -8px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.04);
+}
+.st-tab {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 8px; border-radius: 12px;
+  font-size: 12.5px; font-weight: 600; color: var(--st-mute);
+  transition: background .2s, color .2s, box-shadow .2s;
+  white-space: nowrap; cursor: pointer; border: none; background: none;
+}
+.st-tab .ico { width: 15px; height: 15px; flex: none; }
+.st-tab:hover { color: var(--st-text); background: rgba(255,255,255,.04); }
+.st-tab.on {
+  color: #0A0A0A; background: var(--st-gold);
+  box-shadow: 0 6px 20px -10px rgba(212,175,55,.8);
+}
+.st-tab-panel { display: contents; }
+.st-tab-panel.st-tab-hidden { display: none; }
+
+/* Satr Ultra preset button: gold accent */
+body.studio-pc #app .sp-btn--ultra {
+  border: 1px solid rgba(212,175,55,.5); background: var(--st-gold-soft);
+}
+body.studio-pc #app .sp-btn--ultra b { color: var(--st-gold); }
+body.studio-pc #app .sp-btn--ultra.on {
+  background: var(--st-gold); border-color: var(--st-gold);
+}
+body.studio-pc #app .sp-btn--ultra.on b { color: #0A0A0A; }
+body.studio-pc #app .sp-btn--ultra.on small { color: #0A0A0A; opacity: .8; }

@@ -28,6 +28,7 @@ class Settings(BaseModel):
     smart_sharpen: bool = False  # contrast-adaptive sharpening (cas): crisp edges, no halos on flat areas
     denoise: Literal["off", "light", "medium", "strong"] = "light"
     denoise_level: Optional[float] = Field(None, ge=0, le=100)  # slider; wins over the steps
+    deband: bool = False
     ai_upscale: Literal["off", "fast", "quality"] = "off"  # Real-ESRGAN on the graphics card
     silk: Literal["off", "silk", "ultra"] = "off"
     # motion blur: neighbouring frames blended (tmix) after the frame rate is set

@@ -168,6 +168,7 @@
     <main class="mx-auto grid max-w-[1480px] gap-5 px-4 py-5 lg:grid-cols-12">
       <nav class="sp-bar lg lg:col-span-12" aria-label="قوالب جاهزة">
         <span class="sp-title">قوالب بضغطة زر</span>
+        <button type="button" class="sp-btn sp-btn--ultra" data-smart="satr_ultra"><b>سَطر ألترا</b><small><bdi dir="ltr">Satr Ultra</bdi> · حدة <bdi dir="ltr">1.4</bdi> · جودة فائقة</small></button>
         <button type="button" class="sp-btn" data-smart="gaming"><b>لقطات ألعاب</b><small><bdi dir="ltr">Gaming 60fps</bdi> · حدة <bdi dir="ltr">0.8</bdi> · ألوان حية</small></button>
         <button type="button" class="sp-btn" data-smart="real"><b>تصوير واقعي وآيفون</b><small><bdi dir="ltr">Real</bdi> / <bdi dir="ltr">iPhone</bdi> · حدة <bdi dir="ltr">0.4</bdi> · <bdi dir="ltr">HDR</bdi> تلقائي</small></button>
         <button type="button" class="sp-btn" data-smart="smooth"><b>تنعيم <bdi dir="ltr">30</bdi> إلى <bdi dir="ltr">60</bdi> فريم</b><small><bdi dir="ltr">Smooth 60fps Boost</bdi> · توليد فريمات</small></button>
@@ -297,6 +298,12 @@
             <button type="button" role="radio" data-tier="balanced"><b>متوازن</b><small>الأنسب لأغلب المقاطع</small></button>
             <button type="button" role="radio" data-tier="max"><b>أقصى جودة</b><small>كل المحركات تعمل</small></button>
           </div>
+          <nav class="st-tabs" role="tablist" aria-label="تبويبات التحكم">
+            <button role="tab" aria-selected="true" aria-controls="tabQuality" id="tab1" class="st-tab on"><svg class="ico"><use href="#i-layers"/></svg>الجودة والترميز</button>
+            <button role="tab" aria-selected="false" aria-controls="tabColors" id="tab2" class="st-tab"><svg class="ico"><use href="#i-palette"/></svg>الحركة والألوان</button>
+            <button role="tab" aria-selected="false" aria-controls="tabExport" id="tab3" class="st-tab"><svg class="ico"><use href="#i-sliders"/></svg>الذكاء والتصدير</button>
+          </nav>
+          <div class="st-tab-panel" id="tabQuality" role="tabpanel" aria-labelledby="tab1">
           <article class="st-card" id="cardShield" data-card="cardShield">
             <header class="st-card-head">
               <span class="st-ico"><svg class="ico"><use href="#i-layers"/></svg></span>
@@ -375,6 +382,8 @@
                 </div>
               </details></div>
           </article>
+          </div>
+          <div class="st-tab-panel st-tab-hidden" id="tabColors" role="tabpanel" aria-labelledby="tab2">
           <article class="st-card" id="cardMotion" data-card="cardMotion">
             <header class="st-card-head">
               <span class="st-ico"><svg class="ico"><use href="#i-film"/></svg></span>
@@ -431,6 +440,8 @@
                 <input type="file" id="lutInput" accept=".cube" class="hidden" />
               </div></div>
           </article>
+          </div>
+          <div class="st-tab-panel st-tab-hidden" id="tabExport" role="tabpanel" aria-labelledby="tab3">
           <article class="st-card" id="cardAI" data-card="cardAI">
             <header class="st-card-head">
               <span class="st-ico"><svg class="ico"><use href="#i-sliders"/></svg></span>
@@ -575,6 +586,7 @@
                 </div>
               </div>
             </div>
+          </div>
           </div>
         </div>
       </aside>

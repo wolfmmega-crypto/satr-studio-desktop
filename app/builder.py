@@ -85,6 +85,13 @@ def denoise_filter(s) -> str:
     t = 1 + 11 * k
     return f"hqdn3d={0.5 + 6 * k:.2f}:{0.4 + 5 * k:.2f}:{t:.2f}:{t * 0.9:.2f}"
 
+
+def deband_filter(s) -> str:
+    """Remove banding artifacts (gradients staircase). Enabled by the deband setting."""
+    if not getattr(s, "deband", False):
+        return ""
+    return "deband=1thr=0.02:2thr=0.02:3thr=0.02:4thr=0.02:range=16:blur=true"
+
 def look_filters(s: Settings, notes: list[str]) -> list[str]:
     """LUT, colour look, manual colour and sharpening: shared by video export, preview and image mode."""
     post: list[str] = []
@@ -144,7 +151,13 @@ def build_filter(info: dict, s: Settings, plain: bool = False, still: bool = Fal
         else:
             notes.append("المصدر HDR لكن فلتر zscale غير متوفر في FFmpeg – لن يتم Tone-mapping")
 
-    # 2) Denoise at source resolution (cheaper, and before sharpening)
+    # 2a) Deband at source resolution (before denoise, removes gradient staircase)
+    db = deband_filter(s)
+    if db and not plain:
+        pre.append(db)
+        notes.append("Deband (إزالة تدرجات السلم)")
+
+    # 2b) Denoise at source resolution (cheaper, and before sharpening)
     dn = denoise_filter(s)
     if dn and not plain:
         pre.append(dn)
