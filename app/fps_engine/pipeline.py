@@ -46,12 +46,13 @@ class Options:
     codec: str = "h264"             # h264 | hevc
     encoder: str = "auto"           # auto | gpu | cpu
     size: str = "1080x1920"         # WxH or "source"
-    fit: str = "pad"                # pad | crop (only when the aspect ratio differs)
+    fit: str = "pad"                # pad | crop | blur (centre 1:1 square over a blurred full-frame background)
     quality: str = "max"            # max | balanced
     audio_kbps: int = 320
     crf: int | None = None          # Studio: quality target (CRF for x264/x265, CQ for NVENC) instead of the profile's
     bitrate_mbps: float | None = None  # Studio: average video bitrate instead of a quality target
     motion_blur: bool = False       # blend pairs of real or generated frames at twice the output rate
+    blur_strength: float = 1.0      # weight of the second frame of each pair (1.0 = equal blend)
 
     def check(self) -> None:
         if self.mode not in MODES:
@@ -66,8 +67,10 @@ class Options:
             raise PlanError("bitrate_mbps must be 0.5-200")
         if self.codec not in ("h264", "hevc") or self.encoder not in ("auto", "gpu", "cpu"):
             raise PlanError("codec must be h264/hevc and encoder auto/gpu/cpu")
-        if self.fit not in ("pad", "crop") or self.quality not in ("max", "balanced"):
-            raise PlanError("fit must be pad/crop and quality max/balanced")
+        if self.fit not in ("pad", "crop", "blur") or self.quality not in ("max", "balanced"):
+            raise PlanError("fit must be pad/crop/blur and quality max/balanced")
+        if not 0.05 <= self.blur_strength <= 1.0:
+            raise PlanError("blur_strength must be 0.05-1.0")
 
 
 # --------------------------------------------------------------------- helpers
@@ -122,6 +125,15 @@ def _scale_filter(w: int, h: int, fit: str, in_matrix: str = "bt709", in_range: 
     """Lanczos with full-precision chroma, explicit input and BT.709 output matrix, 4:2:0 output."""
     common = (f"flags={SCALE_FLAGS}:in_color_matrix={in_matrix}:in_range={in_range}:"
               "out_color_matrix=bt709:out_range=tv")
+    if fit == "blur":
+        # gaming layout: the centre square of the frame, full width, over a blurred copy that fills the frame.
+        # The background is blurred at 1/8 size (cheap at 4K), then scaled back up
+        bw, bh = max(2, w // 8 // 2 * 2), max(2, h // 8 // 2 * 2)
+        return (f"split=2[sbg][sfg];"
+                f"[sbg]scale={bw}:{bh}:force_original_aspect_ratio=increase:{common},crop={bw}:{bh},"
+                f"boxblur=luma_radius=6:luma_power=2,eq=brightness=-0.05,scale={w}:{h}:flags=bicubic[bgo];"
+                f"[sfg]crop='min(iw,ih)':'min(iw,ih)',scale={w}:{w}:{common}[fgo];"
+                f"[bgo][fgo]overlay=x=0:y=({h}-{w})/2,format=yuv420p,setsar=1")
     if fit == "crop":
         chain = f"scale={w}:{h}:force_original_aspect_ratio=increase:{common},crop={w}:{h}"
     else:
@@ -215,7 +227,7 @@ def plan(src: str | Path, opts: Options, info: dict | None = None, timing: dict 
         notes.append(f"colour matrix {in_m}/{in_r} converted to BT.709 limited range")
     shrink = v["width"] * v["height"] >= w * h
     steps: list[str] = []
-    blend = ["tmix=frames=2:weights=1 1", "framestep=2", f"fps=fps={_rate_str(out_rate)}"]
+    blend = [f"tmix=frames=2:weights=1 {opts.blur_strength:g}", "framestep=2", f"fps=fps={_rate_str(out_rate)}"]
     if mode == "ai" and interpolate:
         # frames at the source's real rate, already at the output size (RIFE cost scales with pixels)
         extract_vf = ",".join(pre + [f"fps=fps={_rate_str(src_rate)}", scale])

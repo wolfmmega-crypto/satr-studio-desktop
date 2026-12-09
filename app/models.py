@@ -11,9 +11,11 @@ class FpsEngineOptions(BaseModel):
     target_fps: Literal[0, 60, 120] = 60  # 0 = keep the source's real rate (native only)
     codec: Literal["h264", "hevc"] = "h264"
     encoder: Literal["auto", "gpu", "cpu"] = "auto"
-    size: Literal["1080x1920", "source"] = "1080x1920"
-    fit: Literal["pad", "crop"] = "pad"
+    size: Literal["1080x1920", "2160x3840", "source"] = "1080x1920"
+    fit: Literal["pad", "crop", "blur"] = "pad"  # blur: centre 1:1 square over a blurred 9:16 background
     quality: Literal["max", "balanced"] = "max"
+    motion_blur: bool = False
+    blur_strength: float = Field(1.0, ge=0.05, le=1.0)
 
 
 class SatrWorkflowOptions(BaseModel):

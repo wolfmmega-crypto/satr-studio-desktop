@@ -295,3 +295,21 @@ def test_api_diagnose_and_preview(game, tmp_path, monkeypatch):
         main.app.dependency_overrides.clear()
         main.FILES.pop("wf1", None)
         (main.OUTPUT_DIR / "_preview" / "jwf.mp4").unlink(missing_ok=True)
+
+
+def test_square_over_blur_layout_and_blur_strength(game, tmp_path):
+    """Gaming layout: the centre square at full width over a blurred 9:16 background, real frames only."""
+    from app.fps_engine.pipeline import Options, run
+    from app.fps_engine.validate import validate
+    out = tmp_path / "sq.mp4"
+    p = run(game["g60"], out, Options(mode="native", target_fps=0, size="1080x1920", fit="blur", encoder="cpu",
+                                      quality="balanced"))
+    assert validate(out, p["out_fps"], 1080, 1920)["ok"]
+    assert analyze_timing(out)["frame_count"] == analyze_timing(game["g60"])["frame_count"]
+    F = read_luma(out, 270)[5].astype(float)  # 270 x 480: square rows 105..375
+    sharp = np.abs(np.diff(F[150:330], axis=1)).mean()
+    soft = np.abs(np.diff(F[10:90], axis=1)).mean()
+    assert sharp > 2 * soft  # the background is blurred, the square is not
+    q = Options(mode="motion", target_fps=60, motion_blur=True, blur_strength=0.6)
+    from app.fps_engine.pipeline import plan
+    assert "weights=1 0.6" in plan(game["g30"], q)["vf"]
