@@ -1,0 +1,301 @@
+"""The three processing modes and the FFmpeg commands behind them.
+
+native  Native FPS Preservation. Keeps the frames the source really has. A CFR source is
+        re-timed onto an exact grid at its own rate (no frame added or removed); a VFR source
+        is made CFR at its dominant rate with FFmpeg's fps filter, which places every frame by
+        its real timestamp and repeats or drops only where the recording itself was uneven.
+        Never goes above the source's real rate.
+motion  High FPS Motion Enhancement. Native correction first, then motion-compensated
+        interpolation (FFmpeg minterpolate, bidirectional block matching with overlapped
+        blocks) generates the in-between frames for 60 or 120 fps. CPU only, no extra install.
+ai      AI Frame Interpolation. Native correction, then RIFE 4.26 (rife-ncnn-vulkan, the same
+        engine the app's Silk feature downloads) draws the in-between frames on the GPU.
+
+In every mode the output frame count equals duration x output rate, and the stream's
+declared rate is the rate the frames are spaced at; `validate` checks both on the file.
+"""
+from __future__ import annotations
+
+import shutil
+import subprocess
+import time
+from dataclasses import asdict, dataclass
+from fractions import Fraction
+from pathlib import Path
+
+from ..ffmpeg_utils import CREATE_NO_WINDOW, probe, toolchain
+from .profiles import COLOR_ARGS, encoder_args, pick_encoder
+from .timing import analyze_timing, frame_ticks, resample_filter, snap_rate
+
+MODES = {
+    "native": "Native FPS Preservation",
+    "motion": "High FPS Motion Enhancement",
+    "ai": "AI Frame Interpolation (RIFE)",
+}
+SCALE_FLAGS = "lanczos+accurate_rnd+full_chroma_int+full_chroma_inp"
+
+
+class PlanError(ValueError):
+    pass
+
+
+@dataclass
+class Options:
+    mode: str = "native"            # native | motion | ai
+    target_fps: int = 60            # 60 | 120 (native: 0 = keep the source rate)
+    codec: str = "h264"             # h264 | hevc
+    encoder: str = "auto"           # auto | gpu | cpu
+    size: str = "1080x1920"         # WxH or "source"
+    fit: str = "pad"                # pad | crop (only when the aspect ratio differs)
+    quality: str = "max"            # max | balanced
+    audio_kbps: int = 320
+
+    def check(self) -> None:
+        if self.mode not in MODES:
+            raise PlanError(f"unknown mode {self.mode!r}")
+        if self.target_fps not in (0, 60, 120):
+            raise PlanError("target_fps must be 60 or 120 (or 0 in native mode)")
+        if self.mode != "native" and self.target_fps == 0:
+            raise PlanError("motion and ai modes need target_fps 60 or 120")
+        if self.codec not in ("h264", "hevc") or self.encoder not in ("auto", "gpu", "cpu"):
+            raise PlanError("codec must be h264/hevc and encoder auto/gpu/cpu")
+        if self.fit not in ("pad", "crop") or self.quality not in ("max", "balanced"):
+            raise PlanError("fit must be pad/crop and quality max/balanced")
+
+
+# --------------------------------------------------------------------- helpers
+def rife_paths() -> tuple[Path, Path]:
+    from ..ai_engine import RIFE, SILK_MODELS
+    return RIFE, SILK_MODELS["silk"]
+
+
+def rife_available() -> bool:
+    exe, model = rife_paths()
+    return exe.is_file() and (model / "flownet.bin").is_file()
+
+
+def _rate_str(r: Fraction) -> str:
+    return f"{r.numerator}/{r.denominator}"
+
+
+def _out_size(opts: Options, info: dict) -> tuple[int, int]:
+    v = info["video"]
+    if opts.size == "source":
+        return int(v["width"]) // 2 * 2, int(v["height"]) // 2 * 2
+    try:
+        w, h = (int(x) for x in opts.size.lower().split("x"))
+    except ValueError:
+        raise PlanError(f"bad size {opts.size!r}") from None
+    if not (240 <= w <= 4096 and 240 <= h <= 4096):
+        raise PlanError("size out of range")
+    return w // 2 * 2, h // 2 * 2
+
+
+# swscale names for the matrices ffprobe reports
+_MATRIX = {"bt709": "bt709", "smpte170m": "smpte170m", "bt470bg": "bt470", "smpte240m": "smpte240m",
+           "bt2020nc": "bt2020", "bt2020c": "bt2020", "fcc": "fcc"}
+
+
+def source_matrix(v: dict) -> tuple[str, str]:
+    """(swscale input matrix, input range) for a probed video stream.
+
+    Untagged video is common (screen recorders, many game capture tools). swscale would read it
+    as BT.601 and convert it to BT.709, which visibly shifts saturated colours and luma. Follow the
+    usual convention instead: untagged HD (720p and up) is BT.709, smaller is BT.601.
+    """
+    m = _MATRIX.get(v.get("color_space") or "")
+    if not m:
+        m = "bt709" if max(v.get("width") or 0, v.get("height") or 0) >= 1280 or \
+            min(v.get("width") or 0, v.get("height") or 0) >= 720 else "smpte170m"
+    rng = "full" if v.get("color_range") == "pc" else "tv"
+    return m, rng
+
+
+def _scale_filter(w: int, h: int, fit: str, in_matrix: str = "bt709", in_range: str = "tv") -> str:
+    """Lanczos with full-precision chroma, explicit input and BT.709 output matrix, 4:2:0 output."""
+    common = (f"flags={SCALE_FLAGS}:in_color_matrix={in_matrix}:in_range={in_range}:"
+              "out_color_matrix=bt709:out_range=tv")
+    if fit == "crop":
+        chain = f"scale={w}:{h}:force_original_aspect_ratio=increase:{common},crop={w}:{h}"
+    else:
+        chain = (f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2:{common},"
+                 f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black")
+    return f"{chain},format=yuv420p,setsar=1"
+
+
+def _tonemap(info: dict, notes: list[str]) -> str | None:
+    v = info["video"]
+    if not v.get("hdr"):
+        return None
+    if toolchain.has_filter("zscale"):
+        notes.append("HDR source tone-mapped to SDR BT.709 (Hable)")
+        return ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+                "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+    notes.append("HDR source but this FFmpeg has no zscale: colours are converted without tone-mapping")
+    return None
+
+
+def _minterpolate(rate: Fraction) -> str:
+    return (f"minterpolate=fps={_rate_str(rate)}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:me=epzs:"
+            "vsbmc=1:scd=fdiff:scd_threshold=8")
+
+
+# ------------------------------------------------------------------------ plan
+def plan(src: str | Path, opts: Options, info: dict | None = None, timing: dict | None = None) -> dict:
+    """Decide rates, filters and encoder for one export. Raises PlanError for impossible requests."""
+    opts.check()
+    info = info or probe(src)
+    if not info or not info.get("video"):
+        raise PlanError("no video stream")
+    timing = timing or analyze_timing(src)
+    notes: list[str] = []
+    src_rate = snap_rate(timing.get("nominal_fps") or info["video"].get("fps") or 30)
+    kind = timing.get("kind")
+    if kind == "vfr":
+        notes.append(f"VFR source ({timing['intervals']['consistency_pct']}% of frame intervals on the grid): "
+                     f"made constant at {float(src_rate):g} fps from the real timestamps")
+    elif kind == "near_cfr":
+        notes.append(f"near-CFR source: {timing['intervals']['long_gaps']} gap(s) filled by repeating the previous "
+                     "frame at its real timestamp")
+
+    target = Fraction(opts.target_fps) if opts.target_fps else src_rate
+    mode = opts.mode
+    if mode == "native":
+        if target > src_rate:
+            notes.append(f"Native mode keeps the source's real {float(src_rate):g} fps; "
+                         f"use Motion or AI mode to generate {opts.target_fps} fps")
+            out_rate = src_rate
+        else:
+            out_rate = target
+            if target < src_rate:
+                notes.append(f"{float(src_rate):g} → {float(target):g} fps by dropping frames (no new frames)")
+    else:
+        if target <= src_rate:
+            notes.append(f"source is already {float(src_rate):g} fps: no frames generated, "
+                         f"{'kept' if target == src_rate else 'reduced'} to {float(target):g} fps")
+        out_rate = target
+    interpolate = mode in ("motion", "ai") and out_rate > src_rate
+    if mode == "ai" and interpolate and not rife_available():
+        raise PlanError("AI mode needs the RIFE engine (installed with Prism/Silk from the app's AI tab)")
+
+    w, h = _out_size(opts, info)
+    enc, gpu = pick_encoder(opts.codec, opts.encoder)
+    if opts.encoder == "gpu" and not gpu:
+        notes.append("NVENC not usable on this machine: encoding on the CPU")
+
+    duration = float(timing.get("duration") or info.get("duration") or 0)
+    v = info["video"]
+    tm = _tonemap(info, notes)
+    pre = ["setpts=PTS-STARTPTS"] + ([tm] if tm else [])
+    # after the HDR tone-map the picture is already BT.709 limited range
+    in_m, in_r = ("bt709", "tv") if tm else source_matrix(v)
+    scale = _scale_filter(w, h, opts.fit, in_m, in_r)
+    if in_m != "bt709" or in_r != "tv":
+        notes.append(f"colour matrix {in_m}/{in_r} converted to BT.709 limited range")
+    shrink = v["width"] * v["height"] >= w * h
+    steps: list[str] = []
+    if mode == "ai" and interpolate:
+        # frames at the source's real rate, already at the output size (RIFE cost scales with pixels)
+        extract_vf = ",".join(pre + [f"fps=fps={_rate_str(src_rate)}", scale])
+        vf = f"scale=flags={SCALE_FLAGS}:out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1"
+        steps = [f"frames at {float(src_rate):g} fps", f"RIFE 4.26 → {float(out_rate):g} fps", "encode"]
+    else:
+        extract_vf = None
+        rate_chain = [f"fps=fps={_rate_str(src_rate)}"]
+        if interpolate:
+            # minterpolate stops at the last source frame. Holding that frame for two more source intervals
+            # and cutting at duration x rate makes video and audio end together, with no timestamp gaps
+            rate_chain += ["tpad=stop_mode=clone:stop=2", _minterpolate(out_rate),
+                           f"trim=end_frame={round(duration * float(out_rate))}"]
+            steps = [f"CFR at {float(src_rate):g} fps", f"motion-compensated interpolation → {float(out_rate):g} fps"]
+        elif out_rate != src_rate:
+            rate_chain = [resample_filter(float(src_rate), out_rate, kind == "cfr")]
+            steps = [f"{float(src_rate):g} → {float(out_rate):g} fps (frame drop)"]
+        else:
+            steps = [f"CFR at the source's {float(src_rate):g} fps"]
+        # interpolate at the smaller of the two sizes: fewer pixels to match blocks on
+        vf = ",".join(pre + ([scale] + rate_chain if shrink else rate_chain + [scale]))
+        steps.append("encode")
+
+    return {
+        "mode": mode, "mode_label": MODES[mode], "options": asdict(opts),
+        "src_kind": kind, "src_rate": _rate_str(src_rate), "src_fps": round(float(src_rate), 3),
+        "out_rate": _rate_str(out_rate), "out_fps": round(float(out_rate), 3),
+        "interpolated": interpolate, "width": w, "height": h,
+        "encoder": enc, "gpu": gpu, "codec": opts.codec,
+        "vf": vf, "extract_vf": extract_vf, "steps": steps, "notes": notes,
+        "duration": duration, "expected_frames": round(duration * float(out_rate)),
+        "has_audio": bool(info.get("audio")),
+    }
+
+
+# --------------------------------------------------------------------- commands
+def encode_command(src: str | Path, out: str | Path, p: dict, frames_pattern: str | None = None) -> list[str]:
+    rate = Fraction(p["out_rate"])
+    timescale, _ = frame_ticks(rate)
+    cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
+           "-progress", "pipe:1", "-nostats"]
+    if frames_pattern:
+        # image sequence: each picture is one frame at exactly 1/rate
+        cmd += ["-framerate", p["out_rate"], "-i", frames_pattern, "-i", str(src),
+                "-map", "0:v:0", "-map", "1:a:0?"]
+    else:
+        cmd += ["-i", str(src), "-map", "0:v:0", "-map", "0:a:0?"]
+    cmd += ["-vf", p["vf"], "-fps_mode", "cfr", "-r", p["out_rate"], "-pix_fmt", "yuv420p"]
+    cmd += encoder_args(p["codec"], p["encoder"], rate, p["width"], p["height"], p["options"]["quality"])
+    cmd += COLOR_ARGS
+    if p["has_audio"]:
+        cmd += ["-c:a", "aac", "-b:a", f"{p['options']['audio_kbps']}k", "-ar", "48000",
+                "-af", "aresample=async=1:first_pts=0"]
+        if frames_pattern:
+            cmd += ["-shortest"]
+    cmd += ["-map_metadata", "-1", "-map_chapters", "-1", "-video_track_timescale", str(timescale),
+            "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(out)]
+    return cmd
+
+
+def extract_command(src: str | Path, p: dict, frames_dir: Path) -> list[str]:
+    return [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", str(src),
+            "-map", "0:v:0",
+            "-vf", p["extract_vf"] + f",scale=in_color_matrix=bt709:in_range=tv:flags={SCALE_FLAGS},format=rgb24", "-fps_mode", "cfr",
+            "-an", str(frames_dir / "%08d.png")]
+
+
+def rife_command(in_dir: Path, out_dir: Path, target_frames: int) -> list[str]:
+    exe, model = rife_paths()
+    return [str(exe), "-i", str(in_dir), "-o", str(out_dir), "-m", str(model), "-n", str(target_frames), "-f", "png"]
+
+
+def rife_target_frames(p: dict, src_frames: int) -> int:
+    return max(src_frames, round(src_frames * Fraction(p["out_rate"]) / Fraction(p["src_rate"])))
+
+
+# -------------------------------------------------------------------------- run
+def _sh(cmd: list[str]) -> None:
+    r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
+                       creationflags=CREATE_NO_WINDOW)
+    if r.returncode != 0:
+        raise RuntimeError(f"{Path(cmd[0]).name} failed: {(r.stderr or r.stdout).strip()[-600:]}")
+
+
+def run(src: str | Path, out: str | Path, opts: Options, work: Path | None = None) -> dict:
+    """Plan and execute one export synchronously (CLI / benchmark). Returns the plan plus timings."""
+    p = plan(src, opts)
+    t0 = time.perf_counter()
+    if p["extract_vf"]:
+        work = Path(work or Path(out).with_suffix(".frames"))
+        raw, mid = work / "raw", work / "rife"
+        shutil.rmtree(work, ignore_errors=True)
+        raw.mkdir(parents=True)
+        mid.mkdir(parents=True)
+        try:
+            _sh(extract_command(src, p, raw))
+            n = sum(1 for _ in raw.iterdir())
+            _sh(rife_command(raw, mid, rife_target_frames(p, n)))
+            _sh(encode_command(src, out, p, str(mid / "%08d.png")))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+    else:
+        _sh(encode_command(src, out, p))
+    p["elapsed"] = round(time.perf_counter() - t0, 3)
+    return p

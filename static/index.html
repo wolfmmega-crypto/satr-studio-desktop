@@ -422,6 +422,25 @@
 
             <label class="toggle"><input type="checkbox" data-s="hifi60" /><span class="sw"></span><bdi dir="ltr">60fps</bdi> عالي الدقة</label>
 
+            <div class="st-field-group" id="fpsEngineBox">
+              <label class="st-label">محرك الفريمات <bdi dir="ltr">SATR · 60/120</bdi></label>
+              <div class="seg" id="fpsMode">
+                <button data-v="off">إيقاف</button>
+                <button data-v="native">الأصلي</button>
+                <button data-v="motion">حركة</button>
+                <button data-v="ai"><bdi dir="ltr">RIFE</bdi></button>
+              </div>
+              <div class="seg mt-2" id="fpsTarget">
+                <button data-v="60"><bdi dir="ltr">60 fps</bdi></button>
+                <button data-v="120"><bdi dir="ltr">120 fps</bdi></button>
+              </div>
+              <div class="seg mt-2" id="fpsCodec">
+                <button data-v="h264"><bdi dir="ltr">H.264</bdi></button>
+                <button data-v="hevc"><bdi dir="ltr">H.265</bdi></button>
+              </div>
+              <p class="hint" id="fpsHint"></p>
+            </div>
+
             <hr class="st-sep" />
 
             <div class="st-field-group">

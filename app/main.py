@@ -146,6 +146,68 @@ async def analyze_clip(req: AnalyzeRequest):
     return await run_in_threadpool(analyze, f["path"], f["info"])
 
 
+# ------------------------------------------------------------ SATR FPS Engine
+class FpsAnalyzeRequest(BaseModel):
+    file_id: str
+    deep: bool = False  # also count distinct frames (decodes the whole clip)
+
+
+class FpsLabRequest(BaseModel):
+    job_id: str
+    profiles: list[str] = Field(default_factory=lambda: ["sim60"])
+
+
+@app.get("/api/fps/capabilities")
+def fps_capabilities():
+    from .fps_engine import lab
+    from .fps_engine.metrics import has_vmaf
+    from .fps_engine.pipeline import MODES, rife_available
+    from .fps_engine.profiles import PROFILES
+    return {"modes": MODES, "profiles": {k: v.label for k, v in PROFILES.items()},
+            "nvenc": toolchain.info.get("nvenc"), "gpu": toolchain.info.get("gpu"),
+            "rife": rife_available(), "vmaf": has_vmaf(),
+            "lab_profiles": {k: v["label"] for k, v in lab.SIM_PROFILES.items()}}
+
+
+@app.post("/api/fps/analyze", dependencies=[Depends(require_license)])
+async def fps_analyze(req: FpsAnalyzeRequest):
+    f = FILES.get(req.file_id)
+    if not f:
+        raise HTTPException(404, "File not found")
+    from .fps_engine.timing import analyze_timing, effective_motion_fps
+
+    def work() -> dict:
+        t = analyze_timing(f["path"])
+        if req.deep:
+            t["effective"] = effective_motion_fps(f["path"], t.get("duration"))
+        return t
+    try:
+        return await run_in_threadpool(work)
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/fps/lab", dependencies=[Depends(require_license)])
+async def fps_lab(req: FpsLabRequest):
+    """Simulated platform re-encode of a finished export and of its untouched source, scored against the source."""
+    from .fps_engine import lab
+    job = manager.get(req.job_id)
+    if not job or job.get("status") != "done" or not job.get("output_path"):
+        raise HTTPException(404, "Finished job not found")
+    bad = [p for p in req.profiles if p not in lab.SIM_PROFILES]
+    if bad or not req.profiles:
+        raise HTTPException(400, f"Unknown lab profiles: {bad}")
+    work = OUTPUT_DIR / "_lab" / req.job_id
+    try:
+        return await run_in_threadpool(lab.compare_candidates,
+                                       {"satr": job["output_path"], "source": job["src_path"]},
+                                       job["src_path"], work, tuple(req.profiles))
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 @app.get("/api/ai")
 async def ai_status():
     from . import ai_engine

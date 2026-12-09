@@ -12,7 +12,7 @@ for f in glob.glob("bin/*.exe") + glob.glob("bin/*.dll"):
 datas += collect_data_files("playwright")  # Playwright's driver (node + package) for TikTok Studio posting
 
 hiddenimports = (["app.updater", "app.ai_engine", "app.autotune", "app.verify", "app.tiktok",
-                  "app.mp4_enhance", "app.broadcast"] + collect_submodules("playwright") + collect_submodules("uvicorn") + collect_submodules("webview") + collect_submodules("yt_dlp")
+                  "app.mp4_enhance", "app.broadcast"] + collect_submodules("app.fps_engine") + collect_submodules("playwright") + collect_submodules("uvicorn") + collect_submodules("webview") + collect_submodules("yt_dlp")
                  + ["multipart", "python_multipart", "h11"])
 
 a = Analysis(["run.py"], pathex=["."], datas=datas, hiddenimports=hiddenimports,

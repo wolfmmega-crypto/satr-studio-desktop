@@ -147,8 +147,8 @@ class JobManager:
                 job["finished"] = time.time()
                 self._emit(job)
 
-    def _unique_output(self, job: dict, ext: str = ".mp4") -> Path:
-        base = f"SatrStudio_60fps_{_safe_stem(job['filename'])}"
+    def _unique_output(self, job: dict, ext: str = ".mp4", tag: str = "60fps") -> Path:
+        base = f"SatrStudio_{tag}_{_safe_stem(job['filename'])}"
         out = self.output_dir / f"{base}{ext}"
         i = 2
         while out.exists():
@@ -160,6 +160,8 @@ class JobManager:
         s: Settings = job["settings"]
         if job["src_info"].get("image"):
             return self._run_image(job, s)
+        if s.fps_engine is not None:
+            return self._run_fps_engine(job, s)
         # Quick boost: header-only fix, no re-encoding
         if s.quick_boost and not (s.hifi60 or s.tiktok_mode in ("broadcast60", "broadcast30")):
             return self._run_quick_boost(job, s)
@@ -197,6 +199,82 @@ class JobManager:
                 return
         try:
             self._encode(job, s, final, tmp, frames)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def _run_fps_engine(self, job: dict, s: Settings) -> None:
+        """SATR FPS Engine export: plan -> (RIFE frames) -> encode -> read-back validation."""
+        from . import ai_engine
+        from .fps_engine import pipeline as fe
+        from .fps_engine.validate import validate
+
+        job.update(status="running", started=time.time(), stage="تحليل توقيت الفريمات")
+        self._emit(job)
+        opts = fe.Options(**s.fps_engine.model_dump(), audio_kbps=s.audio_bitrate)
+        try:
+            p = fe.plan(job["src_path"], opts, info=job["src_info"])
+        except Exception as e:  # noqa: BLE001 - shown to the user
+            job.update(status="error", error=f"محرك الفريمات: {e}", finished=time.time(), stage="")
+            self._emit(job)
+            return
+        job["notes"] = list(dict.fromkeys(job["notes"] + [f"{p['mode_label']}: {p['src_fps']:g} → {p['out_fps']:g} fps"] + p["notes"]))
+        final = self._unique_output(job, tag=f"{p['out_fps']:g}fps")
+        tmp = final.with_name(final.stem + ".part.mp4")
+        work = self.output_dir.parent / "ai_tmp" / job["id"]
+        try:
+            pattern = None
+            if p["extract_vf"]:  # AI mode: frames at the real source rate, RIFE in-betweens
+                raw, mid = work / "raw", work / "rife"
+                shutil.rmtree(work, ignore_errors=True)
+                raw.mkdir(parents=True)
+                mid.mkdir(parents=True)
+                total = max(1, round(p["duration"] * p["src_fps"]))
+                job["stage"] = "استخراج الفريمات"
+                ai_engine._run(fe.extract_command(job["src_path"], p, raw), job, self.procs, raw, total, 0, 15, self._emit)
+                n = sum(1 for _ in raw.iterdir())
+                want = fe.rife_target_frames(p, n)
+                job["stage"] = f"RIFE يولّد الفريمات الوسطية ({p['out_fps']:g} fps)"
+                ai_engine._run(fe.rife_command(raw, mid, want), job, self.procs, mid, want, 15, 75, self._emit)
+                pattern = str(mid / "%08d.png")
+            for attempt in (p, None):
+                if attempt is None:  # NVENC failed: same plan on the CPU encoder
+                    if not p["gpu"]:
+                        break
+                    p = fe.plan(job["src_path"], fe.Options(**{**p["options"], "encoder": "cpu"}), info=job["src_info"])
+                    job["notes"].append("فشل NVENC – إعادة المحاولة عبر CPU")
+                job["encoder"], job["gpu"], job["stage"] = p["encoder"], p["gpu"], "الترميز"
+                job["progress"] = 0.0
+                self._emit(job)
+                rc, err = self._exec(job, fe.encode_command(job["src_path"], tmp, p, pattern))
+                if job["status"] == "canceled":
+                    tmp.unlink(missing_ok=True)
+                    return
+                if rc == 0:
+                    break
+                tmp.unlink(missing_ok=True)
+            if rc != 0:
+                job.update(status="error", error=err or f"FFmpeg exited with code {rc}", finished=time.time(), stage="")
+                self._emit(job)
+                return
+            os.replace(tmp, final)
+            job["stage"] = "التحقق من التوقيت والبيانات الوصفية"
+            self._emit(job)
+            v = validate(final, p["out_fps"], p["width"], p["height"], interpolated=p["interpolated"])
+            t = v.pop("timing")
+            v["timing"] = {k: t.get(k) for k in ("kind", "frame_count", "measured_fps", "duration")} | \
+                {"stdev_ms": t["intervals"].get("stdev_ms"), "consistency_pct": t["intervals"].get("consistency_pct")}
+            job.update(status="done", progress=100.0, eta=0, finished=time.time(), stage="", verify=v,
+                       output=final.name, output_path=str(final), output_size=final.stat().st_size)
+            job["elapsed"] = round(job["finished"] - job["started"], 1)
+            job["out_info"] = probe(final)
+            self._emit(job)
+            self.on_done(job)
+        except InterruptedError:
+            tmp.unlink(missing_ok=True)
+        except Exception as e:  # noqa: BLE001
+            tmp.unlink(missing_ok=True)
+            job.update(status="error", error=f"محرك الفريمات: {e}", finished=time.time(), stage="")
+            self._emit(job)
         finally:
             shutil.rmtree(work, ignore_errors=True)
 

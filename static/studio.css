@@ -362,3 +362,6 @@ body.studio-pc #app .text-ice { color: var(--st-gold); }
 @media (prefers-reduced-motion: reduce) {
   .st-progress.is-busy .st-progress-bar i { animation: none; }
 }
+
+/* SATR FPS Engine controls */
+#fpsEngineBox .seg.hidden { display: none; }

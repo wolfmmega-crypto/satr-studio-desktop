@@ -5,6 +5,17 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
+class FpsEngineOptions(BaseModel):
+    """SATR FPS Engine export (app/fps_engine). When set on Settings it replaces the normal pipeline."""
+    mode: Literal["native", "motion", "ai"] = "native"
+    target_fps: Literal[0, 60, 120] = 60  # 0 = keep the source's real rate (native only)
+    codec: Literal["h264", "hevc"] = "h264"
+    encoder: Literal["auto", "gpu", "cpu"] = "auto"
+    size: Literal["1080x1920", "source"] = "1080x1920"
+    fit: Literal["pad", "crop"] = "pad"
+    quality: Literal["max", "balanced"] = "max"
+
+
 class Settings(BaseModel):
     preset: str = "ultra_crisp"
     # geometry
@@ -61,6 +72,8 @@ class Settings(BaseModel):
     quick_boost: bool = False
     # post-encode container bypass: patch btrt / timescales so TikTok skips re-encoding
     tiktok_bypass: bool = False
+    # SATR FPS Engine: frame-accurate 60 / 120 fps export with read-back validation (None = normal pipeline)
+    fps_engine: Optional[FpsEngineOptions] = None
     # publishing
     auto_post: bool = False
     post_mode: Literal["review", "publish"] = "review"
