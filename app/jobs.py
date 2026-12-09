@@ -255,7 +255,7 @@ class JobManager:
         self._emit(job)
 
     def _encode(self, job: dict, s: Settings, final, tmp, frames) -> None:
-        attempts = [False, True] if s.encoder == "auto" else [False]
+        attempts = [False, True] if s.encoder in ("auto", "gpu") else [False]
         for force_cpu in attempts:
             cmd, meta = build_command(job["src_path"], str(tmp), job["src_info"], s, force_cpu=force_cpu, frames=frames)
             job["encoder"], job["gpu"] = meta["encoder"], meta["gpu"]

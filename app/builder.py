@@ -262,11 +262,12 @@ def video_encoder_args(s: Settings, encoder: str, out_fps: float, dur: float = 0
     args: list[str] = ["-c:v", encoder]
 
     if tt and encoder in ("libx264", "h264_nvenc"):
+        lvl = h264_level(W, H, out_fps)
         if encoder == "libx264":
-            args += [*CORE_X264, "-profile:v", "high", "-level:v", "4.2",
+            args += [*CORE_X264, "-profile:v", "high", "-level:v", lvl,
                      "-g", gop, "-keyint_min", str(max(1, round(out_fps))), "-sc_threshold", "0"]
         else:
-            args += [*CORE_NVENC, "-profile:v", "high", "-level:v", "4.2",
+            args += [*CORE_NVENC, "-profile:v", "high", "-level:v", lvl,
                      "-g", gop, "-strict_gop", "1", "-no-scenecut", "1", "-forced-idr", "1",
                      "-bf", "3", "-coder", "cabac", "-spatial-aq", "1", "-temporal-aq", "1", "-rc-lookahead", "32"]
         return args + ["-fps_mode", "cfr", "-r", f"{out_fps:g}", "-pix_fmt", "yuv420p",
@@ -408,18 +409,18 @@ def color_fix(v: dict) -> str | None:
 SAFEPASS_MCI = "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
 SAFEPASS_COLOR = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 SAFEPASS_X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "13M", "-bufsize", "26M",
-                 "-profile:v", "high", "-level:v", "4.2", "-pix_fmt", "yuv420p",
+                 "-profile:v", "high", "-level:v", "__LVL__", "-pix_fmt", "yuv420p",
                  "-g", "120", "-keyint_min", "60", "-sc_threshold", "0", *SAFEPASS_COLOR]
 SAFEPASS_NVENC = ["-c:v", "h264_nvenc", "-preset", "p6", "-rc", "vbr", "-cq", "19", "-b:v", "12M", "-maxrate", "13M",
-                  "-bufsize", "26M", "-profile:v", "high", "-level:v", "4.2", "-pix_fmt", "yuv420p", "-g", "120",
+                  "-bufsize", "26M", "-profile:v", "high", "-level:v", "__LVL__", "-pix_fmt", "yuv420p", "-g", "120",
                   *SAFEPASS_COLOR]
 # High-fidelity 60 fps (Settings.hifi60): 1080x1920, constant 60 fps, H.264 High@4.2, 14 Mbps CBR,
 # fixed 2-second closed GOP with no scene-cut keyframes, BT.709 limited range
-HIFI60_X264 = ["-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-level:v", "4.2",
+HIFI60_X264 = ["-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-level:v", "__LVL__",
                "-b:v", "14M", "-minrate", "14M", "-maxrate", "14M", "-bufsize", "28M",
                "-x264-params", "nal-hrd=cbr:force-cfr=1", "-pix_fmt", "yuv420p",
                "-g", "120", "-keyint_min", "120", "-sc_threshold", "0", *SAFEPASS_COLOR, "-color_range", "tv"]
-HIFI60_NVENC = ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-profile:v", "high", "-level:v", "4.2",
+HIFI60_NVENC = ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-profile:v", "high", "-level:v", "__LVL__",
                 "-rc", "cbr", "-b:v", "14M", "-maxrate", "14M", "-bufsize", "28M", "-pix_fmt", "yuv420p",
                 "-g", "120", "-strict_gop", "1", "-no-scenecut", "1", "-forced-idr", "1", "-bf", "3",
                 "-spatial-aq", "1", "-temporal-aq", "1", "-rc-lookahead", "32", *SAFEPASS_COLOR, "-color_range", "tv"]
@@ -475,12 +476,15 @@ def build_safepass_command(src: str, out: str, info: dict, frames: dict | None =
         s = s.model_copy(update={"out_res": "1080"})  # this mode is defined at 1080x1920 / Level 4.2
         vf = safepass_filter(v, s, [], bool(frames))
     uhd = bool(s) and s.out_res == "2160"
+    out_w, out_h = (2160, 3840) if uhd else (1080, 1920)
+    lvl = h264_level(out_w, out_h, 60.0)
     enc = list(SAFEPASS_NVENC if gpu else SAFEPASS_X264)
     if hifi:
         enc = list(HIFI60_NVENC if gpu else HIFI60_X264)
-    elif uhd:  # 2160x3840: High@5.1, up to 18 Mbps
-        swap = {"13M": "18M", "26M": "36M", "12M": "16M", "4.2": "5.1"}
+    elif uhd:
+        swap = {"13M": "18M", "26M": "36M", "12M": "16M"}
         enc = [swap.get(a, a) for a in enc]
+    enc = [lvl if a == "__LVL__" else a for a in enc]
     cmd = [toolchain.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
            *(["-framerate", f"{frames['fps']:g}", "-i", frames["pattern"], "-i", src] if frames else ["-i", src]),
            "-map", "0:v:0", "-vf", vf, "-r", "60", "-fps_mode", "cfr", *enc]
@@ -489,7 +493,7 @@ def build_safepass_command(src: str, out: str, info: dict, frames: dict | None =
     cap = "18" if uhd else "13"
     head = (f"NVENC p6 CQ 19 · بحد {cap} Mbps" if gpu else f"x264 medium CRF 18 بحد {cap} Mbps")
     if hifi:
-        head = ("NVENC p6" if gpu else "x264 slow") + " · CBR 14 Mbps · High@4.2 · GOP ثابت ثانيتين"
+        head = ("NVENC p6" if gpu else "x264 slow") + f" · CBR 14 Mbps · High@{lvl} · GOP ثابت ثانيتين"
     size = "2160x3840 (تكبير lanczos)" if uhd else "1080x1920"
     return cmd, {"encoder": "h264_nvenc" if gpu else "libx264", "gpu": gpu, "out_fps": 60.0,
                  "notes": [f"معالجة سَطر {'4K' if uhd else 'القياسية'}: {size} · 60fps ثابت · {head}", *notes]}
