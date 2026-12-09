@@ -1,0 +1,139 @@
+#satr-uploader {
+  position: relative;
+  z-index: 9999;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  direction: ltr;
+  margin: 16px auto;
+  max-width: 420px;
+}
+
+.satr-card {
+  background: rgba(18, 18, 22, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 16px;
+  padding: 20px;
+  color: #e8e8e8;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+}
+
+.satr-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.satr-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #D4AF37, #B8941E);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 20px;
+  color: #121216;
+}
+
+.satr-head b {
+  display: block;
+  font-size: 15px;
+  color: #fff;
+}
+
+.satr-sub {
+  display: block;
+  font-size: 11px;
+  color: #999;
+  margin-top: 2px;
+}
+
+.satr-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.satr-badge {
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(212, 175, 55, 0.12);
+  color: #D4AF37;
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.satr-btn {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #D4AF37, #B8941E);
+  color: #121216;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity 0.2s;
+}
+
+.satr-btn:hover {
+  opacity: 0.88;
+}
+
+.satr-info {
+  margin-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 12px;
+}
+
+.satr-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  font-size: 12px;
+}
+
+.satr-row span {
+  color: #888;
+}
+
+.satr-row b {
+  color: #D4AF37;
+  font-weight: 600;
+}
+
+.satr-progress {
+  margin-top: 14px;
+}
+
+.satr-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.satr-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #D4AF37, #F0D060);
+  transition: width 0.4s ease;
+}
+
+#satr-status {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: #999;
+}

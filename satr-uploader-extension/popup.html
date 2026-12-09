@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      width: 320px; min-height: 400px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0A0A0A; color: #F5F5F5;
+      overflow-x: hidden;
+    }
+    .glass {
+      background: rgba(17,17,17,.85);
+      backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(255,255,255,.08);
+    }
+    .header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #D4AF37 0%, #b8922a 100%);
+      display: grid; place-items: center;
+      font-size: 14px; font-weight: 800; color: #0A0A0A; letter-spacing: .05em;
+    }
+    .brand { font-size: 15px; font-weight: 700; }
+    .brand small { display: block; font-size: 10px; font-weight: 400; color: #9a9a95; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .toggle-label { font-size: 12px; font-weight: 600; color: #D4AF37; }
+    .toggle-label small { color: #9a9a95; font-weight: 400; }
+    .sw { position: relative; width: 44px; height: 24px; border-radius: 12px; background: #333; cursor: pointer; transition: background .2s; }
+    .sw::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px;
+      border-radius: 50%; background: #888; transition: transform .2s, background .2s;
+    }
+    .sw.on { background: #D4AF37; }
+    .sw.on::after { transform: translateX(20px); background: #0A0A0A; }
+
+    .body { padding: 14px 16px; }
+    .launch-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 10px 0; border: none; border-radius: 12px;
+      background: #D4AF37; color: #0A0A0A; font-size: 13px; font-weight: 700;
+      cursor: pointer; box-shadow: 0 6px 20px -8px rgba(212,175,55,.6);
+      transition: opacity .15s;
+    }
+    .launch-btn:hover { opacity: .9; }
+    .launch-btn svg { width: 16px; height: 16px; }
+
+    .info { margin-top: 14px; }
+    .info h3 { font-size: 11px; color: #9a9a95; margin-bottom: 8px; letter-spacing: .03em; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge {
+      padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 600;
+      background: rgba(212,175,55,.12); color: #D4AF37; border: 1px solid rgba(212,175,55,.25);
+    }
+    .features { margin-top: 14px; list-style: none; }
+    .features li {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 6px 0; font-size: 11px; color: #ccc; line-height: 1.5;
+    }
+    .features li::before { content: "✓"; color: #D4AF37; font-weight: 700; flex: none; }
+
+    .footer {
+      padding: 10px 16px; text-align: center;
+      font-size: 10px; color: #555; border-top: 1px solid rgba(255,255,255,.04);
+    }
+    .footer a { color: #D4AF37; text-decoration: none; }
+
+    .cmp-box {
+      margin-top: 14px; border-radius: 10px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,.06);
+    }
+    .cmp-row { display: grid; grid-template-columns: 1fr 1fr; }
+    .cmp-cell { padding: 10px; text-align: center; font-size: 11px; }
+    .cmp-cell.before { background: rgba(220,38,38,.08); color: #fca5a5; }
+    .cmp-cell.after { background: rgba(212,175,55,.08); color: #D4AF37; }
+    .cmp-cell b { display: block; font-size: 14px; }
+  </style>
+</head>
+<body class="glass">
+  <div class="header">
+    <div class="logo">S</div>
+    <div class="brand">سَطر · Satr Uploader<small>رافع الجودة الاحترافي</small></div>
+  </div>
+
+  <div class="toggle-row">
+    <span class="toggle-label">UPLOADER<br><small>تفعيل الإضافة</small></span>
+    <div class="sw on" id="toggleSw"></div>
+  </div>
+
+  <div class="body">
+    <button class="launch-btn" id="launchBtn">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg>
+      LAUNCH TIKTOK STUDIO
+    </button>
+
+    <div class="info">
+      <h3>الصيغ المدعومة</h3>
+      <div class="badges">
+        <span class="badge">H.264/AVC</span>
+        <span class="badge">H.265/HEVC</span>
+        <span class="badge">MP4</span>
+        <span class="badge">MOV</span>
+      </div>
+    </div>
+
+    <div class="cmp-box">
+      <div class="cmp-row">
+        <div class="cmp-cell before"><b>قبل</b>رفع عادي<br>720p 30fps 8Mbps</div>
+        <div class="cmp-cell after"><b>بعد سَطر</b>رفع محسّن<br>4K 60fps 45Mbps</div>
+      </div>
+    </div>
+
+    <ul class="features">
+      <li>ترقيع MP4 فوري بدون إعادة ترميز</li>
+      <li>تفعيل High-quality uploads تلقائياً</li>
+      <li>يحافظ على البت ريت الأصلي (45+ Mbps)</li>
+      <li>متوافق مع Chrome و Orion iOS</li>
+    </ul>
+  </div>
+
+  <div class="footer">سَطر ستوديو · <a href="https://satr.studio">satr.studio</a></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
