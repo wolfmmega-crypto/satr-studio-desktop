@@ -49,7 +49,7 @@
     </defs>
   </svg>
 
-  <!-- ===================== GATE (before activation) ===================== -->
+  <!-- ===================== GATE ===================== -->
   <section data-st id="gate" class="fixed inset-0 z-40 hidden overflow-y-auto scroll-thin">
     <div class="mx-auto flex min-h-full max-w-6xl flex-col px-5 pb-12 pt-6">
       <header class="flex items-center gap-3">
@@ -58,7 +58,6 @@
         <span class="ms-auto"><div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div></span>
         <button class="btn btn-sm" data-open="activate"><svg class="ico"><use href="#i-key"/></svg>عندي كود تفعيل</button>
       </header>
-
       <div data-st-item class="mt-14 text-center">
         <span class="text-[12px] tracking-wide text-slate-400">سَطر ستوديو للويندوز</span>
         <h1 class="mx-auto mt-5 max-w-3xl text-[clamp(30px,4.2vw,52px)] font-semibold leading-[1.2] text-white">
@@ -68,7 +67,6 @@
           كل مقارنة تحت من نفس اللقطة، ومرّت بضغط مثل ضغط تيك توك. اليسار رُفع مثل ما هو، واليمين مرّ على سَطر أول.
         </p>
       </div>
-
       <div data-st-item class="mx-auto mt-10 grid max-w-5xl items-center gap-6 md:grid-cols-[minmax(0,400px)_1fr] md:gap-10">
         <div class="cmp aspect-square rounded-[22px]" data-cmp data-auto data-demo="/static/assets/demo-gameplay.mp4">
           <img src="/static/showcase/game_after.jpg" alt="بعد المعالجة" draggable="false" />
@@ -83,7 +81,6 @@
           <p class="mt-3 text-[13px] text-slate-400">الخط يتحرك لحاله، وتقدر تسحبه.</p>
         </div>
       </div>
-
       <div class="mt-12 grid gap-5 sm:grid-cols-3">
         <article class="lg overflow-hidden p-2.5">
           <div class="cmp aspect-[4/5] rounded-[22px]" data-cmp data-fps-demo>
@@ -101,7 +98,7 @@
         <article class="lg overflow-hidden p-2.5">
           <div class="cmp aspect-[4/5] rounded-[22px]" data-cmp>
             <img src="/static/showcase/text_after.jpg" alt="بعد المعالجة: نصوص واضحة" draggable="false" />
-            <img class="top" src="/static/showcase/text_before.jpg" alt="قبل المعالجة: نصوص مشوشة" draggable="false" />
+            <img src="/static/showcase/text_before.jpg" alt="قبل المعالجة: نصوص مشوشة" class="top" draggable="false" />
             <span class="tag left-3">قبل</span><span class="tag right-3">بعد</span>
             <div class="handle"><div class="knob"><svg class="h-4 w-4"><use href="#i-arrows"/></svg></div></div>
           </div>
@@ -113,7 +110,7 @@
         <article class="lg overflow-hidden p-2.5">
           <div class="cmp aspect-[4/5] rounded-[22px]" data-cmp>
             <img src="/static/showcase/color_after.jpg" alt="بعد المعالجة: ألوان مشبعة بدون تحبب" draggable="false" />
-            <img class="top" src="/static/showcase/color_before.jpg" alt="قبل المعالجة: ألوان باهتة مع تحبب" draggable="false" />
+            <img src="/static/showcase/color_before.jpg" alt="قبل المعالجة: ألوان باهتة مع تحبب" class="top" draggable="false" />
             <span class="tag left-3">قبل</span><span class="tag right-3">بعد</span>
             <div class="handle"><div class="knob"><svg class="h-4 w-4"><use href="#i-arrows"/></svg></div></div>
           </div>
@@ -123,7 +120,6 @@
           </div>
         </article>
       </div>
-
       <div data-st-item class="mt-12 flex flex-col items-center gap-4">
         <button class="btn-cta" data-open="activate"><svg class="h-5 w-5"><use href="#i-key"/></svg>
           <span>اشترك الآن (<span class="price" dir="ltr">$5</span>) أو أدخل كود التفعيل</span></button>
@@ -133,65 +129,69 @@
     </div>
   </section>
 
-  <!-- ===================== APP ===================== -->
+  <!-- ===================== APP — split layout ===================== -->
   <div data-st id="app" class="hidden">
-    <header class="sticky top-0 z-30 px-4 pt-3">
-      <div class="lg lg-sm mx-auto flex max-w-[1480px] flex-wrap items-center gap-3 px-4 py-2.5">
-        <img src="/static/logo.svg" alt="" class="h-8 w-8" />
-        <span class="app-name text-sm font-medium text-white">سَطر · <bdi dir="ltr">Satr Studio</bdi></span>
-        <div id="stBanner" class="st-banner hidden" role="status"></div>
-        <div id="sysBadges" class="ms-auto flex flex-wrap items-center gap-2"></div>
-        <div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div>
-        <span id="licChip" class="chip chip-ok hidden"></span>
-        <button id="btnUpdate" class="btn-icon upd-btn" title="تحديث البرنامج" aria-label="تحديث البرنامج"><svg class="ico"><use href="#i-download"/></svg><span class="upd-dot hidden"></span></button>
-        <button id="btnRefreshSys" class="btn-icon" title="إعادة فحص FFmpeg و NVENC" aria-label="إعادة الفحص"><svg class="ico"><use href="#i-refresh"/></svg></button>
-        <button class="btn-icon" data-open="settings" title="الإعدادات" aria-label="الإعدادات"><svg class="ico"><use href="#i-gear"/></svg></button>
-      </div>
+
+    <!-- top bar -->
+    <header class="st-topheader">
+      <img src="/static/logo.svg" alt="" class="h-8 w-8" />
+      <span class="app-name text-sm font-medium text-white">سَطر · <bdi dir="ltr">Satr Studio</bdi></span>
+      <div id="stBanner" class="st-banner hidden" role="status"></div>
+      <div id="sysBadges" class="ms-auto flex flex-wrap items-center gap-2"></div>
+      <div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div>
+      <span id="licChip" class="chip chip-ok hidden"></span>
+      <button id="btnUpdate" class="btn-icon upd-btn" title="تحديث البرنامج" aria-label="تحديث البرنامج"><svg class="ico"><use href="#i-download"/></svg><span class="upd-dot hidden"></span></button>
+      <button id="btnRefreshSys" class="btn-icon" title="إعادة فحص FFmpeg و NVENC" aria-label="إعادة الفحص"><svg class="ico"><use href="#i-refresh"/></svg></button>
+      <button class="btn-icon" data-open="settings" title="الإعدادات" aria-label="الإعدادات"><svg class="ico"><use href="#i-gear"/></svg></button>
     </header>
 
-    <div id="ffmpegMissing" class="mx-auto mt-4 hidden max-w-[1480px] px-4">
-      <div class="lg border-rose-300/30 p-5 text-sm">
-        <div class="flex items-start gap-3">
-          <svg class="ico mt-0.5 text-rose-300"><use href="#i-alert"/></svg>
-          <div class="space-y-2">
-            <h3 class="font-medium text-rose-200"><bdi dir="ltr">FFmpeg</bdi> غير مثبت</h3>
-            <ul class="list-disc space-y-1 ps-5 text-slate-300">
-              <li><bdi dir="ltr">Windows</bdi>: في <bdi dir="ltr">PowerShell</bdi> اكتب <span class="code">winget install --id Gyan.FFmpeg -e</span> ثم أعد تشغيل البرنامج</li>
-              <li>أو ضع <span class="code">ffmpeg.exe</span> و <span class="code">ffprobe.exe</span> في مجلد <span class="code">bin</span> بجانب البرنامج</li>
-            </ul>
-            <p id="ffmpegErr" class="font-mono text-xs text-slate-500" dir="ltr"></p>
-          </div>
+    <!-- ffmpeg missing banner -->
+    <div id="ffmpegMissing" class="st-ffmpeg-warn hidden">
+      <div class="flex items-start gap-3">
+        <svg class="ico mt-0.5 text-rose-300"><use href="#i-alert"/></svg>
+        <div class="space-y-2">
+          <h3 class="font-medium text-rose-200"><bdi dir="ltr">FFmpeg</bdi> غير مثبت</h3>
+          <ul class="list-disc space-y-1 ps-5 text-slate-300 text-sm">
+            <li><bdi dir="ltr">Windows</bdi>: في <bdi dir="ltr">PowerShell</bdi> اكتب <span class="code">winget install --id Gyan.FFmpeg -e</span> ثم أعد تشغيل البرنامج</li>
+            <li>أو ضع <span class="code">ffmpeg.exe</span> و <span class="code">ffprobe.exe</span> في مجلد <span class="code">bin</span> بجانب البرنامج</li>
+          </ul>
+          <p id="ffmpegErr" class="font-mono text-xs text-slate-500" dir="ltr"></p>
         </div>
       </div>
     </div>
 
-    <main class="mx-auto grid max-w-[1480px] gap-5 px-4 py-5 lg:grid-cols-12">
-      <nav class="sp-bar lg lg:col-span-12" aria-label="قوالب جاهزة">
-        <span class="sp-title">قوالب بضغطة زر</span>
-        <button type="button" class="sp-btn sp-btn--ultra" data-smart="satr_ultra"><b>سَطر ألترا</b><small><bdi dir="ltr">Satr Ultra</bdi> · <bdi dir="ltr">1080p60 CBR 15M</bdi> · فائقة السرعة والوضوح</small></button>
-        <button type="button" class="sp-btn" data-smart="gaming"><b>لقطات ألعاب</b><small><bdi dir="ltr">Gaming 60fps</bdi> · حدة <bdi dir="ltr">0.8</bdi> · ألوان حية</small></button>
-        <button type="button" class="sp-btn" data-smart="real"><b>تصوير واقعي وآيفون</b><small><bdi dir="ltr">Real</bdi> / <bdi dir="ltr">iPhone</bdi> · حدة <bdi dir="ltr">0.4</bdi> · <bdi dir="ltr">HDR</bdi> تلقائي</small></button>
-        <button type="button" class="sp-btn" data-smart="smooth"><b>تنعيم <bdi dir="ltr">30</bdi> إلى <bdi dir="ltr">60</bdi> فريم</b><small><bdi dir="ltr">Smooth 60fps Boost</bdi> · توليد فريمات</small></button>
-      </nav>
-      <section class="st-col-stage min-w-0 space-y-5 lg:col-span-7">
-        <label id="dropzone" for="fileInput" class="dropzone lg">
+    <!-- ===== SPLIT LAYOUT ===== -->
+    <div class="st-split">
+
+      <!-- ======= LEFT: workspace (1fr) ======= -->
+      <main class="st-workspace">
+
+        <!-- preset bar -->
+        <nav class="sp-bar" aria-label="قوالب جاهزة">
+          <span class="sp-title">قوالب</span>
+          <button type="button" class="sp-btn sp-btn--ultra" data-smart="satr_ultra"><b>سَطر ألترا</b><small><bdi dir="ltr">1080p60 CBR 15M</bdi></small></button>
+          <button type="button" class="sp-btn" data-smart="gaming"><b>ألعاب</b><small><bdi dir="ltr">60fps</bdi></small></button>
+          <button type="button" class="sp-btn" data-smart="real"><b>واقعي</b><small><bdi dir="ltr">iPhone</bdi></small></button>
+          <button type="button" class="sp-btn" data-smart="smooth"><b>تنعيم</b><small><bdi dir="ltr">60fps</bdi></small></button>
+        </nav>
+
+        <!-- dropzone -->
+        <label id="dropzone" for="fileInput" class="st-dropzone">
           <input id="fileInput" type="file" accept="video/mp4,video/quicktime,video/x-m4v,video/*,image/*,.mkv,.mts,.m2ts,.ts,.webp,.tif,.tiff" multiple class="hidden" />
-          <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-white" style="box-shadow:var(--glass-hi)">
-            <svg class="h-5 w-5"><use href="#i-upload"/></svg>
+          <span class="st-drop-icon">
+            <svg class="h-6 w-6"><use href="#i-upload"/></svg>
           </span>
           <span>
-            <span class="block text-[15px] font-medium text-white">اختر مقطعك من الصور أو الملفات، وسنتولى الباقي</span>
-            <span class="mt-0.5 block text-xs text-slate-400">فيديو <span dir="ltr">MP4, MOV, MKV, WEBM</span> · صور <span dir="ltr">JPG, PNG, WEBP, TIFF</span></span>
+            <span class="block text-[15px] font-medium text-white">اسحب مقطعك هنا أو اضغط لاختياره</span>
+            <span class="mt-0.5 block text-xs text-slate-400">فيديو <span dir="ltr">MP4, MOV, MKV</span> · صور <span dir="ltr">JPG, PNG, WEBP</span></span>
           </span>
         </label>
-        <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
-          <button type="button" class="btn btn-sm" id="btnFolder"><svg class="ico"><use href="#i-folder"/></svg>اختر مجلداً كاملاً</button>
+        <div class="st-drop-actions">
+          <button type="button" class="btn btn-sm" id="btnFolder"><svg class="ico"><use href="#i-folder"/></svg>مجلد كامل</button>
           <input id="folderInput" type="file" multiple class="hidden" />
-          <span class="hint !mt-0">الصور تمر بنفس الأدوات وتحتفظ بمقاسها الأصلي.</span>
         </div>
 
-
-        <!-- studio stage: 9:16 live frame + telemetry -->
+        <!-- stage: before/after comparison -->
         <div class="st-stage" id="stStage">
           <div class="st-frame">
             <div class="cmp st-cmp" data-cmp id="stCmp">
@@ -205,26 +205,26 @@
           <div class="st-telemetry" id="stTelemetry" aria-live="polite">
             <div><span>الدقة</span><b id="tmRes" dir="ltr">—</b></div>
             <div><span>الفريمات</span><b id="tmFps" dir="ltr">—</b></div>
-            <div><span>البتريت المتوقع</span><b id="tmRate" dir="ltr">—</b></div>
+            <div><span>البتريت</span><b id="tmRate" dir="ltr">—</b></div>
             <div class="st-tm-score"><span>حفظ الجودة</span><b id="tmKeep" dir="ltr">—</b><i><em id="tmKeepBar"></em></i></div>
           </div>
         </div>
+
         <!-- live preview -->
-        <div data-st id="previewPanel" class="lg hidden overflow-hidden">
-          <div class="panel-head">
-            <h2 class="h-title"><svg class="ico text-ice"><use href="#i-eye"/></svg>معاينة حية <span id="pvName" class="truncate text-xs font-normal text-slate-400" dir="auto"></span></h2>
+        <div data-st id="previewPanel" class="st-preview hidden">
+          <div class="st-preview-head">
+            <h2><svg class="ico text-ice"><use href="#i-eye"/></svg>معاينة حية <span id="pvName" class="truncate text-xs font-normal text-slate-400" dir="auto"></span></h2>
             <span id="pvState" class="chip ms-auto">جاهز</span>
             <button id="pvClose" class="btn-icon" aria-label="إغلاق المعاينة"><svg class="ico"><use href="#i-x"/></svg></button>
           </div>
-          <div class="grid gap-4 px-5 pb-5 md:grid-cols-[minmax(0,330px)_1fr]">
+          <div class="st-preview-body">
             <div class="cmp mx-auto aspect-[9/16] w-full max-w-[330px] rounded-[22px] bg-black/40" id="pvCmp" data-cmp>
               <img id="pvAfter" alt="بعد المعالجة" draggable="false" />
               <img id="pvBefore" class="top" alt="قبل المعالجة" draggable="false" />
               <span class="tag left-3">قبل</span><span class="tag right-3">بعد</span>
               <div class="handle"><div class="knob"><svg class="h-4 w-4"><use href="#i-arrows"/></svg></div></div>
             </div>
-            <div class="flex flex-col gap-4 text-sm">
-              <p class="text-slate-300">المعاينة تمر بنفس فلاتر التصدير: الأبعاد، <bdi dir="ltr">Denoise</bdi>، اللون، الحدة، والسطوع والتباين والتشبع. تتحدث تلقائياً عند تغيير أي إعداد.</p>
+            <div class="st-preview-info">
               <div class="field">
                 <label>لحظة المعاينة <output id="pvTimeOut"></output></label>
                 <input id="pvTime" type="range" min="0" max="100" step="1" value="50" class="range" />
@@ -235,371 +235,358 @@
           </div>
         </div>
 
-        <div class="lg">
-          <div class="panel-head">
-            <h2 class="h-title">الملفات <span id="fileCount" class="count">0</span></h2>
+        <!-- files list -->
+        <div class="st-panel">
+          <div class="st-panel-head">
+            <h2>الملفات <span id="fileCount" class="count">0</span></h2>
             <div class="ms-auto flex items-center gap-2">
               <button id="btnSelectAll" class="btn btn-sm">تحديد الكل</button>
-              <button id="btnClearFiles" class="btn btn-sm btn-danger">مسح القائمة</button>
+              <button id="btnClearFiles" class="btn btn-sm btn-danger">مسح</button>
             </div>
           </div>
-          <div id="fileList" class="divide-y divide-white/[.07] border-t border-white/[.07]"></div>
+          <div id="fileList" class="st-list"></div>
         </div>
 
-        <div class="lg">
-          <div class="panel-head">
-            <h2 class="h-title">المعالجة <span id="jobCount" class="count">0</span></h2>
+        <!-- jobs list -->
+        <div class="st-panel">
+          <div class="st-panel-head">
+            <h2>المعالجة <span id="jobCount" class="count">0</span></h2>
             <div class="ms-auto flex items-center gap-2">
               <span id="sseState" class="chip"><span class="dot bg-slate-500"></span>غير متصل</span>
-              <button id="btnOpenOut" class="btn btn-sm"><svg class="ico"><use href="#i-folder"/></svg>مجلد المخرجات</button>
+              <button id="btnOpenOut" class="btn btn-sm"><svg class="ico"><use href="#i-folder"/></svg>المخرجات</button>
               <button id="btnClearDone" class="btn btn-sm">مسح المكتمل</button>
             </div>
           </div>
-          <div id="jobList" class="divide-y divide-white/[.07] border-t border-white/[.07]"></div>
+          <div id="jobList" class="st-list"></div>
         </div>
-        <section class="lg p-4 sm:p-5" id="checkPanel">
-          <div class="flex items-center gap-2">
-            <h2 class="h-title">فحص الملف</h2>
-            <span class="hint ms-auto">قبل ما ترفع: هل المقطع جاهز لتيك توك؟</span>
-          </div>
-          <div class="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" class="btn btn-sm" id="chkPick">اختر مقطع للفحص</button>
-            <span id="chkName" class="hint truncate"></span>
-          </div>
-          <input type="file" id="chkInput" accept="video/*,.mkv,.mov" class="hidden" />
-          <div id="chkBox" class="mt-3"></div>
-          <p class="hint mt-2">الفحص على جهازك بس، والنسخة تنحذف بعده.</p>
-        <details class="guide">
-          <summary>شلون ترفعه بدون ما تيك توك يخرب الجودة؟</summary>
-          <ol>
-            <li><b>آيفون:</b> احفظ الفيديو في تطبيق <b>الملفات (<bdi dir="ltr">Files</bdi>)</b> وارفعه منه، مو من الصور: الصور ممكن تعيد ضغطه.</li>
-            <li>ارفع من <b><bdi dir="ltr">TikTok Studio</bdi> في المتصفح</b> (على الجوال: فعّل "نسخة سطح المكتب" <bdi dir="ltr">Desktop site</bdi>).</li>
-            <li>فعّل <b>رفع بجودة عالية (<bdi dir="ltr">Upload HD</bdi>)</b> وطفّ توفير البيانات.</li>
-            <li>خل الظهور <b>"الجميع"</b> مو "أنا فقط".</li>
-            <li><b>لا تعدّل</b> داخل تيك توك: لا صوت ولا قص ولا فلتر، أي تعديل يعيد الضغط.</li>
-            <li>ارفع على <b>واي فاي قوي</b>.</li>
-          </ol>
-        </details>
-        </section>
-      </section>
 
-      <aside class="st-col-controls min-w-0 lg:col-span-5">
-        <div class="st-controls space-y-4">
-          <div class="st-topbar">
-            <svg class="st-logo" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="11" fill="none" stroke="#D4AF37" stroke-width="1.5"/><path d="M11 15h18M11 20h12M11 25h18" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg>
-            <div class="min-w-0">
-              <span class="st-brand">سَطر ستوديو</span>
-              <span class="st-player" id="stPlayer">لاعب سَطر</span>
+        <!-- quality checker -->
+        <div class="st-panel" id="checkPanel">
+          <div class="st-panel-head">
+            <h2>فحص الملف</h2>
+          </div>
+          <div class="st-panel-body">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" class="btn btn-sm" id="chkPick">اختر مقطع</button>
+              <span id="chkName" class="hint truncate"></span>
             </div>
-            <span class="st-license" id="stLicense">ترخيص</span>
+            <input type="file" id="chkInput" accept="video/*,.mkv,.mov" class="hidden" />
+            <div id="chkBox" class="mt-3"></div>
           </div>
-          <div class="st-tier" role="radiogroup" aria-label="مستوى المعالجة" id="stTier">
-            <button type="button" role="radio" data-tier="fast"><b>سريع</b><small>تصدير خلال ثوانٍ</small></button>
-            <button type="button" role="radio" data-tier="balanced"><b>متوازن</b><small>الأنسب لأغلب المقاطع</small></button>
-            <button type="button" role="radio" data-tier="max"><b>أقصى جودة</b><small>كل المحركات تعمل</small></button>
+        </div>
+
+        <!-- tiktok quality checker -->
+        <div class="st-panel">
+          <div class="st-panel-head"><h2>فاحص الجودة</h2></div>
+          <div class="st-panel-body">
+            <div class="flex gap-2"><input id="ttCheckUrl" class="input flex-1" dir="ltr" placeholder="https://www.tiktok.com/@user/video/..." /><button id="ttCheckBtn" class="btn btn-gold" type="button">افحص</button></div>
+            <div id="ttCheckOut" class="mt-3 text-sm text-slate-200" dir="auto"></div>
           </div>
-          <nav class="st-tabs" role="tablist" aria-label="تبويبات التحكم">
-            <button role="tab" aria-selected="true" aria-controls="tabQuality" id="tab1" class="st-tab on"><svg class="ico"><use href="#i-layers"/></svg>الجودة والترميز</button>
-            <button role="tab" aria-selected="false" aria-controls="tabColors" id="tab2" class="st-tab"><svg class="ico"><use href="#i-palette"/></svg>الحركة والألوان</button>
-            <button role="tab" aria-selected="false" aria-controls="tabExport" id="tab3" class="st-tab"><svg class="ico"><use href="#i-sliders"/></svg>الذكاء والتصدير</button>
-          </nav>
+        </div>
+
+      </main>
+
+      <!-- ======= RIGHT: sidebar (340px) ======= -->
+      <aside class="st-sidebar">
+
+        <!-- brand strip -->
+        <div class="st-brand-strip">
+          <svg class="st-logo" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="11" fill="none" stroke="#D4AF37" stroke-width="1.5"/><path d="M11 15h18M11 20h12M11 25h18" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="min-w-0">
+            <span class="st-brand">سَطر ستوديو</span>
+            <span class="st-player" id="stPlayer">لاعب سَطر</span>
+          </div>
+          <span class="st-license" id="stLicense">ترخيص</span>
+        </div>
+
+        <!-- tier selector -->
+        <div class="st-tier" role="radiogroup" aria-label="مستوى المعالجة" id="stTier">
+          <button type="button" role="radio" data-tier="fast"><b>سريع</b></button>
+          <button type="button" role="radio" data-tier="balanced"><b>متوازن</b></button>
+          <button type="button" role="radio" data-tier="max"><b>أقصى</b></button>
+        </div>
+
+        <!-- 3 tabs -->
+        <nav class="st-tabs" role="tablist" aria-label="تبويبات التحكم">
+          <button role="tab" aria-selected="true" aria-controls="tabQuality" id="tab1" class="st-tab on"><svg class="ico"><use href="#i-layers"/></svg>الجودة</button>
+          <button role="tab" aria-selected="false" aria-controls="tabColors" id="tab2" class="st-tab"><svg class="ico"><use href="#i-palette"/></svg>الألوان</button>
+          <button role="tab" aria-selected="false" aria-controls="tabExport" id="tab3" class="st-tab"><svg class="ico"><use href="#i-sliders"/></svg>التصدير</button>
+        </nav>
+
+        <!-- scrollable tab content -->
+        <div class="st-tab-scroll">
+
+          <!-- ===== TAB 1: الجودة ===== -->
           <div class="st-tab-panel" id="tabQuality" role="tabpanel" aria-labelledby="tab1">
-          <article class="st-card" id="cardShield" data-card="cardShield">
-            <header class="st-card-head">
-              <span class="st-ico"><svg class="ico"><use href="#i-layers"/></svg></span>
-              <h2>درع الجودة<span class="en">Quality Shield</span></h2>
-              <span class="st-state" aria-hidden="true"></span>
-            </header>
-            <div class="st-card-body space-y-4"><div class="field">
-                <label class="text-base font-semibold text-white">حماية الجودة الذكية</label>
-                <div class="seg" data-seg="container_boost">
-                  <button data-v="off">بدون</button>
-                  <button data-v="auto">تلقائي ذكي</button>
-                </div>
-                <p class="hint mt-1">يفحص الفيديو تلقائياً ويختار أقوى محرك حماية مناسب.</p>
-              </div><details class="group rounded-[16px] border border-white/10 bg-black/15">
-                <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-xs text-slate-300">
-                  اختيار يدوي للمحترفين
-                  <span class="ms-auto text-[11px] text-slate-500" id="engineLabel"></span>
-                </summary>
-                <div class="border-t border-white/10 px-4 pb-3 pt-3 space-y-2">
-                  <div class="seg" data-seg="container_boost">
-                    <button data-v="auto">تلقائي ذكي</button>
-                    <button data-v="obx">OBX Stealth</button>
-                    <button data-v="max">Max</button>
-                    <button data-v="safe">Safe</button>
-                  </div>
-                  <p class="hint"><b>OBX Stealth</b>: تحويل <bdi dir="ltr">moov</bdi> الأصلي إلى <bdi dir="ltr">free</bdi> وبناء <bdi dir="ltr">moov</bdi> جديد مع مسار صامت -- الأقوى.<br><b>Max</b>: تعديل <bdi dir="ltr">mvhd</bdi> + <bdi dir="ltr">mdhd</bdi> وإضافة ذرة <bdi dir="ltr">free</bdi> بحجم 64KB.<br><b>Safe</b>: تعديل ترويسة الفيلم فقط -- توافق آيفون وكاب كات.</p>
-                </div>
-              </details><label class="toggle"><input type="checkbox" data-s="quick_boost" /><span class="sw"></span>
-                <span>التجهيز الفوري السريع (بدون إعادة ترميز)</span></label>
-              <p class="hint mt-1">يعدّل الترويسة فقط في ثانية واحدة، لمن يملك مقطعاً جاهزاً ويريد حمايته.</p><div class="field">
-                <label>دقة الإخراج <span class="en">Output</span></label>
-                <div class="seg" data-seg="out_res">
-                  <button data-v="1080">سَطر <bdi dir="ltr">1080p</bdi> (الوضع القياسي الآمن)</button>
-                  <button data-v="2160">سَطر <bdi dir="ltr">4K</bdi> (ترقية ذكية <bdi dir="ltr">2160x3840</bdi>)</button>
-                </div>
-                <p class="hint"><bdi dir="ltr">4K</bdi> يرفع الدقة بـ <bdi dir="ltr">Lanczos</bdi> مع حدة إضافية وبت ريت 18M. تيك توك يعرض أغلب المقاطع بدقة 1080p، فالقياسي هو الأضمن.</p>
-              </div><div class="field">
-                <label>الدقة <span class="en">Resolution</span></label>
-                <div class="seg" data-seg="res">
-                  <button data-v="1080x1920">1080p</button>
-                  <button data-v="1440x2560">2K</button>
-                  <button data-v="2160x3840">4K</button>
-                </div>
-              </div><div class="field">
-                <label>محرك التصدير <span class="en">TikTok Safe-Pass 1080p</span></label>
-                <p class="hint">كل مقطع يطلع <bdi dir="ltr">1080</bdi>×<bdi dir="ltr">1920</bdi> بنسبته الأصلية · <bdi dir="ltr">60</bdi> فريم ثابت · <bdi dir="ltr">H.264 High</bdi>@<bdi dir="ltr">4.2</bdi> · <bdi dir="ltr">CRF 18</bdi> بحد <bdi dir="ltr">13Mbps</bdi> (أو <bdi dir="ltr">NVENC</bdi> إذا عندك كرت <bdi dir="ltr">NVIDIA</bdi>) · ألوان <bdi dir="ltr">BT.709</bdi> · صوت <bdi dir="ltr">AAC 192k</bdi>. المقاطع تحت <bdi dir="ltr">50</bdi> فريم تنعّم تلقائياً، وألوان <bdi dir="ltr">HDR</bdi> تنضبط تلقائياً.</p>
-              </div><details class="group rounded-[20px] border border-white/10 bg-black/15">
-                <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-xs text-slate-300">
-                  الترميز المتقدم <span class="en">Encoding</span>
-                  <span id="encSummary" class="ms-auto font-mono text-[11px] text-slate-400" dir="ltr"></span>
-                </summary>
-                <div class="space-y-4 border-t border-white/10 px-4 pb-4 pt-4">
-                  <div id="presetList" class="grid gap-2"></div>
-                  <div class="grid grid-cols-2 gap-3">
-                    <div class="field"><label>Codec</label>
-                      <select data-s="codec" class="input"><option value="h264">H.264 High</option><option value="hevc">HEVC</option><option value="av1">AV1</option></select></div>
-                    <div class="field"><label>Encoder</label>
-                      <select data-s="encoder" class="input"><option value="auto">تلقائي</option><option value="gpu">NVENC</option><option value="cpu">CPU</option></select></div>
-                  </div>
-                  <div class="field"><label>Rate Control</label>
-                    <div class="seg" data-seg="rate_control"><button data-v="vbr">VBR</button><button data-v="cbr">CBR</button><button data-v="cq">CQ</button></div></div>
-                  <div class="field" data-show="rate_control=vbr|cbr"><label>Bitrate <output data-o="bitrate_mbps" data-unit=" Mbps"></output></label>
-                    <input type="range" min="4" max="80" step="1" data-s="bitrate_mbps" class="range" /></div>
-                  <div class="field" data-show="rate_control=vbr|cq"><label>Max Bitrate <output data-o="maxrate_mbps" data-unit=" Mbps"></output></label>
-                    <input type="range" min="4" max="100" step="1" data-s="maxrate_mbps" class="range" /></div>
-                  <div class="field" data-show="rate_control=cq"><label>CQ <output data-o="cq"></output></label>
-                    <input type="range" min="10" max="35" step="1" data-s="cq" class="range" /></div>
-                  <div class="field"><label>سرعة الترميز</label>
-                    <div class="seg" data-seg="quality_preset"><button data-v="max">أعلى جودة</button><button data-v="balanced">متوسط</button><button data-v="fast">سريع</button></div></div>
-                  <div class="field"><label>AAC</label>
-                    <div class="seg" data-seg="audio_bitrate"><button data-v="192">192k</button><button data-v="256">256k</button><button data-v="320">320k</button></div></div>
-                  <label class="toggle"><input type="checkbox" data-s="hdr_tonemap" /><span class="sw"></span>تحويل <bdi dir="ltr">HDR</bdi> إلى <bdi dir="ltr">SDR</bdi></label>
-                  <label class="toggle"><input type="checkbox" data-s="audio_normalize" /><span class="sw"></span>توحيد مستوى الصوت <span class="en">-14 LUFS</span></label>
-                  <label class="toggle"><input type="checkbox" data-s="strip_metadata" /><span class="sw"></span>حذف الـ <bdi dir="ltr">Metadata</bdi></label>
-                  <div id="encWarn" class="hidden space-y-1.5 border-s-2 border-amber-300/50 ps-3 text-xs leading-relaxed text-slate-300"></div>
-                </div>
-              </details></div>
-          </article>
-          </div>
-          <div class="st-tab-panel st-tab-hidden" id="tabColors" role="tabpanel" aria-labelledby="tab2">
-          <article class="st-card" id="cardMotion" data-card="cardMotion">
-            <header class="st-card-head">
-              <span class="st-ico"><svg class="ico"><use href="#i-film"/></svg></span>
-              <h2>نعومة الفريمات<span class="en">Frame Smoothness</span></h2>
-              <span class="st-state" aria-hidden="true"></span>
-            </header>
-            <div class="st-card-body space-y-4"><div class="field">
-                <label class="toggle"><input type="checkbox" data-s="hifi60" /><span class="sw"></span>تصدير <bdi dir="ltr">60fps</bdi> عالي الدقة</label>
-                <p class="hint mt-1"><bdi dir="ltr">1080×1920 · 60fps CFR · H.264 High 4.2 · BT.709 · 14 Mbps CBR</bdi>. يُفحص الملف بعد التصدير عبر <bdi dir="ltr">ffprobe</bdi> وتظهر النتيجة في بطاقة المهمة.</p>
-              </div><div class="field">
-                <label>الفريمات <span class="en">FPS</span></label>
-                <div class="seg" data-seg="fps">
-                  <button data-v="0">الأصلي</button>
-                  <button data-v="30">30</button>
-                  <button data-v="60">60</button>
-                  <button data-v="120">120</button>
-                </div>
-              </div><div class="field" data-show="fps=30|60|120">
-                <label>توليد الفريمات <span class="en">Interpolation</span></label>
-                <div class="seg" data-seg="interpolation">
-                  <button data-v="mci"><bdi dir="ltr">MCI</bdi> ناعم</button>
-                  <button data-v="blend"><bdi dir="ltr">Blend</bdi> سريع</button>
-                  <button data-v="none">بدون</button>
-                </div>
-              </div><div class="field"><span class="label mt-3 block">سِلك <span class="en">Silk</span> · يرسم فريمات وسطية للحركة السريعة</span>
-                <div class="seg" data-seg="silk">
-                  <button data-v="off">بدون</button>
-                  <button data-v="silk">سِلك</button>
-                  <button data-v="ultra">سِلك ألترا</button>
-                </div></div></div>
-          </article>
-          <article class="st-card" id="cardColor" data-card="cardColor">
-            <header class="st-card-head">
-              <span class="st-ico"><svg class="ico"><use href="#i-palette"/></svg></span>
-              <h2>التلوين ووصفات الألعاب<span class="en">Color + 10 Game Recipes</span></h2>
-              <span class="st-state" aria-hidden="true"></span>
-            </header>
-            <div class="st-card-body space-y-4"><div class="field"><label>وصفات الألعاب العشر</label><div id="gameRecipes" class="st-recipes"></div></div><div class="field"><label>قوالب الألوان</label><div id="lookList" class="grid grid-cols-2 gap-2.5"></div></div><div class="field">
-                <label>حيوية الألوان <output data-o="vibrance"></output></label>
-                <input type="range" min="-1" max="1.5" step="0.05" data-s="vibrance" class="range" />
-              </div><div class="field">
-                <label>حرارة الألوان <output data-o="warmth"></output></label>
-                <input type="range" min="-0.5" max="0.5" step="0.02" data-s="warmth" class="range" />
-              </div><div class="field">
-                <label>الإضاءة الوسطى <output data-o="gamma"></output></label>
-                <input type="range" min="0.6" max="1.6" step="0.02" data-s="gamma" class="range" />
-              </div><div class="field">
-                <label>فلتر ألوان (<bdi dir="ltr">LUT</bdi>)</label>
-                <div class="flex items-center gap-2">
-                  <button type="button" class="btn btn-sm" id="lutPick">اختر ملف <bdi dir="ltr">LUT</bdi></button>
-                  <span id="lutName" class="hint truncate">بدون</span>
-                  <button type="button" class="btn btn-sm hidden" id="lutClear" aria-label="شيل الـLUT"><svg class="ico"><use href="#i-x"/></svg></button>
-                </div>
-                <input type="file" id="lutInput" accept=".cube" class="hidden" />
-              </div></div>
-          </article>
-          </div>
-          <div class="st-tab-panel st-tab-hidden" id="tabExport" role="tabpanel" aria-labelledby="tab3">
-          <article class="st-card" id="cardAI" data-card="cardAI">
-            <header class="st-card-head">
-              <span class="st-ico"><svg class="ico"><use href="#i-sliders"/></svg></span>
-              <h2>محرك الذكاء الاصطناعي<span class="en">AI Engine</span></h2>
-              <span class="st-state" aria-hidden="true"></span>
-            </header>
-            <div class="st-card-body space-y-4"><div class="ai-box">
-              <button type="button" class="btn-cta w-full" id="btnAuto"><svg class="ico"><use href="#i-sliders"/></svg>اضبطها على مقطعي</button>
-              <p class="hint mt-1">نقرأ التشويش والإضاءة والألوان والفريمات في مقطعك، ونختار الإعدادات المناسبة له.</p>
-              <ul id="autoNotes" class="ai-notes hidden"></ul>
-            </div><div class="field">
-              <label>تحسينات سريعة <span class="en">Quick fixes</span></label>
-              <div class="quick-fx" id="quickFx">
-                <button type="button" data-fx="upscale"><i><svg class="h-[18px] w-[18px]"><use href="#i-maximize"/></svg></i><b>تعزيز الدقة والوضوح</b><span>رفع الدقة مع تحسين الحدة</span></button>
-                <button type="button" data-fx="sharpen"><i><svg class="h-[18px] w-[18px]"><use href="#i-focus"/></svg></i><b>حدة متوازنة</b><span>تحسين حواف الصورة</span></button>
-                <button type="button" data-fx="denoise"><i><svg class="h-[18px] w-[18px]"><use href="#i-eraser"/></svg></i><b>تنظيف التشويش</b><span>إزالة الحبيبات والضوضاء</span></button>
-                <button type="button" data-fx="smooth"><i><svg class="h-[18px] w-[18px]"><use href="#i-film"/></svg></i><b>انسيابية الحركة (<bdi dir="ltr">60</bdi> فريم)</b><span>تنعيم الحركة وتثبيت الفريمات</span></button>
-                <button type="button" data-fx="grade"><i><svg class="h-[18px] w-[18px]"><use href="#i-palette"/></svg></i><b>ضبط الألوان الطبيعي</b><span>توازن الألوان وتحويل <bdi dir="ltr">HDR</bdi></span></button>
-                <button type="button" data-fx="all"><i><svg class="h-[18px] w-[18px]"><use href="#i-layers"/></svg></i><b>كلها معاً</b><span>تشغيل جميع التحسينات</span></button>
+
+            <div class="st-field-group">
+              <label class="st-label">حماية الجودة</label>
+              <div class="seg" data-seg="container_boost">
+                <button data-v="off">بدون</button>
+                <button data-v="auto">تلقائي</button>
               </div>
-              <p class="hint mt-1">ضغطة تشغّل، وضغطة ثانية تطفي. التفاصيل الدقيقة في الأسفل.</p>
-            </div><div class="field ai-model">
-              <label>محركات سَطر <span class="en">Prism · Silk</span></label>
+            </div>
+
+            <details class="st-details">
+              <summary>اختيار يدوي <span class="ms-auto text-[11px] text-slate-500" id="engineLabel"></span></summary>
+              <div class="st-details-body">
+                <div class="seg" data-seg="container_boost">
+                  <button data-v="auto">تلقائي</button>
+                  <button data-v="obx">OBX</button>
+                  <button data-v="max">Max</button>
+                  <button data-v="safe">Safe</button>
+                </div>
+              </div>
+            </details>
+
+            <label class="toggle"><input type="checkbox" data-s="quick_boost" /><span class="sw"></span>تجهيز فوري (بدون ترميز)</label>
+
+            <div class="st-field-group">
+              <label class="st-label">دقة الإخراج</label>
+              <div class="seg" data-seg="out_res">
+                <button data-v="1080"><bdi dir="ltr">1080p</bdi></button>
+                <button data-v="2160"><bdi dir="ltr">4K</bdi></button>
+              </div>
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">الدقة</label>
+              <div class="seg" data-seg="res">
+                <button data-v="1080x1920">1080p</button>
+                <button data-v="1440x2560">2K</button>
+                <button data-v="2160x3840">4K</button>
+              </div>
+            </div>
+
+            <details class="st-details">
+              <summary>الترميز المتقدم <span id="encSummary" class="ms-auto font-mono text-[11px] text-slate-400" dir="ltr"></span></summary>
+              <div class="st-details-body space-y-3">
+                <div id="presetList" class="grid gap-2"></div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="field"><label>Codec</label>
+                    <select data-s="codec" class="input"><option value="h264">H.264</option><option value="hevc">HEVC</option><option value="av1">AV1</option></select></div>
+                  <div class="field"><label>Encoder</label>
+                    <select data-s="encoder" class="input"><option value="auto">تلقائي</option><option value="gpu">NVENC</option><option value="cpu">CPU</option></select></div>
+                </div>
+                <div class="field"><label>Rate Control</label>
+                  <div class="seg" data-seg="rate_control"><button data-v="vbr">VBR</button><button data-v="cbr">CBR</button><button data-v="cq">CQ</button></div></div>
+                <div class="field" data-show="rate_control=vbr|cbr"><label>Bitrate <output data-o="bitrate_mbps" data-unit=" Mbps"></output></label>
+                  <input type="range" min="4" max="80" step="1" data-s="bitrate_mbps" class="range" /></div>
+                <div class="field" data-show="rate_control=vbr|cq"><label>Max Bitrate <output data-o="maxrate_mbps" data-unit=" Mbps"></output></label>
+                  <input type="range" min="4" max="100" step="1" data-s="maxrate_mbps" class="range" /></div>
+                <div class="field" data-show="rate_control=cq"><label>CQ <output data-o="cq"></output></label>
+                  <input type="range" min="10" max="35" step="1" data-s="cq" class="range" /></div>
+                <div class="field"><label>سرعة الترميز</label>
+                  <div class="seg" data-seg="quality_preset"><button data-v="max">أعلى</button><button data-v="balanced">متوسط</button><button data-v="fast">سريع</button></div></div>
+                <div class="field"><label>AAC</label>
+                  <div class="seg" data-seg="audio_bitrate"><button data-v="192">192k</button><button data-v="256">256k</button><button data-v="320">320k</button></div></div>
+                <label class="toggle"><input type="checkbox" data-s="hdr_tonemap" /><span class="sw"></span><bdi dir="ltr">HDR → SDR</bdi></label>
+                <label class="toggle"><input type="checkbox" data-s="audio_normalize" /><span class="sw"></span>توحيد الصوت</label>
+                <label class="toggle"><input type="checkbox" data-s="strip_metadata" /><span class="sw"></span>حذف <bdi dir="ltr">Metadata</bdi></label>
+                <div id="encWarn" class="hidden space-y-1.5 border-s-2 border-amber-300/50 ps-3 text-xs leading-relaxed text-slate-300"></div>
+              </div>
+            </details>
+
+          </div>
+
+          <!-- ===== TAB 2: الألوان ===== -->
+          <div class="st-tab-panel st-tab-hidden" id="tabColors" role="tabpanel" aria-labelledby="tab2">
+
+            <div class="st-field-group">
+              <label class="st-label">الفريمات</label>
+              <div class="seg" data-seg="fps">
+                <button data-v="0">الأصلي</button>
+                <button data-v="30">30</button>
+                <button data-v="60">60</button>
+                <button data-v="120">120</button>
+              </div>
+            </div>
+
+            <div class="st-field-group" data-show="fps=30|60|120">
+              <label class="st-label">توليد الفريمات</label>
+              <div class="seg" data-seg="interpolation">
+                <button data-v="mci">MCI</button>
+                <button data-v="blend">Blend</button>
+                <button data-v="none">بدون</button>
+              </div>
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">سِلك</label>
+              <div class="seg" data-seg="silk">
+                <button data-v="off">بدون</button>
+                <button data-v="silk">سِلك</button>
+                <button data-v="ultra">ألترا</button>
+              </div>
+            </div>
+
+            <label class="toggle"><input type="checkbox" data-s="hifi60" /><span class="sw"></span><bdi dir="ltr">60fps</bdi> عالي الدقة</label>
+
+            <hr class="st-sep" />
+
+            <div class="st-field-group">
+              <label class="st-label">وصفات الألعاب</label>
+              <div id="gameRecipes" class="st-recipes"></div>
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">قوالب الألوان</label>
+              <div id="lookList" class="grid grid-cols-2 gap-2"></div>
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">حيوية <output data-o="vibrance"></output></label>
+              <input type="range" min="-1" max="1.5" step="0.05" data-s="vibrance" class="range" />
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">حرارة <output data-o="warmth"></output></label>
+              <input type="range" min="-0.5" max="0.5" step="0.02" data-s="warmth" class="range" />
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">إضاءة وسطى <output data-o="gamma"></output></label>
+              <input type="range" min="0.6" max="1.6" step="0.02" data-s="gamma" class="range" />
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">فلتر ألوان (<bdi dir="ltr">LUT</bdi>)</label>
+              <div class="flex items-center gap-2">
+                <button type="button" class="btn btn-sm" id="lutPick">اختر</button>
+                <span id="lutName" class="hint truncate">بدون</span>
+                <button type="button" class="btn btn-sm hidden" id="lutClear" aria-label="شيل الـLUT"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <input type="file" id="lutInput" accept=".cube" class="hidden" />
+            </div>
+
+          </div>
+
+          <!-- ===== TAB 3: التصدير ===== -->
+          <div class="st-tab-panel st-tab-hidden" id="tabExport" role="tabpanel" aria-labelledby="tab3">
+
+            <div class="st-field-group">
+              <button type="button" class="btn-cta w-full" id="btnAuto"><svg class="ico"><use href="#i-sliders"/></svg>اضبطها على مقطعي</button>
+              <ul id="autoNotes" class="ai-notes hidden"></ul>
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">تحسينات سريعة</label>
+              <div class="quick-fx" id="quickFx">
+                <button type="button" data-fx="upscale"><i><svg class="h-[18px] w-[18px]"><use href="#i-maximize"/></svg></i><b>الوضوح</b></button>
+                <button type="button" data-fx="sharpen"><i><svg class="h-[18px] w-[18px]"><use href="#i-focus"/></svg></i><b>الحدة</b></button>
+                <button type="button" data-fx="denoise"><i><svg class="h-[18px] w-[18px]"><use href="#i-eraser"/></svg></i><b>التشويش</b></button>
+                <button type="button" data-fx="smooth"><i><svg class="h-[18px] w-[18px]"><use href="#i-film"/></svg></i><b>الحركة</b></button>
+                <button type="button" data-fx="grade"><i><svg class="h-[18px] w-[18px]"><use href="#i-palette"/></svg></i><b>الألوان</b></button>
+                <button type="button" data-fx="all"><i><svg class="h-[18px] w-[18px]"><use href="#i-layers"/></svg></i><b>الكل</b></button>
+              </div>
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">محركات سَطر</label>
               <div id="aiInstall" class="hidden">
-                <button type="button" class="btn btn-sm w-full" id="btnAiInstall"><svg class="ico"><use href="#i-download"/></svg>نزّل محركات بريزم وسِلك (58MB، مرة واحدة)</button>
-                <p class="hint mt-1">أو اخترهما مباشرة، وتنزل المحركات مع أول معالجة.</p>
+                <button type="button" class="btn btn-sm w-full" id="btnAiInstall"><svg class="ico"><use href="#i-download"/></svg>نزّل المحركات</button>
                 <p class="hint mt-1" id="aiInstallState"></p>
               </div>
               <div id="aiControls">
-                <span class="label">بريزم <span class="en">Prism</span> · يعيد بناء التفاصيل الدقيقة</span>
+                <span class="st-label">بريزم</span>
                 <div class="seg" data-seg="ai_upscale">
                   <button data-v="off">بدون</button>
                   <button data-v="fast">بريزم</button>
-                  <button data-v="quality">بريزم ألترا</button>
-                </div>
-                
-                <p class="hint mt-1">يعملان على كرت الشاشة (<bdi dir="ltr">NVIDIA</bdi> أو <bdi dir="ltr">AMD</bdi> أو <bdi dir="ltr">Intel</bdi>) ويعيدان بناء كل فريم، لذلك يأخذان وقتاً أطول. بريزم ألترا قد يحتاج دقائق لكل عشر ثوانٍ، فاحفظه للمقاطع القصيرة.</p>
-              </div>
-            </div><div class="field">
-                <label>مانع التشويش <output data-o="denoise_level"></output></label>
-                <input type="range" min="0" max="100" step="5" data-s="denoise_level" class="range" />
-                <p class="hint"><bdi dir="ltr">0</bdi> = إيقاف · <bdi dir="ltr">25</bdi> خفيف · <bdi dir="ltr">50</bdi> متوسط · <bdi dir="ltr">80</bdi>+ قوي</p>
-              </div><div class="field">
-                <label class="toggle mb-2"><input type="checkbox" data-s="smart_sharpen" /><span class="sw"></span>حدة متوازنة ذكية</label>
-                <label>مستوى الحدة <output data-o="sharpen"></output></label>
-                <input type="range" min="0" max="1.5" step="0.05" data-s="sharpen" class="range" />
-              </div></div>
-          </article>
-          <article class="st-card st-publish">
-            <header class="st-card-head"><span class="st-ico"><svg class="ico"><use href="#i-tiktok"/></svg></span><h2>النشر<span class="en">Publish</span></h2></header>
-            <div class="st-card-body"><div class="mt-4 space-y-3">
-              <p class="text-xs text-slate-400">النشر المباشر وحقل الوصف موجودان في شريط التصدير بالأسفل.</p>
-            </div><details class="group mt-4 rounded-[20px] border border-white/10 bg-black/15">
-              <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-xs text-slate-300">
-                إضافة المتصفح للرفع التلقائي
-                <span class="ms-auto text-[11px] text-slate-500">Chrome / Edge</span>
-              </summary>
-              <div class="border-t border-white/10 px-4 pb-4 pt-3 text-xs text-slate-300 space-y-2">
-                <p>إضافة تفعّل <bdi dir="ltr">Upload HD</bdi> تلقائياً وتعرض شارة سَطر ستوديو على صفحة رفع تيك توك.</p>
-                <a class="btn btn-sm btn-gold inline-block" href="/api/ext-download" download="satr-chrome-extension.zip">تحميل الإضافة (<bdi dir="ltr">ZIP</bdi>)</a>
-                <button class="btn btn-sm" data-ext-guide="1">خطوات التثبيت</button>
-              </div>
-            </details></div>
-          </article>
-          <div class="st-dock">
-            <div class="flex items-center justify-between text-xs text-slate-400">
-              <span id="curPresetName"></span><span id="curEncoder" class="font-mono" dir="ltr"></span>
-            </div>
-            <div class="st-dock-post mt-3">
-              <label class="toggle"><input type="checkbox" data-s="auto_post" /><span class="sw"></span>
-                <span>نشر مباشر على <bdi dir="ltr">TikTok Studio</bdi> بعد التصدير</span></label>
-              <div id="postBox" class="mt-3 hidden space-y-3 text-start">
-                <div id="ttNotLinked" class="hidden rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-3 text-xs text-amber-100">
-                  لا توجد جلسة تيك توك محفوظة. ستُفتح نافذة تسجيل الدخول تلقائياً عند أول نشر، ثم يكمل النشر في الخلفية.
-                </div>
-                <div class="field">
-                  <label>الكابشن والهاشتاقات <output id="capCount"></output></label>
-                  <textarea data-s="caption" rows="2" maxlength="2200" class="input" placeholder="وصف الفيديو… #fyp #gaming"></textarea>
-                </div>
-                <div class="field">
-                  <label>بعد اكتمال الرفع في تيك توك</label>
-                  <div class="seg" data-seg="post_mode">
-                    <button data-v="review">أراجع وأنشر بنفسي</button>
-                    <button data-v="publish">انشر مباشرة</button>
-                  </div>
+                  <button data-v="quality">ألترا</button>
                 </div>
               </div>
             </div>
-            <button id="btnStart" class="btn-cta st-go mt-3 w-full" disabled>
-              <svg class="ico"><use href="#i-play"/></svg><span id="btnStartLabel">ابدأ المعالجة</span>
-            </button>
-            <div class="st-progress" id="stProgress" aria-hidden="true"><div class="st-progress-bar"><i id="stProgressFill"></i></div><span id="stProgressText">جاهز</span></div>
-            <p class="mt-2 truncate text-[11px] text-slate-500" dir="ltr" id="outDir"></p>
-          </div>
-                    
 
-          
+            <div class="st-field-group">
+              <label class="st-label">مانع التشويش <output data-o="denoise_level"></output></label>
+              <input type="range" min="0" max="100" step="5" data-s="denoise_level" class="range" />
+            </div>
 
-          
+            <div class="st-field-group">
+              <label class="toggle"><input type="checkbox" data-s="smart_sharpen" /><span class="sw"></span>حدة ذكية</label>
+              <label class="st-label mt-2">مستوى الحدة <output data-o="sharpen"></output></label>
+              <input type="range" min="0" max="1.5" step="0.05" data-s="sharpen" class="range" />
+            </div>
 
-          <!-- audio tools -->
-          <div class="lg p-5">
-            <h2 class="h-title mb-4">أدوات الصوت والمونتاج</h2>
-            <div class="space-y-4">
+            <hr class="st-sep" />
+
+            <label class="toggle"><input type="checkbox" data-s="auto_post" /><span class="sw"></span>نشر مباشر بعد التصدير</label>
+            <div id="postBox" class="mt-2 hidden space-y-3">
+              <div id="ttNotLinked" class="hidden rounded-xl border border-amber-300/25 bg-amber-300/[.06] p-2 text-xs text-amber-100">
+                لا توجد جلسة تيك توك. ستُفتح نافذة تسجيل الدخول تلقائياً.
+              </div>
               <div class="field">
-                <label>تجهيز الصوتيات الترند</label>
-                <p class="hint mb-2">سرّع أو بطّئ الصوت مع صدى خفيف اختياري وصدّره مباشرة.</p>
-                <div class="flex items-center gap-2 mb-2">
-                  <button type="button" class="btn btn-sm" id="audioPick">اختر ملف صوتي أو فيديو</button>
-                  <span id="audioName" class="hint truncate">لم يُختر ملف</span>
-                </div>
-                <input type="file" id="audioInput" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.mkv,.mov" class="hidden" />
-                <div class="grid grid-cols-3 gap-2 mt-2">
-                  <div class="seg" data-seg="audio_speed">
-                    <button data-v="1.25">Sped Up 1.25x</button>
-                    <button data-v="1.15">Sped Up 1.15x</button>
-                    <button data-v="1.0">أصلي</button>
-                    <button data-v="0.85">Slowed 0.85x</button>
-                  </div>
-                </div>
-                <label class="toggle mt-2"><input type="checkbox" id="audioReverb" /><span class="sw"></span>
-                  <span>صدى خفيف (<bdi dir="ltr">Reverb</bdi>)</span></label>
-                <button type="button" class="btn btn-gold btn-sm mt-2 w-full" id="btnAudioProcess" disabled>معالجة وتصدير</button>
-                <div id="audioResult" class="mt-2 hidden">
-                  <a id="audioDownload" class="btn btn-sm" download>تحميل الملف المعالج</a>
-                </div>
+                <label>الكابشن <output id="capCount"></output></label>
+                <textarea data-s="caption" rows="2" maxlength="2200" class="input" placeholder="#fyp #gaming"></textarea>
               </div>
-
-              <div class="field border-t border-white/10 pt-4">
-                <label>كاشف ضربات الإيقاع</label>
-                <p class="hint mb-2">تحليل الترددات الصوتية واستخراج أوقات الضربات القوية بالثواني.</p>
-                <div class="flex items-center gap-2 mb-2">
-                  <button type="button" class="btn btn-sm" id="beatPick">اختر ملف صوتي</button>
-                  <span id="beatName" class="hint truncate">لم يُختر ملف</span>
-                </div>
-                <input type="file" id="beatInput" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4" class="hidden" />
-                <button type="button" class="btn btn-gold btn-sm mt-2 w-full" id="btnBeatDetect" disabled>تحليل الإيقاع</button>
-                <div id="beatResult" class="mt-2 hidden">
-                  <p class="text-xs text-slate-400 mb-1">ضربات الإيقاع (بالثواني):</p>
-                  <textarea id="beatTimes" rows="4" class="input font-mono text-xs" dir="ltr" readonly></textarea>
-                  <button type="button" class="btn btn-sm mt-1" id="btnBeatCopy">نسخ الأوقات</button>
+              <div class="field">
+                <div class="seg" data-seg="post_mode">
+                  <button data-v="review">مراجعة</button>
+                  <button data-v="publish">نشر مباشر</button>
                 </div>
               </div>
             </div>
+
+            <!-- audio tools -->
+            <hr class="st-sep" />
+            <div class="st-field-group">
+              <label class="st-label">أدوات الصوت</label>
+              <div class="flex items-center gap-2 mb-2">
+                <button type="button" class="btn btn-sm" id="audioPick">اختر ملف</button>
+                <span id="audioName" class="hint truncate">لم يُختر</span>
+              </div>
+              <input type="file" id="audioInput" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.mkv,.mov" class="hidden" />
+              <div class="seg" data-seg="audio_speed">
+                <button data-v="1.25">1.25x</button>
+                <button data-v="1.15">1.15x</button>
+                <button data-v="1.0">أصلي</button>
+                <button data-v="0.85">0.85x</button>
+              </div>
+              <label class="toggle mt-2"><input type="checkbox" id="audioReverb" /><span class="sw"></span>صدى</label>
+              <button type="button" class="btn btn-gold btn-sm mt-2 w-full" id="btnAudioProcess" disabled>معالجة</button>
+              <div id="audioResult" class="mt-2 hidden">
+                <a id="audioDownload" class="btn btn-sm" download>تحميل</a>
+              </div>
+            </div>
+
+            <div class="st-field-group">
+              <label class="st-label">كاشف الإيقاع</label>
+              <div class="flex items-center gap-2 mb-2">
+                <button type="button" class="btn btn-sm" id="beatPick">اختر ملف</button>
+                <span id="beatName" class="hint truncate">لم يُختر</span>
+              </div>
+              <input type="file" id="beatInput" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4" class="hidden" />
+              <button type="button" class="btn btn-gold btn-sm mt-2 w-full" id="btnBeatDetect" disabled>تحليل</button>
+              <div id="beatResult" class="mt-2 hidden">
+                <textarea id="beatTimes" rows="3" class="input font-mono text-xs" dir="ltr" readonly></textarea>
+                <button type="button" class="btn btn-sm mt-1" id="btnBeatCopy">نسخ</button>
+              </div>
+            </div>
+
           </div>
+
+        </div><!-- /st-tab-scroll -->
+
+        <!-- pinned bottom: start button + progress -->
+        <div class="st-dock">
+          <div class="st-dock-info">
+            <span id="curPresetName"></span>
+            <span id="curEncoder" class="font-mono" dir="ltr"></span>
           </div>
+          <button id="btnStart" class="btn-cta st-go w-full" disabled>
+            <svg class="ico"><use href="#i-play"/></svg><span id="btnStartLabel">ابدأ المعالجة</span>
+          </button>
+          <div class="st-progress" id="stProgress" aria-hidden="true">
+            <div class="st-progress-bar"><i id="stProgressFill"></i></div>
+            <span id="stProgressText">جاهز</span>
+          </div>
+          <p class="st-outdir" dir="ltr" id="outDir"></p>
         </div>
+
       </aside>
 
-      <!-- quality checker (upgraded) -->
-      <section class="card sp-check mt-6 p-5">
-        <h3 class="text-white">فاحص الجودة والانتشار</h3>
-        <p class="hint mt-1">الصق رابط المقطع في تيك توك بعد النشر بـ <bdi dir="ltr">10</bdi> دقائق، ونعرض لك تقييماً شاملاً لجاهزية المقطع.</p>
-        <div class="mt-3 flex gap-2"><input id="ttCheckUrl" class="input flex-1" dir="ltr" placeholder="https://www.tiktok.com/@user/video/..." /><button id="ttCheckBtn" class="btn btn-gold" type="button">افحص</button></div>
-        <div id="ttCheckOut" class="mt-3 text-sm text-slate-200" dir="auto"></div>
-      </section>
-  </main>
-  </div>
+    </div><!-- /st-split -->
+  </div><!-- /app -->
 
   <!-- ===================== DIALOGS ===================== -->
   <div id="dlg-activate" class="dlg fixed inset-0 z-50 hidden place-items-center bg-black/50 p-4 backdrop-blur-sm">
@@ -633,15 +620,13 @@
       <div id="postNotLinked" class="mt-4 hidden rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-3 text-xs text-amber-100">
         لا توجد جلسة تيك توك محفوظة. ستُفتح نافذة تسجيل الدخول تلقائياً، ثم يكمل النشر.
       </div>
-      <label for="postCaption" class="mt-4 block text-xs text-slate-300">الكابشن والهاشتاقات (اختياري) <output id="postCapCount" class="ms-1 font-mono text-slate-500" dir="ltr"></output></label>
-      <textarea id="postCaption" rows="4" maxlength="2200" class="input mt-2" placeholder="وصف الفيديو… #fyp #gaming"></textarea>
-      <label class="mt-4 block text-xs text-slate-300">بعد اكتمال الرفع</label>
+      <label for="postCaption" class="mt-4 block text-xs text-slate-300">الكابشن <output id="postCapCount" class="ms-1 font-mono text-slate-500" dir="ltr"></output></label>
+      <textarea id="postCaption" rows="4" maxlength="2200" class="input mt-2" placeholder="#fyp #gaming"></textarea>
+      <label class="mt-4 block text-xs text-slate-300">بعد الرفع</label>
       <div class="seg mt-2" id="postMode">
-        <button type="button" data-v="review" class="on">أراجع وأنشر بنفسي</button>
-        <button type="button" data-v="publish">انشر فوراً</button>
+        <button type="button" data-v="review" class="on">مراجعة</button>
+        <button type="button" data-v="publish">نشر فوراً</button>
       </div>
-      <p class="hint mt-2">يفتح جوجل كروم على صفحة الرفع في تيك توك، يرفع الفيديو ويلصق الكابشن. في وضع المراجعة يوقف قبل زر النشر لين تضغطه بنفسك.</p>
-      <div class="sp-guide mt-3">لضمان بقاء الجودة <bdi dir="ltr">60fps</bdi>: ارفع الملف مباشرة من المتصفح دون تعديله أو نقله للجوال، وتأكد من تفعيل خيار (رفع بجودة عالية / <bdi dir="ltr">Upload HD</bdi>) في صفحة النشر، ثم انتظر <bdi dir="ltr">5</bdi> إلى <bdi dir="ltr">10</bdi> دقائق بعد النشر لاكتمال معالجة السيرفر.</div>
       <button id="postBtn" class="btn-cta mt-4 w-full" type="submit"><svg class="ico"><use href="#i-tiktok"/></svg>ابدأ النشر</button>
     </form>
   </div>
@@ -652,7 +637,6 @@
         <h2 class="text-lg font-medium text-white">الإعدادات</h2>
         <button type="button" class="btn-icon ms-auto" data-close aria-label="إغلاق"><svg class="ico"><use href="#i-x"/></svg></button>
       </div>
-
       <section class="lg-flat mt-5 p-4">
         <div class="flex items-center gap-3">
           <span class="grid h-9 w-9 place-items-center rounded-xl bg-black/40 text-white"><svg class="h-5 w-5"><use href="#i-tiktok"/></svg></span>
@@ -661,13 +645,11 @@
             <p id="ttStatus" class="text-xs text-slate-400">—</p>
           </div>
           <div class="ms-auto flex gap-2">
-            <button id="ttLink" class="btn btn-sm">ربط حساب تيك توك</button>
+            <button id="ttLink" class="btn btn-sm">ربط</button>
             <button id="ttUnlink" class="btn btn-sm btn-danger hidden">فصل</button>
           </div>
         </div>
-        <p class="hint">يفتح نافذة <bdi dir="ltr">Edge</bdi> أو <bdi dir="ltr">Chrome</bdi> لتسجيل الدخول مرة واحدة، وتُحفظ الجلسة في مجلد <span class="code">tiktok_session</span> بجانب البرنامج. النشر يتم من حسابك بنفس طريقة رفعك اليدوي. شروط تيك توك لا تسمح بالأتمتة غير الرسمية، فاستخدمها على مسؤوليتك.</p>
       </section>
-
       <section class="lg-flat mt-4 p-4">
         <h3 class="text-sm font-medium text-white">الاشتراك</h3>
         <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
@@ -675,10 +657,10 @@
           <dt class="text-slate-400">الكود</dt><dd id="sKey" class="font-mono text-slate-200" dir="ltr"></dd>
           <dt class="text-slate-400">الخطة</dt><dd id="sPlan" class="text-slate-200"></dd>
           <dt class="text-slate-400">ينتهي</dt><dd id="sExp" class="text-slate-200" dir="ltr"></dd>
-          <dt class="text-slate-400">بصمة الجهاز</dt><dd id="sHwid" class="font-mono text-slate-200" dir="ltr"></dd>
+          <dt class="text-slate-400">بصمة</dt><dd id="sHwid" class="font-mono text-slate-200" dir="ltr"></dd>
           <dt class="text-slate-400">الإصدار</dt><dd id="sVer" class="font-mono text-slate-200" dir="ltr"></dd>
         </dl>
-        <button id="btnDeactivate" class="btn btn-sm btn-danger mt-4">إلغاء التفعيل من هذا الجهاز</button>
+        <button id="btnDeactivate" class="btn btn-sm btn-danger mt-4">إلغاء التفعيل</button>
       </section>
     </div>
   </div>
