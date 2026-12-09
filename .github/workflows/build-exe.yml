@@ -3,6 +3,7 @@ name: Build SatrStudio.exe
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -155,12 +156,19 @@ jobs:
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Satr Studio\unins000.exe")) { throw "no uninstaller" }
           "installed OK: $exe"
 
+      - name: Package browser extension
+        shell: bash
+        run: |
+          (cd satr-uploader-extension && 7z a -tzip ../dist/satr-uploader-extension.zip . >/dev/null)
+          ls -la dist/satr-uploader-extension.zip
+
       - uses: actions/upload-artifact@v4
         with:
           name: SatrStudio
           path: |
             dist/SatrStudio-Setup.exe
             dist/SatrStudio.exe
+            dist/satr-uploader-extension.zip
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -171,6 +179,7 @@ jobs:
           files: |
             dist/SatrStudio-Setup.exe
             dist/SatrStudio.exe
+            dist/satr-uploader-extension.zip
             aibundle/satr-ai-windows.zip
           body: |
             سَطر · Satr Studio للويندوز
@@ -178,3 +187,4 @@ jobs:
             - `SatrStudio.exe` نسخة محمولة للي عندهم النسخة القديمة: تثبّت البرنامج السريع تلقائياً.
             - يستخدم كرت NVIDIA (NVENC) تلقائياً، ويتحول للمعالج إذا لم يتوفر.
             - FFmpeg مضمّن (بناء GPL من BtbN/FFmpeg-Builds).
+            - `satr-uploader-extension.zip` إضافة المتصفح للرفع المباشر.
