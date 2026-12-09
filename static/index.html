@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>سَطر · Satr Studio</title>
+  <title>سَطر للجودة | SATR STUDIO</title>
   <link rel="icon" href="/static/logo.svg" type="image/svg+xml" />
   <link rel="preload" href="/static/fonts/readex-pro-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <meta name="theme-color" content="#0A0A0A" />
+  <meta name="theme-color" content="#121713" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -18,9 +18,9 @@
   <script src="/static/intro.js" data-auto="always" data-logo="/static/logo.svg" data-greet="أهلاً فيك في سَطر ستوديو" data-sub="نسخة الويندوز · معالجة بكرت الشاشة"></script>
   <link rel="stylesheet" href="/static/app.css" />
   <link rel="stylesheet" href="/static/studio.css" />
+  <link rel="stylesheet" href="/static/identity.css" />
 </head>
 <body class="min-h-screen studio-pc">
-  <div class="orbs" aria-hidden="true"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div></div>
 
   <svg width="0" height="0" class="absolute" aria-hidden="true">
     <defs>
@@ -54,8 +54,8 @@
     <div class="mx-auto flex min-h-full max-w-6xl flex-col px-5 pb-12 pt-6">
       <header class="flex items-center gap-3">
         <img src="/static/logo.svg" alt="" class="h-9 w-9" />
-        <span class="app-name text-sm font-medium text-white">سَطر · <bdi dir="ltr">Satr Studio</bdi></span>
-        <span class="ms-auto"><div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div></span>
+        <span class="app-name text-sm font-medium text-white">سَطر للجودة · <bdi dir="ltr">SATR STUDIO</bdi></span>
+        <span class="ms-auto"></span>
         <button class="btn btn-sm" data-open="activate"><svg class="ico"><use href="#i-key"/></svg>عندي كود تفعيل</button>
       </header>
       <div data-st-item class="mt-14 text-center">
@@ -133,16 +133,27 @@
   <div data-st id="app" class="hidden">
 
     <!-- top bar -->
-    <header class="st-topheader">
-      <img src="/static/logo.svg" alt="" class="h-8 w-8" />
-      <span class="app-name text-sm font-medium text-white">سَطر · <bdi dir="ltr">Satr Studio</bdi></span>
+    <header class="sx-header">
+      <div class="sx-brand">
+        <span class="sx-logo" aria-hidden="true">سطر<small>SATR STUDIO</small></span>
+        <div class="min-w-0">
+          <h1 class="sx-title">سَطر للجودة <span class="sx-bar">|</span> <bdi dir="ltr">SATR STUDIO</bdi></h1>
+          <p class="sx-sub">محرك فريمات حقيقي ومعالجة <bdi dir="ltr">GPU</bdi></p>
+        </div>
+      </div>
+      <nav class="sx-tabs" role="tablist" aria-label="أقسام البرنامج">
+        <button role="tab" class="sx-tab on" data-sxtab="process" aria-selected="true">معالجة الفيديو</button>
+        <button role="tab" class="sx-tab" data-sxtab="check" aria-selected="false">فحص الجودة (<bdi dir="ltr">ffprobe</bdi>)</button>
+        <button role="tab" class="sx-tab" data-sxtab="export" aria-selected="false">إعدادات التصدير</button>
+      </nav>
+      <div class="sx-hw">
+        <span id="hwBadge" class="sx-hw-badge" dir="rtl"><i class="sx-dot"></i><span>فحص الجهاز…</span></span>
+        <span id="licChip" class="chip chip-ok hidden"></span>
+        <button id="btnUpdate" class="btn-icon upd-btn" title="تحديث البرنامج" aria-label="تحديث البرنامج"><svg class="ico"><use href="#i-download"/></svg><span class="upd-dot hidden"></span></button>
+        <button id="btnRefreshSys" class="btn-icon" title="إعادة فحص FFmpeg و NVENC" aria-label="إعادة الفحص"><svg class="ico"><use href="#i-refresh"/></svg></button>
+        <button class="btn-icon" data-open="settings" title="الإعدادات" aria-label="الإعدادات"><svg class="ico"><use href="#i-gear"/></svg></button>
+      </div>
       <div id="stBanner" class="st-banner hidden" role="status"></div>
-      <div id="sysBadges" class="ms-auto flex flex-wrap items-center gap-2"></div>
-      <div class="theme-pick" role="group" aria-label="الثيم"><button type="button" data-theme-set="dark" title="داكن" aria-label="داكن"></button><button type="button" data-theme-set="sand" title="رملي زيتوني" aria-label="رملي زيتوني"></button><button type="button" data-theme-set="light" title="أبيض" aria-label="أبيض"></button></div>
-      <span id="licChip" class="chip chip-ok hidden"></span>
-      <button id="btnUpdate" class="btn-icon upd-btn" title="تحديث البرنامج" aria-label="تحديث البرنامج"><svg class="ico"><use href="#i-download"/></svg><span class="upd-dot hidden"></span></button>
-      <button id="btnRefreshSys" class="btn-icon" title="إعادة فحص FFmpeg و NVENC" aria-label="إعادة الفحص"><svg class="ico"><use href="#i-refresh"/></svg></button>
-      <button class="btn-icon" data-open="settings" title="الإعدادات" aria-label="الإعدادات"><svg class="ico"><use href="#i-gear"/></svg></button>
     </header>
 
     <!-- ffmpeg missing banner -->
@@ -160,21 +171,95 @@
       </div>
     </div>
 
-    <!-- ===== SPLIT LAYOUT ===== -->
-    <div class="st-split">
 
-      <!-- ======= LEFT: workspace (1fr) ======= -->
-      <main class="st-workspace">
+    <!-- ===== TAB: معالجة الفيديو (3 columns, RTL: settings | preview | files) ===== -->
+    <section class="sx-page sx-grid" id="sxProcess" data-sxpage="process">
 
-        <!-- preset bar -->
-        <nav class="sp-bar" aria-label="قوالب جاهزة">
-          <span class="sp-title">قوالب</span>
-          <button type="button" class="sp-btn sp-btn--ultra" data-smart="satr_ultra"><b>سَطر ألترا</b><small><bdi dir="ltr">1080p60 CBR 15M</bdi></small></button>
-          <button type="button" class="sp-btn" data-smart="gaming"><b>ألعاب</b><small><bdi dir="ltr">60fps</bdi></small></button>
-          <button type="button" class="sp-btn" data-smart="real"><b>واقعي</b><small><bdi dir="ltr">iPhone</bdi></small></button>
-          <button type="button" class="sp-btn" data-smart="smooth"><b>تنعيم</b><small><bdi dir="ltr">60fps</bdi></small></button>
-        </nav>
+      <!-- right column: quality and frames -->
+      <aside class="sx-col" aria-label="إعدادات الجودة والفريمات">
+        <h2 class="sx-h">إعدادات الجودة والفريمات</h2>
 
+        <div class="sx-card" id="sxResCard">
+          <h3 class="sx-k">الدقة <bdi dir="ltr">(Resolution)</bdi></h3>
+          <div class="sx-seg" id="sxRes">
+            <button data-v="1080x1920"><b><bdi dir="ltr">1080p</bdi></b><small>عمودي</small></button>
+            <button data-v="2160x3840"><b><bdi dir="ltr">4K UHD</bdi></b><small>عمودي</small></button>
+          </div>
+        </div>
+
+        <div class="sx-card" id="sxLayoutCard">
+          <h3 class="sx-k">تخطيط الألعاب <bdi dir="ltr">(9:16)</bdi></h3>
+          <div class="sx-seg" id="sxLayout">
+            <button data-v="blur"><b>مربع <bdi dir="ltr">1:1</bdi> + خلفية مموهة</b></button>
+            <button data-v="crop"><b>قص كامل <bdi dir="ltr">(Crop)</bdi></b></button>
+          </div>
+        </div>
+
+        <div class="sx-card" id="sxFpsCard">
+          <h3 class="sx-k">وضع الفريمات <bdi dir="ltr">(SATR FPS Engine)</bdi></h3>
+          <div class="sx-seg sx-seg3" id="sxFps">
+            <button data-v="0"><b>الأصلي</b><small><bdi dir="ltr">Original</bdi></small></button>
+            <button data-v="60"><b><bdi dir="ltr">60 FPS</bdi></b></button>
+            <button data-v="120"><b><bdi dir="ltr">120 FPS</bdi></b></button>
+          </div>
+          <p class="sx-note" id="sxFpsNote"></p>
+        </div>
+
+        <div class="sx-card" id="sxBlurCard">
+          <label class="sx-switch"><input type="checkbox" id="sxBlur" /><span class="sx-sw"></span>
+            <span>تمويه الحركة الذكي <bdi dir="ltr">(Motion Blur)</bdi></span></label>
+          <div class="sx-range"><input type="range" id="sxBlurAmt" min="10" max="100" step="5" value="60" /><output id="sxBlurOut" dir="ltr">60%</output></div>
+        </div>
+
+        <div class="sx-card">
+          <h3 class="sx-k">نمط المعالجة <bdi dir="ltr">(Processing Mode)</bdi></h3>
+          <div class="sx-seg sx-seg3" id="sxMode">
+            <button data-v="turbo_safe"><b>آمن</b><small><bdi dir="ltr">Safe</bdi></small></button>
+            <button data-v="turbo"><b>سريع</b><small><bdi dir="ltr">Turbo</bdi></small></button>
+            <button data-v="studio"><b>استوديو</b><small><bdi dir="ltr">Studio</bdi></small></button>
+          </div>
+          <p class="sx-note" id="sxModeNote"></p>
+        </div>
+      </aside>
+
+      <!-- centre column: 9:16 preview -->
+      <main class="sx-col sx-center" aria-label="معاينة الفيديو">
+        <div class="sx-center-head">
+          <h2 class="sx-h">معاينة الفيديو <bdi dir="ltr">(Preview 9:16)</bdi></h2>
+          <div class="sx-seg sx-seg-mini" id="sxView">
+            <button data-v="src" class="on">قبل</button>
+            <button data-v="out" disabled>بعد</button>
+          </div>
+        </div>
+        <div class="sx-stage">
+          <div class="sx-phone" id="sxPhone" data-layout="blur">
+            <video id="sxBg" class="sx-bg" muted playsinline webkit-playsinline preload="metadata" aria-hidden="true"></video>
+            <div class="sx-fg-box"><video id="sxVid" class="sx-fg" muted playsinline webkit-playsinline preload="metadata"></video></div>
+            <span class="sx-badge sx-badge-before" id="sxBadgeBefore">قبل: —</span>
+            <span class="sx-badge sx-badge-after" id="sxBadgeAfter">بعد: —</span>
+            <div class="sx-empty" id="sxEmpty">أضف مقطع اللعبة من العمود الأيسر لتظهر معاينته هنا</div>
+          </div>
+        </div>
+        <div class="sx-player">
+          <input type="range" id="sxSeek" dir="ltr" min="0" max="1000" value="0" aria-label="موضع التشغيل" />
+          <div class="sx-controls">
+            <span class="sx-time" dir="ltr"><span id="sxCur">00:00:00</span> / <span id="sxDur">00:00:00</span></span>
+            <div class="sx-btns" dir="ltr">
+              <button type="button" class="sx-ib" id="sxPrevFile" title="المقطع السابق" aria-label="المقطع السابق"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5l-9 7 9 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="sx-ib" id="sxBack" title="رجوع 5 ثوانٍ" aria-label="رجوع 5 ثوانٍ"><svg viewBox="0 0 24 24"><path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z" fill="currentColor"/></svg></button>
+              <button type="button" class="sx-ib sx-play" id="sxPlay" title="تشغيل" aria-label="تشغيل"><svg viewBox="0 0 24 24" id="sxPlayIco"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+              <button type="button" class="sx-ib" id="sxFwd" title="تقديم 5 ثوانٍ" aria-label="تقديم 5 ثوانٍ"><svg viewBox="0 0 24 24"><path d="M4 6l7 6-7 6zM13 6l7 6-7 6z" fill="currentColor"/></svg></button>
+              <button type="button" class="sx-ib" id="sxNextFile" title="المقطع التالي" aria-label="المقطع التالي"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+            </div>
+            <button type="button" class="sx-ib" id="sxMute" title="الصوت" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="sxMuteWave" d="M16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+        <p class="sx-hint">المعاينة تعرض التخطيط والقص على مقطعك نفسه. الفريمات الحقيقية تُولّد وتُقاس عند التصدير، وتظهر في «بعد» عند انتهاء المعالجة.</p>
+      </main>
+
+      <!-- left column: files and processing -->
+      <aside class="sx-col" aria-label="ملفات اللعبة والمعالجة">
+        <h2 class="sx-h">ملفات اللعبة والمعالجة</h2>
         <!-- dropzone -->
         <label id="dropzone" for="fileInput" class="st-dropzone">
           <input id="fileInput" type="file" accept="video/mp4,video/quicktime,video/x-m4v,video/*,image/*,.mkv,.mts,.m2ts,.ts,.webp,.tif,.tiff" multiple class="hidden" />
@@ -190,6 +275,85 @@
           <button type="button" class="btn btn-sm" id="btnFolder"><svg class="ico"><use href="#i-folder"/></svg>مجلد كامل</button>
           <input id="folderInput" type="file" multiple class="hidden" />
         </div>
+
+
+        <div id="sxFiles" class="sx-files"></div>
+
+        <div class="sx-card" id="sxInfoCard">
+          <h3 class="sx-k">معلومات الفيديو</h3>
+          <dl class="sx-info" id="sxInfo"><dt>الحالة</dt><dd>لا يوجد مقطع</dd></dl>
+        </div>
+
+        <div class="sx-actions">
+          <div class="sx-progress hidden" id="sxProgress"><i id="sxProgressFill"></i><span id="sxProgressText"></span></div>
+          <button type="button" class="sx-cta" id="sxExport" disabled><svg class="ico"><use href="#i-download"/></svg><span id="sxExportLabel">بدء الرندر والتصدير</span></button>
+          <button type="button" class="sx-ghost" id="sxSave" disabled><svg class="ico"><use href="#i-upload"/></svg><span>تصدير وحفظ</span></button>
+          <button type="button" class="sx-link hidden" id="sxOpenCheck">عرض فحص الجودة للملف الناتج</button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ===== TAB: فحص الجودة (ffprobe) ===== -->
+    <section class="sx-page sx-check hidden" id="sxCheck" data-sxpage="check">
+      <div class="sx-check-head">
+        <div id="sysBadges" class="ms-auto flex flex-wrap items-center gap-2"></div>
+        <button type="button" class="btn btn-sm" id="btnDiagnoseTop">تشخيص المقطع الحالي</button>
+      </div>
+        <!-- jobs list -->
+        <div class="st-panel">
+          <div class="st-panel-head">
+            <h2>المعالجة <span id="jobCount" class="count">0</span></h2>
+            <div class="ms-auto flex items-center gap-2">
+              <span id="sseState" class="chip"><span class="dot bg-slate-500"></span>غير متصل</span>
+              <button id="btnOpenOut" class="btn btn-sm"><svg class="ico"><use href="#i-folder"/></svg>المخرجات</button>
+              <button id="btnClearDone" class="btn btn-sm">مسح المكتمل</button>
+            </div>
+          </div>
+          <div id="jobList" class="st-list"></div>
+        </div>
+
+        <!-- quality checker -->
+        <div class="st-panel" id="checkPanel">
+          <div class="st-panel-head">
+            <h2>فحص الملف</h2>
+          </div>
+          <div class="st-panel-body">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" class="btn btn-sm" id="chkPick">اختر مقطع</button>
+              <span id="chkName" class="hint truncate"></span>
+            </div>
+            <input type="file" id="chkInput" accept="video/*,.mkv,.mov" class="hidden" />
+            <div id="chkBox" class="mt-3"></div>
+          </div>
+        </div>
+
+        <!-- tiktok quality checker -->
+        <div class="st-panel">
+          <div class="st-panel-head"><h2>فاحص الجودة</h2></div>
+          <div class="st-panel-body">
+            <div class="flex gap-2"><input id="ttCheckUrl" class="input flex-1" dir="ltr" placeholder="https://www.tiktok.com/@user/video/..." /><button id="ttCheckBtn" class="btn btn-gold" type="button">افحص</button></div>
+            <div id="ttCheckOut" class="mt-3 text-sm text-slate-200" dir="auto"></div>
+          </div>
+        </div>
+
+    </section>
+
+    <!-- ===== TAB: إعدادات التصدير (the full studio: presets, colours, encoding, posting, tools) ===== -->
+    <section class="sx-page hidden" id="sxExportTab" data-sxpage="export">
+    <!-- ===== SPLIT LAYOUT ===== -->
+    <div class="st-split">
+
+      <!-- ======= LEFT: workspace (1fr) ======= -->
+      <main class="st-workspace">
+
+        <!-- preset bar -->
+        <nav class="sp-bar" aria-label="قوالب جاهزة">
+          <span class="sp-title">قوالب</span>
+          <button type="button" class="sp-btn sp-btn--ultra" data-smart="satr_ultra"><b>سَطر ألترا</b><small><bdi dir="ltr">1080p60 CBR 15M</bdi></small></button>
+          <button type="button" class="sp-btn" data-smart="gaming"><b>ألعاب</b><small><bdi dir="ltr">60fps</bdi></small></button>
+          <button type="button" class="sp-btn" data-smart="real"><b>واقعي</b><small><bdi dir="ltr">iPhone</bdi></small></button>
+          <button type="button" class="sp-btn" data-smart="smooth"><b>تنعيم</b><small><bdi dir="ltr">60fps</bdi></small></button>
+        </nav>
 
         <!-- stage: before/after comparison -->
         <div class="st-stage" id="stStage">
@@ -245,43 +409,6 @@
             </div>
           </div>
           <div id="fileList" class="st-list"></div>
-        </div>
-
-        <!-- jobs list -->
-        <div class="st-panel">
-          <div class="st-panel-head">
-            <h2>المعالجة <span id="jobCount" class="count">0</span></h2>
-            <div class="ms-auto flex items-center gap-2">
-              <span id="sseState" class="chip"><span class="dot bg-slate-500"></span>غير متصل</span>
-              <button id="btnOpenOut" class="btn btn-sm"><svg class="ico"><use href="#i-folder"/></svg>المخرجات</button>
-              <button id="btnClearDone" class="btn btn-sm">مسح المكتمل</button>
-            </div>
-          </div>
-          <div id="jobList" class="st-list"></div>
-        </div>
-
-        <!-- quality checker -->
-        <div class="st-panel" id="checkPanel">
-          <div class="st-panel-head">
-            <h2>فحص الملف</h2>
-          </div>
-          <div class="st-panel-body">
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" class="btn btn-sm" id="chkPick">اختر مقطع</button>
-              <span id="chkName" class="hint truncate"></span>
-            </div>
-            <input type="file" id="chkInput" accept="video/*,.mkv,.mov" class="hidden" />
-            <div id="chkBox" class="mt-3"></div>
-          </div>
-        </div>
-
-        <!-- tiktok quality checker -->
-        <div class="st-panel">
-          <div class="st-panel-head"><h2>فاحص الجودة</h2></div>
-          <div class="st-panel-body">
-            <div class="flex gap-2"><input id="ttCheckUrl" class="input flex-1" dir="ltr" placeholder="https://www.tiktok.com/@user/video/..." /><button id="ttCheckBtn" class="btn btn-gold" type="button">افحص</button></div>
-            <div id="ttCheckOut" class="mt-3 text-sm text-slate-200" dir="auto"></div>
-          </div>
         </div>
 
       </main>
@@ -622,6 +749,7 @@
       </aside>
 
     </div><!-- /st-split -->
+    </section>
   </div><!-- /app -->
 
   <!-- ===================== DIALOGS ===================== -->

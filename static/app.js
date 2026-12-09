@@ -410,6 +410,7 @@
       $("#ffmpegErr").textContent = s.error || "";
     }
     $("#sysBadges").innerHTML = b.join("");
+    renderHw();
     $("#outDir").textContent = s.output_dir || "";
     renderAll();
   }
@@ -859,6 +860,219 @@
       <p class="mt-2 text-slate-400">محاكاة بإعدادات مفترضة (${esc(r.profiles.sim60.label)})، وليست خوارزمية تيك توك الحقيقية غير المنشورة. المرجع هو ملفك الأصلي.</p></details>`;
   }
 
+  // ===================================================== SATR STUDIO main screen (3 tabs, 3 columns)
+  // Every export from this screen goes through app/fps_engine: Studio = the FPS engine with the chosen
+  // size / layout / frame rate / blur, Turbo and Safe = the verified stream-copy workflows.
+  const SX_KEY = "satr.sx";
+  const SX_DEFAULT = { size: "1080x1920", fit: "blur", fps: 60, blur: false, blurAmt: 60, mode: "studio", cur: null, view: "src" };
+  S.sx = (() => { try { return { ...SX_DEFAULT, ...JSON.parse(localStorage.getItem(SX_KEY) || "{}"), cur: null, view: "src" }; } catch { return { ...SX_DEFAULT }; } })();
+  S.caps = null;
+  const sxSave = () => { try { const { cur, view, ...keep } = S.sx; localStorage.setItem(SX_KEY, JSON.stringify(keep)); } catch { /* private mode */ } };
+  const sxVideoFiles = () => S.files.filter((f) => !f.info?.image);
+  const sxFile = () => {
+    const list = sxVideoFiles();
+    return list.find((f) => f.id === S.sx.cur) || list[0] || null;
+  };
+  const sxJobFor = (f) => f && [...S.jobs.values()].filter((j) => j.file_id === f.id).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
+  const hms = (t) => { t = Math.max(0, Math.floor(t || 0)); return [t / 3600, (t % 3600) / 60, t % 60].map((x) => String(Math.floor(x)).padStart(2, "0")).join(":"); };
+
+  function sxSettings() {
+    // the main screen runs only the frame engine or a workflow: none of the old container/header patches ride along
+    const x = S.sx, s = { ...S.settings, preset: "satr_studio", fps_engine: null, satr_workflow: null, auto_post: false,
+      tiktok_bypass: false, container_boost: "off", quick_boost: false };
+    if (x.mode === "studio") {
+      const engine = x.fps === 0 ? "native" : S.caps?.rife ? "ai" : "motion";
+      s.fps_engine = { mode: engine, target_fps: x.fps, codec: "h264", encoder: "auto", size: x.size, fit: x.fit,
+        quality: "max", motion_blur: !!x.blur, blur_strength: Math.max(0.1, Math.min(1, x.blurAmt / 100)) };
+    } else {
+      s.satr_workflow = { name: x.mode, encoder: "auto" };
+    }
+    return s;
+  }
+
+  function renderHw() {
+    const el = $("#hwBadge");
+    if (!el) return;
+    const s = S.system || {};
+    const nv = s.nvenc || {};
+    const gpu = (s.gpu || "").split(",")[0].replace(/^NVIDIA\s+/i, "").replace(/^GeForce\s+/i, "").trim();
+    let cls = "ok", text;
+    if (!s.ok) { cls = "bad"; text = s.error ? "FFmpeg غير متوفر" : "فحص الجهاز…"; }
+    else if (nv.h264 || nv.hevc) text = `${gpu || "NVIDIA"} NVENC • جاهز`;
+    else if (gpu) { cls = "warn"; text = `${gpu} • ترميز على المعالج`; }
+    else { cls = "warn"; text = "CPU Fallback • جاهز"; }
+    el.className = `sx-hw-badge ${cls}`;
+    el.innerHTML = `<i class="sx-dot"></i><span dir="auto">${esc(text)}</span>`;
+    el.title = s.ok ? `FFmpeg ${s.version || ""}${s.gpu ? ` · ${s.gpu}` : ""}` : (s.error || "");
+  }
+
+  function sxTab(name) {
+    $$("[data-sxtab]").forEach((b) => { const on = b.dataset.sxtab === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+    $$("[data-sxpage]").forEach((p) => p.classList.toggle("hidden", p.dataset.sxpage !== name));
+    if (name !== "process") { const v = $("#sxVid"); if (v && !v.paused) v.pause(); }
+  }
+
+  function renderSx() {
+    if (!$("#sxProcess")) return;
+    const x = S.sx, f = sxFile();
+    if (f) x.cur = f.id;
+    const mark = (id, v) => $$("button", $(id)).forEach((b) => b.classList.toggle("on", b.dataset.v === String(v)));
+    mark("#sxRes", x.size); mark("#sxLayout", x.fit); mark("#sxFps", x.fps); mark("#sxMode", x.mode);
+    $("#sxBlur").checked = !!x.blur;
+    $("#sxBlurAmt").value = x.blurAmt;
+    $("#sxBlurAmt").disabled = !x.blur;
+    $("#sxBlurOut").textContent = `${x.blurAmt}%`;
+    const copy = x.mode !== "studio";
+    ["#sxResCard", "#sxLayoutCard", "#sxFpsCard", "#sxBlurCard"].forEach((id) => $(id).classList.toggle("is-off", copy));
+    $("#sxModeNote").textContent = {
+      turbo: "سريع: ينسخ الفيديو والصوت كما هما بدون إعادة ترميز، ويتأكد أن الصورة مطابقة للأصل. الدقة والتخطيط والفريمات تبقى مثل المصدر.",
+      turbo_safe: "آمن: ينسخ ما يصلح للنسخ ويعيد ترميز الباقي فقط، وإذا فشل فحص النسخة يعيد الترميز بنفس الدقة والفريمات.",
+      studio: "استوديو: ترميز كامل بالدقة والتخطيط والفريمات المختارة، ثم فحص الملف الناتج.",
+    }[x.mode];
+    const v = f?.info?.video;
+    const srcFps = v?.fps ? Math.round(v.fps * 100) / 100 : null;
+    let fpsNote = "";
+    if (x.fps && srcFps) {
+      fpsNote = srcFps >= x.fps ? `المصدر ${srcFps} fps: لا تُولّد فريمات، وتُحفظ الفريمات الحقيقية.`
+        : `يولّد الفريمات الوسطية من ${srcFps} إلى ${x.fps} fps بـ ${S.caps?.rife ? "RIFE على كرت الشاشة" : "تعويض الحركة (minterpolate)"}.`;
+    } else if (x.fps === 0) fpsNote = "يبقي فريمات المصدر الحقيقية وتوقيتها كما هي.";
+    $("#sxFpsNote").textContent = fpsNote;
+
+    // file cards
+    const cards = sxVideoFiles().map((g) => {
+      const gv = g.info?.video;
+      const meta = g.uploading ? `يرفع ${Math.round(g.progress || 0)}%` : gv ? `${fmtBytes(g.info.size)} | ${srcFpsText(gv.fps)}` : "يحلل…";
+      return `<div class="sx-file ${g.id === x.cur ? "on" : ""}" role="button" tabindex="0" data-sxfile="${g.id}">
+        <video class="sx-thumb" src="${g.blobUrl}#t=0.5" muted playsinline preload="auto"></video>
+        <div class="min-w-0"><div class="sx-fname" dir="auto" title="${esc(g.name)}">${esc(g.name)}</div><div class="sx-fmeta" dir="auto">${meta}</div></div>
+        <button type="button" class="sx-x" data-sxremove="${g.id}" title="إزالة" aria-label="إزالة">${icon("x")}</button></div>`;
+    }).join("");
+    if ($("#sxFiles").dataset.html !== cards) { $("#sxFiles").innerHTML = cards; $("#sxFiles").dataset.html = cards; }
+
+    // info card: the source as measured, and what this export will produce
+    const [ow, oh] = x.size.split("x").map(Number);
+    const enc = encoderFor({ codec: "h264", encoder: "auto" });
+    const j = sxJobFor(f);
+    const outV = j?.out_info?.video;
+    const rows = !f ? [["الحالة", "لا يوجد مقطع"]] : !v ? [["الحالة", f.uploading ? "يرفع المقطع…" : "يحلل المقطع…"]] : [
+      ["المصدر", `${v.width}×${v.height} | ${srcFpsText(v.fps)} | ${esc(codecName(v.codec))}`],
+      ["المدة", fmtDur(f.info.duration)],
+      ["الدقة", copy ? "مثل المصدر" : `\u2066${ow}×${oh}\u2069 عمودي`],
+      ["الفريمات المستهدفة", copy ? `${srcFps} fps (مثل المصدر)` : x.fps ? `${x.fps} fps` : `${srcFps} fps (الأصلي)`],
+      ["الترميز", copy ? (x.mode === "turbo" ? "نسخ بدون ترميز" : "نسخ، أو ترميز عند الحاجة") : `${enc.gpu ? "NVENC" : "CPU"} H.264`],
+    ];
+    if (outV) rows.push(["الناتج المقاس", `${outV.width}×${outV.height} | ${srcFpsText(outV.fps)}${j.verify ? (j.verify.ok ? " | الفحص مطابق" : " | الفحص غير مطابق") : ""}`]);
+    if (j?.elapsed) rows.push(["مدة المعالجة", `${j.elapsed} ث`]);
+    $("#sxInfo").innerHTML = rows.map(([k, val]) => `<dt>${k}</dt><dd dir="auto">${val}</dd>`).join("");
+
+    // export button, progress, save
+    const busy = j && ["queued", "running"].includes(j.status);
+    const label = copy ? (x.mode === "turbo" ? "نسخ سريع وتصدير" : "تصدير آمن") : `بدء الرندر وتصدير ${x.fps ? `${x.fps} FPS` : "بالفريمات الأصلية"}`;
+    $("#sxExportLabel").textContent = busy ? "جاري المعالجة…" : label;
+    $("#sxExport").disabled = !f || !v || f.uploading || busy || !S.system?.ok;
+    const prog = $("#sxProgress");
+    prog.classList.toggle("hidden", !j || j.status === "canceled");
+    if (j) {
+      const pct = j.status === "done" ? 100 : Math.max(0, Math.min(100, j.progress || 0));
+      $("#sxProgressFill").style.width = `${pct}%`;
+      $("#sxProgressText").textContent = j.status === "done" ? "اكتمل" : j.status === "error" ? `فشل: ${(j.error || "").slice(0, 80)}`
+        : `${j.stage || (j.status === "queued" ? "في الانتظار" : "المعالجة")} ${pct ? Math.round(pct) + "%" : ""}`;
+    }
+    $("#sxSave").disabled = !(j && j.status === "done");
+    $("#sxOpenCheck").classList.toggle("hidden", !(j && j.status === "done"));
+    const outBtn = $('#sxView button[data-v="out"]');
+    outBtn.disabled = !(j && j.status === "done");
+    if (outBtn.disabled && x.view === "out") x.view = "src";
+    mark("#sxView", x.view);
+    sxPlayer(f, j);
+  }
+  const srcFpsText = (fps) => (fps ? `${Math.round(fps * 100) / 100} FPS` : "—");
+
+  // the player: the source with the chosen layout drawn by CSS, or the finished file as it was encoded
+  function sxPlayer(f, j) {
+    const x = S.sx, vid = $("#sxVid"), bg = $("#sxBg"), phone = $("#sxPhone");
+    $("#sxEmpty").classList.toggle("hidden", !!f);
+    const out = x.view === "out" && j && j.status === "done";
+    const src = !f ? "" : out ? `/api/download/${j.id}?inline=1` : f.blobUrl;
+    if (vid.dataset.src !== src) {
+      const t = vid.currentTime || 0, playing = !vid.paused;
+      vid.dataset.src = src;
+      vid.src = src || "";
+      bg.src = out || !src ? "" : src;
+      if (src) vid.addEventListener("loadedmetadata", () => { try { vid.currentTime = Math.min(t, vid.duration || 0); } catch {} if (playing) vid.play().catch(() => {}); }, { once: true });
+    }
+    phone.dataset.layout = out ? "result" : (x.mode === "studio" ? x.fit : "result");
+    const v = f?.info?.video;
+    $("#sxBadgeBefore").textContent = `قبل: ${v?.fps ? `${Math.round(v.fps)} FPS` : "—"}`;
+    const outFps = j?.out_info?.video?.fps;
+    const after = out && outFps ? `${Math.round(outFps)} FPS (مقاس)` : x.mode !== "studio" ? `${v?.fps ? Math.round(v.fps) : "—"} FPS (نسخ)`
+      : x.fps === 0 ? `${v?.fps ? Math.round(v.fps) : "—"} FPS الأصلي` : (v?.fps || 0) >= x.fps ? `${x.fps} FPS` : `${x.fps} FPS + سلاسة سطر`;
+    $("#sxBadgeAfter").textContent = `بعد: ${after}`;
+    const list = sxVideoFiles(), i = list.findIndex((g) => g.id === f?.id);
+    $("#sxPrevFile").disabled = i <= 0;
+    $("#sxNextFile").disabled = i < 0 || i >= list.length - 1;
+  }
+
+  async function sxExport() {
+    const f = sxFile();
+    if (!f?.info) return;
+    $("#sxExport").disabled = true;
+    try {
+      const res = await api("/api/jobs", { method: "POST", body: JSON.stringify({ file_ids: [f.id], settings: sxSettings() }) });
+      for (const j of res.jobs || []) if (!S.jobs.has(j.id)) S.jobs.set(j.id, j);
+      toast("بدأت المعالجة", "ok");
+    } catch (e) { toast(e.message, "err"); }
+    renderSx();
+  }
+
+  function bindSx() {
+    if (!$("#sxProcess")) return;
+    $$("[data-sxtab]").forEach((b) => b.addEventListener("click", () => sxTab(b.dataset.sxtab)));
+    const seg = (id, key, conv = (v) => v) => $(id).addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b || b.disabled) return;
+      S.sx[key] = conv(b.dataset.v);
+      sxSave();
+      renderSx();
+    });
+    seg("#sxRes", "size"); seg("#sxLayout", "fit"); seg("#sxFps", "fps", Number); seg("#sxMode", "mode"); seg("#sxView", "view");
+    $("#sxBlur").addEventListener("change", (e) => { S.sx.blur = e.target.checked; sxSave(); renderSx(); });
+    $("#sxBlurAmt").addEventListener("input", (e) => { S.sx.blurAmt = Number(e.target.value); $("#sxBlurOut").textContent = `${S.sx.blurAmt}%`; sxSave(); });
+    $("#sxFiles").addEventListener("click", async (e) => {
+      const rm = e.target.closest("[data-sxremove]");
+      if (rm) { e.stopPropagation(); await removeFile(rm.dataset.sxremove); renderSx(); return; }
+      const c = e.target.closest("[data-sxfile]");
+      if (c) { S.sx.cur = c.dataset.sxfile; S.sx.view = "src"; renderSx(); }
+    });
+    $("#sxFiles").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.sxfile) e.target.click(); });
+    $("#sxExport").addEventListener("click", sxExport);
+    $("#sxSave").addEventListener("click", () => { const j = sxJobFor(sxFile()); if (j) downloadEnhanced(j.id); });
+    $("#sxOpenCheck").addEventListener("click", () => sxTab("check"));
+    $("#btnDiagnoseTop").addEventListener("click", () => { const f = sxFile(); if (f) S.previewId = f.id; runDiagnose(); });
+    const step = (d) => { const list = sxVideoFiles(), i = list.findIndex((g) => g.id === sxFile()?.id); const g = list[i + d]; if (g) { S.sx.cur = g.id; S.sx.view = "src"; renderSx(); } };
+    $("#sxPrevFile").addEventListener("click", () => step(-1));
+    $("#sxNextFile").addEventListener("click", () => step(1));
+    const vid = $("#sxVid"), bg = $("#sxBg");
+    const playIco = (on) => { $("#sxPlayIco").innerHTML = on ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/>' : '<path d="M8 5v14l11-7z" fill="currentColor"/>'; };
+    $("#sxPlay").addEventListener("click", () => { if (!vid.src) return; vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
+    vid.addEventListener("play", () => { playIco(true); if (bg.src) { bg.currentTime = vid.currentTime; bg.play().catch(() => {}); } });
+    vid.addEventListener("pause", () => { playIco(false); bg.pause(); });
+    vid.addEventListener("seeked", () => { if (bg.src) bg.currentTime = vid.currentTime; });
+    vid.addEventListener("timeupdate", () => {
+      $("#sxCur").textContent = hms(vid.currentTime);
+      $("#sxDur").textContent = hms(vid.duration);
+      if (vid.duration) $("#sxSeek").value = Math.round((vid.currentTime / vid.duration) * 1000);
+      if (bg.src && Math.abs(bg.currentTime - vid.currentTime) > 0.25) bg.currentTime = vid.currentTime;
+    });
+    vid.addEventListener("loadedmetadata", () => { $("#sxDur").textContent = hms(vid.duration); });
+    $("#sxSeek").addEventListener("input", (e) => { if (vid.duration) vid.currentTime = (e.target.value / 1000) * vid.duration; });
+    $("#sxBack").addEventListener("click", () => { vid.currentTime = Math.max(0, vid.currentTime - 5); });
+    $("#sxFwd").addEventListener("click", () => { vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 5); });
+    $("#sxMute").addEventListener("click", () => { vid.muted = !vid.muted; $("#sxMuteWave").style.display = vid.muted ? "none" : ""; });
+    $("#sxMuteWave").style.display = "none";
+    api("/api/fps/capabilities").then((c) => { S.caps = c; renderSx(); }).catch(() => {});
+  }
+
   function settingsChanged(key) {
     studioPing("settings");
     renderAll();
@@ -934,6 +1148,7 @@
 
   // ===================================================== files
   function renderFiles() {
+    renderSx();
     $("#fileCount").textContent = S.files.length;
     const list = $("#fileList");
     if (!S.files.length) { list.innerHTML = `<div class="empty">لا توجد ملفات</div>`; return; }
@@ -1242,6 +1457,7 @@
     const jobs = [...S.jobs.values()].sort((a, b) => b.created - a.created);
     $("#jobCount").textContent = jobs.length;
     $("#jobList").innerHTML = jobs.length ? jobs.map(jobHtml).join("") : `<div class="empty">لا توجد مهام</div>`;
+    renderSx();
   }
 
   function updateJob(j) {
@@ -1249,7 +1465,7 @@
     S.jobs.set(j.id, j);
     studioPing("jobs");
     const el = $(`[data-job="${j.id}"]`);
-    if (el && prev) el.outerHTML = jobHtml(j);
+    if (el && prev) { el.outerHTML = jobHtml(j); renderSx(); }
     else renderJobs();
     if (prev && prev.status !== j.status) {
       if (j.status === "done") toast(`انتهى: ${j.filename}`, "ok");
@@ -1388,6 +1604,7 @@
     renderPresets();
     renderFiles();
     renderAction();
+    renderSx();
   }
 
   function bindUI() {
@@ -1879,6 +2096,7 @@
     bindAudioTools();
     bindBeatDetector();
     bindQualityChecker();
+    bindSx();
     $$("[data-cmp]").forEach((el, i) => bindCompare(el, i));
     $$("[data-demo]").forEach(gameDemo);
     $$("[data-fps-demo]").forEach(fpsDemo);
