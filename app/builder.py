@@ -115,10 +115,10 @@ def look_filters(s: Settings, notes: list[str]) -> list[str]:
         post.append(f"vibrance=intensity={s.vibrance:.3f}")
     if s.smart_sharpen:
         if toolchain.has_filter("cas"):
-            post.append("cas=strength=0.75")
+            post.append("cas=strength=0.45")
         else:
-            post.append("unsharp=5:5:0.9:3:3:0.0")
-        notes.append("حدة متوازنة (CAS)")
+            post.append("unsharp=5:5:0.65:3:3:0.0")
+        notes.append("حدة نظيفة (CAS 0.45)")
     elif s.sharpen > 0:
         post.append(f"unsharp=5:5:{s.sharpen:.2f}:5:5:0.0")
     return post

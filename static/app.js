@@ -676,7 +676,7 @@
     settingsChanged();
   }
   const SMART = {
-    satr_ultra: { sharpen: 1.4, smart_sharpen: true, color_preset: "vivid", interpolation: "blend", motion_blur: "off", hdr_tonemap: true, contrast: 1.08, saturation: 1.15, vibrance: 0.3 },
+    satr_ultra: { sharpen: 0.0, smart_sharpen: true, color_preset: "none", interpolation: "none", motion_blur: "off", hdr_tonemap: true, contrast: 1.06, saturation: 1.12, vibrance: 0.0, denoise: "off" },
     gaming: { sharpen: 0.8, smart_sharpen: false, color_preset: "vivid", interpolation: "blend", motion_blur: "off", hdr_tonemap: true },
     real: { sharpen: 0.4, smart_sharpen: false, color_preset: "none", interpolation: "blend", motion_blur: "on", hdr_tonemap: true },
     smooth: { sharpen: 0.6, smart_sharpen: false, interpolation: "mci", motion_blur: "on", hdr_tonemap: true },
