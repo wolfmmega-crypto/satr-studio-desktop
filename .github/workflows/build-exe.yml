@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt "pyinstaller>=6.10"
+          pip install -r requirements.txt "pyinstaller>=6.10,<7"
 
       - name: Download FFmpeg (GPL build with NVENC)
         shell: pwsh
@@ -129,6 +129,18 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path dist\SatrStudio\SatrStudio.exe)) { throw "folder build missing" }
+          # the bootloader loads the Python DLL from _internal: without it the exe stops at "Failed to load Python DLL"
+          $pydll = "python{0}{1}.dll" -f (python -c "import sys; print(sys.version_info.major)"), (python -c "import sys; print(sys.version_info.minor)")
+          echo "PYDLL=$pydll" >> $env:GITHUB_ENV
+          foreach ($f in @($pydll, "base_library.zip", "vcruntime140.dll")) {
+            if (-not (Test-Path "dist\SatrStudio\_internal\$f")) { throw "$f missing from dist\SatrStudio\_internal" }
+          }
+          "_internal: {0} files, {1:N1} MB" -f (Get-ChildItem dist\SatrStudio\_internal -Recurse -File).Count, ((Get-ChildItem dist\SatrStudio\_internal -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          # start the folder app headless: proves python312.dll loads and the engine imports
+          $p = Start-Process dist\SatrStudio\SatrStudio.exe -ArgumentList "--selfcheck" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "folder app self-check hung (DLL load dialog?)" }
+          if ($p.ExitCode) { throw "folder app self-check failed: exit $($p.ExitCode)" }
+          "folder app self-check OK"
           if (-not (Test-Path dist\SatrStudio\_internal\bin\ffmpeg.exe)) { throw "ffmpeg not bundled in the folder build" }
           if (-not (Test-Path dist\SatrStudio\_internal\playwright\driver\node.exe)) { throw "Playwright driver not bundled" }
           if (-not (Test-Path dist\SatrStudio\_internal\satr-chrome-extension\manifest.json)) { throw "browser extension not bundled" }
@@ -137,6 +149,22 @@ jobs:
           $f = Get-Item dist\SatrStudio.exe
           "portable {0:N1} MB" -f ($f.Length / 1MB)
           if ($f.Length -lt 20MB) { throw "exe is unexpectedly small" }
+
+      - name: Package folder app (SatrStudio.exe + complete _internal)
+        shell: pwsh
+        run: |
+          # the zip holds the SatrStudio folder itself, so extracting it keeps SatrStudio.exe next to _internal
+          Push-Location dist
+          7z a -tzip SatrStudio-win64.zip SatrStudio | Out-Null
+          Pop-Location
+          $list = 7z l -slt dist\SatrStudio-win64.zip | Select-String '^Path = ' | ForEach-Object { ($_ -replace '^Path = ', '') }
+          foreach ($f in @("SatrStudio\SatrStudio.exe", "SatrStudio\_internal\$env:PYDLL", "SatrStudio\_internal\base_library.zip")) {
+            if (-not ($list -contains $f)) { throw "$f missing from SatrStudio-win64.zip" }
+          }
+          $src = (Get-ChildItem dist\SatrStudio -Recurse -File).Count
+          $zip = ($list | Where-Object { Test-Path "dist\$_" -PathType Leaf }).Count
+          if ($zip -ne $src) { throw "zip has $zip of $src files" }
+          "zip {0:N1} MB, {1} files" -f ((Get-Item dist\SatrStudio-win64.zip).Length / 1MB), $zip
 
       - name: Build installer (Inno Setup, per-user, silent-update ready)
         shell: pwsh
@@ -155,7 +183,15 @@ jobs:
           $exe = "$env:LOCALAPPDATA\Programs\Satr Studio\SatrStudio.exe"
           if (-not (Test-Path $exe)) { throw "not installed at $exe" }
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Satr Studio\unins000.exe")) { throw "no uninstaller" }
-          "installed OK: $exe"
+          $inst = "$env:LOCALAPPDATA\Programs\Satr Studio\_internal"
+          if (-not (Test-Path "$inst\$env:PYDLL")) { throw "$env:PYDLL not installed in $inst" }
+          $a = (Get-ChildItem dist\SatrStudio\_internal -Recurse -File).Count
+          $b = (Get-ChildItem $inst -Recurse -File).Count
+          if ($b -lt $a) { throw "installed _internal has $b of $a files" }
+          $p = Start-Process $exe -ArgumentList "--selfcheck" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "installed app self-check hung" }
+          if ($p.ExitCode) { throw "installed app self-check failed: exit $($p.ExitCode)" }
+          "installed OK: $exe ($b runtime files)"
 
       - name: Package browser extension
         shell: bash
@@ -170,6 +206,7 @@ jobs:
             dist/SatrStudio-Setup.exe
             dist/SatrStudio.exe
             dist/SatrStudio-Portable.exe
+            dist/SatrStudio-win64.zip
             dist/satr-uploader-extension.zip
 
       - name: Publish release
@@ -182,6 +219,7 @@ jobs:
             dist/SatrStudio-Setup.exe
             dist/SatrStudio.exe
             dist/SatrStudio-Portable.exe
+            dist/SatrStudio-win64.zip
             dist/satr-uploader-extension.zip
             aibundle/satr-ai-windows.zip
           body: |
@@ -190,4 +228,5 @@ jobs:
             - `SatrStudio.exe` و `SatrStudio-Portable.exe` نفس النسخة المحمولة (ملف واحد بدون تثبيت). وللي عندهم النسخة القديمة: تثبّت البرنامج السريع تلقائياً.
             - يستخدم كرت NVIDIA (NVENC) تلقائياً، ويتحول للمعالج إذا لم يتوفر.
             - FFmpeg مضمّن (بناء GPL من BtbN/FFmpeg-Builds).
+            - `SatrStudio-win64.zip` نسخة المجلد بدون تثبيت: فكّ الضغط كاملاً وشغّل `SatrStudio\SatrStudio.exe` من داخل المجلد (لا تنقل الملف خارج مجلد `_internal`).
             - `satr-uploader-extension.zip` إضافة المتصفح للرفع المباشر.

@@ -22,6 +22,10 @@ except Exception:
     pass
 os.chdir(os.path.dirname(sys.executable if FROZEN else os.path.abspath(__file__)))
 
+if "--selfcheck" in sys.argv:  # CI: the bootloader found python3XX.dll in _internal and the engine imports
+    import app.main  # noqa: F401
+    sys.exit(0)
+
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("SATR_PORT", "8765"))
 TITLE = "سَطر · Satr Studio"

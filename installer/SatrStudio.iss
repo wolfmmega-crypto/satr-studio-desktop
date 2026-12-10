@@ -51,6 +51,48 @@ Filename: "{app}\SatrStudio.exe"; Description: "{cm:LaunchProgram,Satr Studio}";
 Filename: "{app}\SatrStudio.exe"; Flags: nowait; Check: Relaunch
 
 [Code]
+// The updater starts this setup from inside the running app. [InstallDelete] removes {app}\_internal before the
+// files are copied, and Inno does not undo that delete if the copy later fails on a locked file: the result is
+// SatrStudio.exe without _internal\python312.dll ("Failed to load Python DLL"). So wait for every process running
+// from {app} to exit first, and stop before anything is deleted if one is still there.
+function StringChange2(S, Find, Repl: String): String;
+begin
+  Result := S;
+  StringChangeEx(Result, Find, Repl, True);
+end;
+
+function AppRunning(): Boolean;
+var
+  Locator, Svc, Procs: Variant;
+  Dir: String;
+begin
+  Result := False;
+  Dir := AddBackslash(ExpandConstant('{app}'));
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Svc := Locator.ConnectServer('.', 'root\CIMV2');
+    Procs := Svc.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE ExecutablePath LIKE ''' +
+      StringChange2(StringChange2(Dir, '\', '\\'), '''', '\''') + '%''');
+    Result := Procs.Count > 0;
+  except
+    Result := False;  // no WMI: fall back to Restart Manager (CloseApplications=force)
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to 60 do
+  begin
+    if not AppRunning() then
+      Exit;
+    Sleep(500);
+  end;
+  Result := 'Satr Studio is still running. Close it, then run the setup again.';
+end;
+
 function Relaunch(): Boolean;
 begin
   Result := WizardSilent() and (ExpandConstant('{param:relaunch|0}') = '1');
