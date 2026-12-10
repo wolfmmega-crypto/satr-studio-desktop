@@ -1,0 +1,27 @@
+encoded crf18
+encoded crf12
+encoded cbr16
+encoded cbr6
+encoded hevc10_crf16
+encoded x264_444_crf12
+encoded up4k_crf16
+encoded sharpen_cas_crf12
+encoded fps30_crf12
+encoded grain_crf12
+encoded grain_dn_light_crf12
+encoded grain_dn_deep_crf12
+encoded smooth_pre_blur_crf12
+scored crf18
+scored crf12
+scored cbr16
+scored cbr6
+scored hevc10_crf16
+scored x264_444_crf12
+scored up4k_crf16
+scored sharpen_cas_crf12
+scored fps30_crf12
+scored grain_crf12
+scored grain_dn_light_crf12
+scored grain_dn_deep_crf12
+scored smooth_pre_blur_crf12
+done

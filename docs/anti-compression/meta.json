@@ -1,0 +1,137 @@
+{
+ "btrt_patch": {
+  "ok": true,
+  "notes": [
+   "btrt patched \u2192 2500 kbps",
+   "NAL padding (8 KB)"
+  ],
+  "same_pixels": true,
+  "probe": {
+   "programs": [],
+   "streams": [
+    {
+     "r_frame_rate": "60/1",
+     "avg_frame_rate": "60/1",
+     "duration": "4.000000",
+     "bit_rate": "14717474",
+     "nb_frames": "240"
+    }
+   ],
+   "format": {
+    "duration": "4.000000"
+   }
+  },
+  "timing": {
+   "kind": "cfr",
+   "nominal_fps": 60.0,
+   "duration": 4.0,
+   "frame_count": 240
+  },
+  "sim60": {
+   "ssim": 0.9703,
+   "psnr": 37.617,
+   "vmaf": null,
+   "vmaf_note": "this FFmpeg build has no libvmaf"
+  }
+ },
+ "container_max": {
+  "ok": true,
+  "notes": [
+   "mvhd timescale 1000 -> 500",
+   "mdhd timescale 15360 -> 7680",
+   "free atom appended (64 KB)"
+  ],
+  "same_pixels": true,
+  "probe": {
+   "programs": [],
+   "streams": [
+    {
+     "r_frame_rate": "30/1",
+     "avg_frame_rate": "30/1",
+     "duration": "8.000000",
+     "bit_rate": "7358737",
+     "nb_frames": "240"
+    }
+   ],
+   "format": {
+    "duration": "8.000000"
+   }
+  },
+  "timing": {
+   "kind": "cfr",
+   "nominal_fps": 30.0,
+   "duration": 7.983333,
+   "frame_count": 240
+  },
+  "sim60": {
+   "ssim": 0.79071,
+   "psnr": 17.821,
+   "vmaf": null,
+   "vmaf_note": "this FFmpeg build has no libvmaf"
+  }
+ },
+ "container_safe": {
+  "ok": true,
+  "notes": [
+   "mvhd timescale 1000 -> 500",
+   "safe mode: mvhd only, track index untouched"
+  ],
+  "same_pixels": true,
+  "probe": {
+   "programs": [],
+   "streams": [
+    {
+     "r_frame_rate": "60/1",
+     "avg_frame_rate": "60/1",
+     "duration": "4.000000",
+     "bit_rate": "14717474",
+     "nb_frames": "240"
+    }
+   ],
+   "format": {
+    "duration": "4.000000"
+   }
+  },
+  "timing": {
+   "kind": "cfr",
+   "nominal_fps": 60.0,
+   "duration": 4.0,
+   "frame_count": 240
+  },
+  "sim60": {
+   "ssim": 0.97034,
+   "psnr": 37.629,
+   "vmaf": null,
+   "vmaf_note": "this FFmpeg build has no libvmaf"
+  }
+ },
+ "unpatched": {
+  "probe": {
+   "programs": [],
+   "streams": [
+    {
+     "r_frame_rate": "60/1",
+     "avg_frame_rate": "60/1",
+     "duration": "4.000000",
+     "bit_rate": "14717474",
+     "nb_frames": "240"
+    }
+   ],
+   "format": {
+    "duration": "4.000000"
+   }
+  },
+  "timing": {
+   "kind": "cfr",
+   "nominal_fps": 60.0,
+   "duration": 4.0,
+   "frame_count": 240
+  },
+  "sim60": {
+   "ssim": 0.97027,
+   "psnr": 37.615,
+   "vmaf": null,
+   "vmaf_note": "this FFmpeg build has no libvmaf"
+  }
+ }
+}

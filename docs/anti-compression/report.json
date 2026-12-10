@@ -1,0 +1,3230 @@
+{
+ "reference": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/ref.mkv",
+ "reference_fps": 58.8235,
+ "profiles": {
+  "sim60": {
+   "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+   "fps_cap": 60,
+   "kbps": 4000,
+   "max_kbps": 5000,
+   "width": 1080,
+   "height": 1920,
+   "codec": "h264"
+  },
+  "1080p_std": {
+   "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+   "fps_cap": 60,
+   "kbps": 3500,
+   "max_kbps": 4400,
+   "width": 1080,
+   "height": 1920,
+   "codec": "h264"
+  },
+  "1080p_h265": {
+   "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+   "fps_cap": 60,
+   "kbps": 2500,
+   "max_kbps": 3200,
+   "codec": "hevc",
+   "width": 1080,
+   "height": 1920
+  },
+  "720p": {
+   "label": "720p H.264, \u226460 fps, 2 Mbps",
+   "fps_cap": 60,
+   "kbps": 2000,
+   "max_kbps": 2500,
+   "width": 720,
+   "height": 1280,
+   "codec": "h264"
+  }
+ },
+ "disclaimer": "Simulated re-encode with assumed settings; TikTok's real pipeline is not public.",
+ "results": {
+  "crf18": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/crf18.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 14717.5,
+    "total_kbps": 14724.9,
+    "size_bytes": 7362462,
+    "ssim": 0.99193,
+    "psnr": 45.804,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3493.2,
+     "total_kbps": 3500.4,
+     "size_bytes": 1750223,
+     "eval_fps": 60,
+     "ssim": 0.97029,
+     "psnr": 37.615,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.909,
+       "ssim": null,
+       "edge_retention_pct": 97.9,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 39.213,
+       "ssim": 0.9698,
+       "edge_retention_pct": 91.4,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 85.6,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.869,
+       "ssim": 0.9598,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.428,
+       "edge_retention_pct": 90.0
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3069.6,
+     "total_kbps": 3076.9,
+     "size_bytes": 1538465,
+     "eval_fps": 60,
+     "ssim": 0.96685,
+     "psnr": 36.95,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.652,
+       "ssim": null,
+       "edge_retention_pct": 97.3,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.49,
+       "ssim": 0.9649,
+       "edge_retention_pct": 90.5,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 83.1,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.121,
+       "ssim": 0.9537,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.653,
+       "edge_retention_pct": 88.8
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2106.2,
+     "total_kbps": 2119.2,
+     "size_bytes": 1059590,
+     "eval_fps": 60,
+     "ssim": 0.96343,
+     "psnr": 36.936,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 32.949,
+       "ssim": null,
+       "edge_retention_pct": 98.1,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.94,
+       "ssim": 0.9595,
+       "edge_retention_pct": 90.6,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 79.4,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.759,
+       "ssim": 0.9461,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.606,
+       "edge_retention_pct": 89.5
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1718.3,
+     "total_kbps": 1725.6,
+     "size_bytes": 862779,
+     "eval_fps": 60,
+     "ssim": 0.96025,
+     "psnr": 35.727,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 29.436,
+       "ssim": null,
+       "edge_retention_pct": 97.7,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.335,
+       "ssim": 0.9519,
+       "edge_retention_pct": 94.0,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 104.5,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 33.0,
+       "ssim": 0.9359,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.51,
+       "edge_retention_pct": 93.4
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "crf12": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/crf12.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 28359.5,
+    "total_kbps": 28367.2,
+    "size_bytes": 14183580,
+    "ssim": 0.99556,
+    "psnr": 49.638,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3494.5,
+     "total_kbps": 3501.8,
+     "size_bytes": 1750878,
+     "eval_fps": 60,
+     "ssim": 0.97063,
+     "psnr": 37.676,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.784,
+       "ssim": null,
+       "edge_retention_pct": 97.9,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 39.245,
+       "ssim": 0.9696,
+       "edge_retention_pct": 91.6,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 85.6,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.916,
+       "ssim": 0.96,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.49,
+       "edge_retention_pct": 90.3
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3062.5,
+     "total_kbps": 3069.8,
+     "size_bytes": 1534881,
+     "eval_fps": 60,
+     "ssim": 0.9671,
+     "psnr": 36.99,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.893,
+       "ssim": null,
+       "edge_retention_pct": 97.3,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.492,
+       "ssim": 0.9653,
+       "edge_retention_pct": 90.9,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 83.6,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.135,
+       "ssim": 0.9539,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.695,
+       "edge_retention_pct": 89.2
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2107.8,
+     "total_kbps": 2120.8,
+     "size_bytes": 1060393,
+     "eval_fps": 60,
+     "ssim": 0.96356,
+     "psnr": 36.987,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 32.918,
+       "ssim": null,
+       "edge_retention_pct": 98.1,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.986,
+       "ssim": 0.9591,
+       "edge_retention_pct": 90.9,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 79.6,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.788,
+       "ssim": 0.946,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.648,
+       "edge_retention_pct": 90.0
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1721.8,
+     "total_kbps": 1729.1,
+     "size_bytes": 864534,
+     "eval_fps": 60,
+     "ssim": 0.96042,
+     "psnr": 35.753,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 29.416,
+       "ssim": null,
+       "edge_retention_pct": 97.1,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.333,
+       "ssim": 0.9519,
+       "edge_retention_pct": 94.5,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 105.4,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 33.027,
+       "ssim": 0.936,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.526,
+       "edge_retention_pct": 93.9
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "cbr16": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/cbr16.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 15680.4,
+    "total_kbps": 15687.9,
+    "size_bytes": 7843946,
+    "ssim": 0.992,
+    "psnr": 45.685,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3489.1,
+     "total_kbps": 3496.4,
+     "size_bytes": 1748213,
+     "eval_fps": 60,
+     "ssim": 0.97028,
+     "psnr": 37.611,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.876,
+       "ssim": null,
+       "edge_retention_pct": 97.8,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 39.185,
+       "ssim": 0.9697,
+       "edge_retention_pct": 91.3,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 85.4,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.876,
+       "ssim": 0.9597,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.422,
+       "edge_retention_pct": 90.0
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3063.2,
+     "total_kbps": 3070.5,
+     "size_bytes": 1535241,
+     "eval_fps": 60,
+     "ssim": 0.96686,
+     "psnr": 36.939,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.813,
+       "ssim": null,
+       "edge_retention_pct": 97.5,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.478,
+       "ssim": 0.9654,
+       "edge_retention_pct": 90.7,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 83.0,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.127,
+       "ssim": 0.954,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.647,
+       "edge_retention_pct": 88.8
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2107.2,
+     "total_kbps": 2120.2,
+     "size_bytes": 1060084,
+     "eval_fps": 60,
+     "ssim": 0.96348,
+     "psnr": 36.933,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 33.068,
+       "ssim": null,
+       "edge_retention_pct": 98.1,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.914,
+       "ssim": 0.9592,
+       "edge_retention_pct": 90.5,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 79.6,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.765,
+       "ssim": 0.9462,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.59,
+       "edge_retention_pct": 89.5
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1717.0,
+     "total_kbps": 1724.2,
+     "size_bytes": 862114,
+     "eval_fps": 60,
+     "ssim": 0.96018,
+     "psnr": 35.711,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 29.189,
+       "ssim": null,
+       "edge_retention_pct": 97.6,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.323,
+       "ssim": 0.9513,
+       "edge_retention_pct": 94.2,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 104.3,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 32.987,
+       "ssim": 0.9355,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.491,
+       "edge_retention_pct": 93.4
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "cbr6": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/cbr6.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 5863.4,
+    "total_kbps": 5870.7,
+    "size_bytes": 2935344,
+    "ssim": 0.98027,
+    "psnr": 40.125,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3509.6,
+     "total_kbps": 3516.9,
+     "size_bytes": 1758450,
+     "eval_fps": 60,
+     "ssim": 0.96711,
+     "psnr": 37.026,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.257,
+       "ssim": null,
+       "edge_retention_pct": 97.7,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.475,
+       "ssim": 0.9652,
+       "edge_retention_pct": 90.4,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 84.8,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.227,
+       "ssim": 0.9543,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.755,
+       "edge_retention_pct": 89.1
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3078.3,
+     "total_kbps": 3085.6,
+     "size_bytes": 1542808,
+     "eval_fps": 60,
+     "ssim": 0.96406,
+     "psnr": 36.473,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.488,
+       "ssim": null,
+       "edge_retention_pct": 97.6,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.9,
+       "ssim": 0.9614,
+       "edge_retention_pct": 89.5,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 82.2,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.606,
+       "ssim": 0.9491,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.117,
+       "edge_retention_pct": 87.7
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2096.0,
+     "total_kbps": 2109.1,
+     "size_bytes": 1054525,
+     "eval_fps": 60,
+     "ssim": 0.96114,
+     "psnr": 36.46,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 32.052,
+       "ssim": null,
+       "edge_retention_pct": 97.8,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.495,
+       "ssim": 0.9567,
+       "edge_retention_pct": 89.1,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 78.8,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.409,
+       "ssim": 0.9429,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.069,
+       "edge_retention_pct": 88.0
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1730.3,
+     "total_kbps": 1737.6,
+     "size_bytes": 868791,
+     "eval_fps": 60,
+     "ssim": 0.95841,
+     "psnr": 35.503,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 29.117,
+       "ssim": null,
+       "edge_retention_pct": 97.3,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.08,
+       "ssim": 0.9498,
+       "edge_retention_pct": 92.7,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 101.5,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 32.83,
+       "ssim": 0.9337,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.318,
+       "edge_retention_pct": 91.8
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "hevc10_crf16": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/hevc10_crf16.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 16772.0,
+    "total_kbps": 16785.0,
+    "size_bytes": 8392508,
+    "ssim": 0.99247,
+    "psnr": 47.169,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3459.3,
+     "total_kbps": 3466.5,
+     "size_bytes": 1733264,
+     "eval_fps": 60,
+     "ssim": 0.97058,
+     "psnr": 37.719,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.679,
+       "ssim": null,
+       "edge_retention_pct": 97.8,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 39.289,
+       "ssim": 0.9691,
+       "edge_retention_pct": 91.0,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 83.9,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.984,
+       "ssim": 0.9598,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.543,
+       "edge_retention_pct": 89.6
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3037.6,
+     "total_kbps": 3044.9,
+     "size_bytes": 1522438,
+     "eval_fps": 60,
+     "ssim": 0.96716,
+     "psnr": 37.032,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.737,
+       "ssim": null,
+       "edge_retention_pct": 97.5,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.534,
+       "ssim": 0.9648,
+       "edge_retention_pct": 90.3,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 82.2,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.221,
+       "ssim": 0.954,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.754,
+       "edge_retention_pct": 88.5
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2115.4,
+     "total_kbps": 2128.4,
+     "size_bytes": 1064195,
+     "eval_fps": 60,
+     "ssim": 0.96386,
+     "psnr": 37.011,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 32.889,
+       "ssim": null,
+       "edge_retention_pct": 98.2,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.016,
+       "ssim": 0.9596,
+       "edge_retention_pct": 90.5,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 79.0,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.813,
+       "ssim": 0.9465,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.675,
+       "edge_retention_pct": 89.3
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1717.2,
+     "total_kbps": 1724.5,
+     "size_bytes": 862227,
+     "eval_fps": 60,
+     "ssim": 0.96043,
+     "psnr": 35.773,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 28.936,
+       "ssim": null,
+       "edge_retention_pct": 97.3,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.384,
+       "ssim": 0.9524,
+       "edge_retention_pct": 94.0,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 103.3,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 33.066,
+       "ssim": 0.9363,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.57,
+       "edge_retention_pct": 93.0
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "x264_444_crf12": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/x264_444_crf12.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 27889.9,
+    "total_kbps": 27897.6,
+    "size_bytes": 13948800,
+    "ssim": 0.99537,
+    "psnr": 49.378,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3485.9,
+     "total_kbps": 3493.2,
+     "size_bytes": 1746592,
+     "eval_fps": 60,
+     "ssim": 0.97055,
+     "psnr": 37.674,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.801,
+       "ssim": null,
+       "edge_retention_pct": 98.1,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 39.275,
+       "ssim": 0.9698,
+       "edge_retention_pct": 91.8,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 85.5,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.932,
+       "ssim": 0.9601,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.509,
+       "edge_retention_pct": 90.5
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3057.8,
+     "total_kbps": 3065.1,
+     "size_bytes": 1532545,
+     "eval_fps": 60,
+     "ssim": 0.96708,
+     "psnr": 36.99,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.843,
+       "ssim": null,
+       "edge_retention_pct": 97.4,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.523,
+       "ssim": 0.9655,
+       "edge_retention_pct": 90.8,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 83.8,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.158,
+       "ssim": 0.9541,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.713,
+       "edge_retention_pct": 89.2
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2108.9,
+     "total_kbps": 2121.9,
+     "size_bytes": 1060932,
+     "eval_fps": 60,
+     "ssim": 0.96351,
+     "psnr": 36.988,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 33.039,
+       "ssim": null,
+       "edge_retention_pct": 98.2,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.972,
+       "ssim": 0.9591,
+       "edge_retention_pct": 90.8,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 79.9,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.776,
+       "ssim": 0.946,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.66,
+       "edge_retention_pct": 89.9
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1719.8,
+     "total_kbps": 1727.0,
+     "size_bytes": 863516,
+     "eval_fps": 60,
+     "ssim": 0.96029,
+     "psnr": 35.736,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 29.306,
+       "ssim": null,
+       "edge_retention_pct": 97.3,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.312,
+       "ssim": 0.9515,
+       "edge_retention_pct": 94.4,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 105.5,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 33.0,
+       "ssim": 0.9356,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.51,
+       "edge_retention_pct": 93.8
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "up4k_crf16": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/up4k_crf16.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 47581.0,
+    "total_kbps": 47588.9,
+    "size_bytes": 23794429,
+    "ssim": 0.99629,
+    "psnr": 49.855,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3486.9,
+     "total_kbps": 3494.2,
+     "size_bytes": 1747084,
+     "eval_fps": 60,
+     "ssim": 0.97008,
+     "psnr": 37.624,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.82,
+       "ssim": null,
+       "edge_retention_pct": 98.1,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 39.265,
+       "ssim": 0.9698,
+       "edge_retention_pct": 91.8,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 85.5,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.93,
+       "ssim": 0.9594,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.475,
+       "edge_retention_pct": 90.6
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3054.7,
+     "total_kbps": 3061.9,
+     "size_bytes": 1530951,
+     "eval_fps": 60,
+     "ssim": 0.96662,
+     "psnr": 36.941,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 29.786,
+       "ssim": null,
+       "edge_retention_pct": 97.8,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.499,
+       "ssim": 0.9654,
+       "edge_retention_pct": 90.9,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 82.9,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.139,
+       "ssim": 0.953,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.673,
+       "edge_retention_pct": 89.4
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2109.7,
+     "total_kbps": 2122.7,
+     "size_bytes": 1061357,
+     "eval_fps": 60,
+     "ssim": 0.96323,
+     "psnr": 36.971,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.886,
+       "ssim": null,
+       "edge_retention_pct": 98.2,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.992,
+       "ssim": 0.9574,
+       "edge_retention_pct": 91.2,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 80.1,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.796,
+       "ssim": 0.9429,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.664,
+       "edge_retention_pct": 90.4
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1720.2,
+     "total_kbps": 1727.5,
+     "size_bytes": 863752,
+     "eval_fps": 60,
+     "ssim": 0.96056,
+     "psnr": 35.772,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 28.944,
+       "ssim": null,
+       "edge_retention_pct": 97.2,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.364,
+       "ssim": 0.9519,
+       "edge_retention_pct": 94.6,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 106.4,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 33.006,
+       "ssim": 0.9357,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.52,
+       "edge_retention_pct": 94.0
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "sharpen_cas_crf12": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/sharpen_cas_crf12.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 33902.7,
+    "total_kbps": 33910.3,
+    "size_bytes": 16955171,
+    "ssim": 0.9943,
+    "psnr": 46.799,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3495.5,
+     "total_kbps": 3502.8,
+     "size_bytes": 1751398,
+     "eval_fps": 60,
+     "ssim": 0.97014,
+     "psnr": 37.482,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.913,
+       "ssim": null,
+       "edge_retention_pct": 98.6,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 39.028,
+       "ssim": 0.9685,
+       "edge_retention_pct": 95.3,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 100.0,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.738,
+       "ssim": 0.9593,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.322,
+       "edge_retention_pct": 94.9
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3062.5,
+     "total_kbps": 3069.8,
+     "size_bytes": 1534889,
+     "eval_fps": 60,
+     "ssim": 0.9668,
+     "psnr": 36.841,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.979,
+       "ssim": null,
+       "edge_retention_pct": 98.2,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.343,
+       "ssim": 0.9644,
+       "edge_retention_pct": 94.4,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 97.0,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.983,
+       "ssim": 0.9535,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.567,
+       "edge_retention_pct": 93.6
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2114.7,
+     "total_kbps": 2127.6,
+     "size_bytes": 1063820,
+     "eval_fps": 60,
+     "ssim": 0.96216,
+     "psnr": 36.764,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 33.292,
+       "ssim": null,
+       "edge_retention_pct": 98.9,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.726,
+       "ssim": 0.9574,
+       "edge_retention_pct": 94.7,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 92.8,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.559,
+       "ssim": 0.9443,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.426,
+       "edge_retention_pct": 94.3
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1724.6,
+     "total_kbps": 1731.8,
+     "size_bytes": 865905,
+     "eval_fps": 60,
+     "ssim": 0.96008,
+     "psnr": 35.669,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 29.402,
+       "ssim": null,
+       "edge_retention_pct": 97.3,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.007,
+       "ssim": 0.9497,
+       "edge_retention_pct": 98.2,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 123.4,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 32.729,
+       "ssim": 0.9344,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.218,
+       "edge_retention_pct": 98.8
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "fps30_crf12": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/fps30_crf12.mp4",
+   "fps": 30.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 22527.9,
+    "total_kbps": 22532.6,
+    "size_bytes": 11266314,
+    "ssim": 0.9668,
+    "psnr": 31.277,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3518.1,
+     "total_kbps": 3522.5,
+     "size_bytes": 1761273,
+     "eval_fps": 60,
+     "ssim": 0.95533,
+     "psnr": 30.929,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 120,
+      "fps": 30.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 28.798,
+       "ssim": null,
+       "edge_retention_pct": 99.0,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 32.283,
+       "ssim": 0.9558,
+       "edge_retention_pct": 94.6,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 93.6,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 25.819,
+       "ssim": 0.9133,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 28.445,
+       "edge_retention_pct": 94.6
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3077.7,
+     "total_kbps": 3082.1,
+     "size_bytes": 1541066,
+     "eval_fps": 60,
+     "ssim": 0.95338,
+     "psnr": 30.858,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 120,
+      "fps": 30.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 28.577,
+       "ssim": null,
+       "edge_retention_pct": 98.8,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 32.208,
+       "ssim": 0.9529,
+       "edge_retention_pct": 94.0,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 92.2,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 25.793,
+       "ssim": 0.9104,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 28.39,
+       "edge_retention_pct": 93.8
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2151.3,
+     "total_kbps": 2161.1,
+     "size_bytes": 1080567,
+     "eval_fps": 60,
+     "ssim": 0.95024,
+     "psnr": 30.91,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 120,
+      "fps": 30.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 29.098,
+       "ssim": null,
+       "edge_retention_pct": 99.3,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 32.185,
+       "ssim": 0.9489,
+       "edge_retention_pct": 93.8,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 85.7,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 25.837,
+       "ssim": 0.9061,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 28.426,
+       "edge_retention_pct": 93.4
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1730.5,
+     "total_kbps": 1735.0,
+     "size_bytes": 867483,
+     "eval_fps": 60,
+     "ssim": 0.9466,
+     "psnr": 30.696,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 120,
+      "fps": 30.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 27.45,
+       "ssim": null,
+       "edge_retention_pct": 98.8,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 31.676,
+       "ssim": 0.9409,
+       "edge_retention_pct": 98.4,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 117.8,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 25.515,
+       "ssim": 0.8987,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 27.938,
+       "edge_retention_pct": 99.4
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "grain_crf12": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/grain_crf12.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 282022.7,
+    "total_kbps": 282032.3,
+    "size_bytes": 141016133,
+    "ssim": 0.88323,
+    "psnr": 38.398,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3467.1,
+     "total_kbps": 3474.4,
+     "size_bytes": 1737182,
+     "eval_fps": 60,
+     "ssim": 0.9644,
+     "psnr": 37.202,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.472,
+       "ssim": null,
+       "edge_retention_pct": 98.9,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.609,
+       "ssim": 0.9591,
+       "edge_retention_pct": 95.7,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 87.1,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.659,
+       "ssim": 0.9518,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.172,
+       "edge_retention_pct": 93.7
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3038.6,
+     "total_kbps": 3045.9,
+     "size_bytes": 1522940,
+     "eval_fps": 60,
+     "ssim": 0.96051,
+     "psnr": 36.547,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.597,
+       "ssim": null,
+       "edge_retention_pct": 98.2,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.758,
+       "ssim": 0.9227,
+       "edge_retention_pct": 96.0,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 84.5,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.842,
+       "ssim": 0.9298,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.363,
+       "edge_retention_pct": 93.0
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2101.6,
+     "total_kbps": 2114.4,
+     "size_bytes": 1057178,
+     "eval_fps": 60,
+     "ssim": 0.95526,
+     "psnr": 36.486,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 32.186,
+       "ssim": null,
+       "edge_retention_pct": 98.6,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.315,
+       "ssim": 0.9189,
+       "edge_retention_pct": 96.4,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 79.1,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.393,
+       "ssim": 0.91,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.163,
+       "edge_retention_pct": 94.0
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1732.6,
+     "total_kbps": 1739.6,
+     "size_bytes": 869802,
+     "eval_fps": 60,
+     "ssim": 0.95614,
+     "psnr": 35.52,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 27.83,
+       "ssim": null,
+       "edge_retention_pct": 97.8,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 35.981,
+       "ssim": 0.9163,
+       "edge_retention_pct": 98.3,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 105.7,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 32.774,
+       "ssim": 0.9171,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.317,
+       "edge_retention_pct": 96.5
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "grain_dn_light_crf12": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/grain_dn_light_crf12.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 266260.9,
+    "total_kbps": 266271.3,
+    "size_bytes": 133135651,
+    "ssim": 0.90173,
+    "psnr": 39.156,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3462.4,
+     "total_kbps": 3469.7,
+     "size_bytes": 1734864,
+     "eval_fps": 60,
+     "ssim": 0.96511,
+     "psnr": 37.276,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.87,
+       "ssim": null,
+       "edge_retention_pct": 98.8,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.646,
+       "ssim": 0.9565,
+       "edge_retention_pct": 95.7,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 87.2,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.676,
+       "ssim": 0.9522,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.231,
+       "edge_retention_pct": 93.6
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3039.7,
+     "total_kbps": 3047.0,
+     "size_bytes": 1523505,
+     "eval_fps": 60,
+     "ssim": 0.96171,
+     "psnr": 36.662,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.002,
+       "ssim": null,
+       "edge_retention_pct": 98.6,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.978,
+       "ssim": 0.953,
+       "edge_retention_pct": 94.7,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 85.4,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.973,
+       "ssim": 0.9467,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.485,
+       "edge_retention_pct": 92.6
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2101.9,
+     "total_kbps": 2114.8,
+     "size_bytes": 1057380,
+     "eval_fps": 60,
+     "ssim": 0.95585,
+     "psnr": 36.501,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 32.011,
+       "ssim": null,
+       "edge_retention_pct": 98.3,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.399,
+       "ssim": 0.9455,
+       "edge_retention_pct": 95.7,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 78.8,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.411,
+       "ssim": 0.927,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.175,
+       "edge_retention_pct": 93.3
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1734.5,
+     "total_kbps": 1741.5,
+     "size_bytes": 870731,
+     "eval_fps": 60,
+     "ssim": 0.95691,
+     "psnr": 35.593,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 28.146,
+       "ssim": null,
+       "edge_retention_pct": 97.4,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.059,
+       "ssim": 0.9379,
+       "edge_retention_pct": 96.9,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 106.3,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 32.859,
+       "ssim": 0.9295,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.4,
+       "edge_retention_pct": 96.0
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "grain_dn_deep_crf12": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/grain_dn_deep_crf12.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 67968.8,
+    "total_kbps": 67976.8,
+    "size_bytes": 33988410,
+    "ssim": 0.98457,
+    "psnr": 43.285,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3513.3,
+     "total_kbps": 3520.5,
+     "size_bytes": 1760250,
+     "eval_fps": 60,
+     "ssim": 0.96844,
+     "psnr": 37.346,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 31.767,
+       "ssim": null,
+       "edge_retention_pct": 100.6,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.824,
+       "ssim": 0.9651,
+       "edge_retention_pct": 96.5,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 107.1,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.731,
+       "ssim": 0.959,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 36.266,
+       "edge_retention_pct": 96.1
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3080.1,
+     "total_kbps": 3087.3,
+     "size_bytes": 1543652,
+     "eval_fps": 60,
+     "ssim": 0.96512,
+     "psnr": 36.737,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 30.94,
+       "ssim": null,
+       "edge_retention_pct": 100.2,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.174,
+       "ssim": 0.9601,
+       "edge_retention_pct": 95.5,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 104.5,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.031,
+       "ssim": 0.9533,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.56,
+       "edge_retention_pct": 94.9
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2085.5,
+     "total_kbps": 2098.4,
+     "size_bytes": 1049209,
+     "eval_fps": 60,
+     "ssim": 0.96047,
+     "psnr": 36.635,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 32.547,
+       "ssim": null,
+       "edge_retention_pct": 101.0,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.57,
+       "ssim": 0.9545,
+       "edge_retention_pct": 95.7,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 99.2,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.543,
+       "ssim": 0.9442,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.334,
+       "edge_retention_pct": 95.4
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1731.3,
+     "total_kbps": 1738.5,
+     "size_bytes": 869228,
+     "eval_fps": 60,
+     "ssim": 0.95911,
+     "psnr": 35.657,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 29.219,
+       "ssim": null,
+       "edge_retention_pct": 98.4,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 35.826,
+       "ssim": 0.9479,
+       "edge_retention_pct": 99.4,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 132.5,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 32.659,
+       "ssim": 0.9351,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.155,
+       "edge_retention_pct": 100.3
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  },
+  "smooth_pre_blur_crf12": {
+   "path": "/tmp/claude-0/s/771925307259/scratchpad/acbench/work/smooth_pre_blur_crf12.mp4",
+   "fps": 60.0,
+   "before": {
+    "eval_fps": 60,
+    "video_kbps": 25277.3,
+    "total_kbps": 25284.9,
+    "size_bytes": 12642442,
+    "ssim": 0.99301,
+    "psnr": 43.761,
+    "vmaf": null,
+    "vmaf_note": "this FFmpeg build has no libvmaf"
+   },
+   "after": {
+    "sim60": {
+     "profile": "sim60",
+     "label": "assumed 1080p H.264, \u226460 fps, ~4 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3500.9,
+     "total_kbps": 3508.2,
+     "size_bytes": 1754077,
+     "eval_fps": 60,
+     "ssim": 0.96862,
+     "psnr": 36.949,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 28.01,
+       "ssim": null,
+       "edge_retention_pct": 96.1,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 38.404,
+       "ssim": 0.9689,
+       "edge_retention_pct": 85.4,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 56.3,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 35.314,
+       "ssim": 0.9557,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.675,
+       "edge_retention_pct": 83.1
+      }
+     }
+    },
+    "1080p_std": {
+     "profile": "1080p_std",
+     "label": "1080p H.264, \u226460 fps, 3.5 Mbps",
+     "size": "1080x1920",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 3068.7,
+     "total_kbps": 3075.9,
+     "size_bytes": 1537971,
+     "eval_fps": 60,
+     "ssim": 0.96502,
+     "psnr": 36.325,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 27.142,
+       "ssim": null,
+       "edge_retention_pct": 95.9,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.738,
+       "ssim": 0.9645,
+       "edge_retention_pct": 84.6,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 54.2,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.607,
+       "ssim": 0.9496,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 34.967,
+       "edge_retention_pct": 82.1
+      }
+     }
+    },
+    "1080p_h265": {
+     "profile": "1080p_h265",
+     "label": "1080p H.265, \u226460 fps, 2.5 Mbps",
+     "size": "1080x1920",
+     "codec": "hevc",
+     "cached": true,
+     "video_kbps": 2099.4,
+     "total_kbps": 2112.3,
+     "size_bytes": 1056171,
+     "eval_fps": 60,
+     "ssim": 0.96255,
+     "psnr": 36.395,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 28.354,
+       "ssim": null,
+       "edge_retention_pct": 96.2,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 37.417,
+       "ssim": 0.9592,
+       "edge_retention_pct": 84.8,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 52.9,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 34.397,
+       "ssim": 0.9438,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 35.031,
+       "edge_retention_pct": 83.0
+      }
+     }
+    },
+    "720p": {
+     "profile": "720p",
+     "label": "720p H.264, \u226460 fps, 2 Mbps",
+     "size": "720x1280",
+     "codec": "h264",
+     "cached": true,
+     "video_kbps": 1724.6,
+     "total_kbps": 1731.8,
+     "size_bytes": 865910,
+     "eval_fps": 60,
+     "ssim": 0.95928,
+     "psnr": 35.29,
+     "vmaf": null,
+     "vmaf_note": "this FFmpeg build has no libvmaf",
+     "timing": {
+      "frames": 240,
+      "fps": 60.0,
+      "kind": "cfr",
+      "stdev_ms": 0.0
+     },
+     "detail": {
+      "hud_text": {
+       "pixels_pct": 0.75,
+       "psnr": 26.281,
+       "ssim": null,
+       "edge_retention_pct": 96.7,
+       "note": "static high-contrast pixels found in the reference"
+      },
+      "weapon": {
+       "pixels_pct": 27.31,
+       "psnr": 36.346,
+       "ssim": 0.9519,
+       "edge_retention_pct": 87.7,
+       "box": [
+        0.45,
+        0.5,
+        1.0,
+        1.0
+       ],
+       "note": "fixed screen area (heuristic)"
+      },
+      "fine_detail": {
+       "laplacian_energy_pct": 69.5,
+       "note": "100% = same high-frequency energy; lower = blur, higher = noise / ringing"
+      },
+      "fast_camera": {
+       "frames": 60,
+       "psnr": 33.044,
+       "ssim": 0.9329,
+       "threshold_step": 6.02
+      },
+      "whole": {
+       "psnr": 33.444,
+       "edge_retention_pct": 85.8
+      }
+     }
+    }
+   },
+   "encode_s": 0.0
+  }
+ }
+}
