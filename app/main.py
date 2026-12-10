@@ -16,6 +16,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -768,9 +769,30 @@ async def events(request: Request):
 
 
 # --------------------------------------------------------------------- static
+_NO_CACHE = {"Cache-Control": "no-cache, must-revalidate"}
+
+
+@app.middleware("http")
+async def _no_stale_ui(request, call_next):
+    """The app window (WebView2) keeps its HTTP cache between versions: make it revalidate the UI files,
+    so an update never shows the new page with an old app.js / CSS (or the old page)."""
+    resp = await call_next(request)
+    path = request.url.path
+    if path == "/" or (path.startswith("/static/") and path.endswith((".html", ".js", ".css", ".webmanifest"))):
+        resp.headers.update(_NO_CACHE)
+    return resp
+
+
 @app.get("/")
 def index():
-    return FileResponse(STATIC_DIR / "index.html")
+    """index.html with every local script / stylesheet URL stamped with the app version (cache-busting)."""
+    import re as _re
+
+    from .license import APP_VERSION
+
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    html = _re.sub(r'((?:src|href)="/static/[^"?#]+\.(?:js|css))"', rf'\1?v={APP_VERSION}"', html)
+    return HTMLResponse(html, headers=_NO_CACHE)
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

@@ -61,10 +61,11 @@ begin
   StringChangeEx(Result, Find, Repl, True);
 end;
 
-function AppRunning(): Boolean;
+function AppProcs(Kill: Boolean): Boolean;
 var
   Locator, Svc, Procs: Variant;
   Dir: String;
+  I: Integer;
 begin
   Result := False;
   Dir := AddBackslash(ExpandConstant('{app}'));
@@ -74,6 +75,12 @@ begin
     Procs := Svc.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE ExecutablePath LIKE ''' +
       StringChange2(StringChange2(Dir, '\', '\\'), '''', '\''') + '%''');
     Result := Procs.Count > 0;
+    if Kill then
+      for I := 0 to Procs.Count - 1 do
+        try
+          Procs.ItemIndex(I).Terminate();
+        except
+        end;
   except
     Result := False;  // no WMI: fall back to Restart Manager (CloseApplications=force)
   end;
@@ -86,9 +93,17 @@ begin
   Result := '';
   for I := 1 to 60 do
   begin
-    if not AppRunning() then
+    if not AppProcs(False) then
       Exit;
     Sleep(500);
+  end;
+  // still running after 30 s (a stuck window, or FFmpeg / RIFE started by the app): end them, then go on
+  AppProcs(True);
+  for I := 1 to 20 do
+  begin
+    Sleep(500);
+    if not AppProcs(False) then
+      Exit;
   end;
   Result := 'Satr Studio is still running. Close it, then run the setup again.';
 end;

@@ -137,17 +137,28 @@ def install(url: str = "", sha256: str = "") -> dict:
     """Update button: download now if needed, then install silently and reopen the app."""
     if not FROZEN:
         raise RuntimeError("التحديث التلقائي يشتغل في نسخة البرنامج (exe) بس")
-    if state["status"] in ("downloading", "installing"):
+    if state["status"] == "installing" or state.get("install_requested"):
         return state
+    state["install_requested"] = True
 
     def go() -> None:
         try:
+            # the background thread may already be downloading this version: wait for it (max 15 min)
+            end = time.time() + 900
+            while state["status"] == "downloading" and time.time() < end:
+                time.sleep(0.5)
+            if state["status"] == "downloading":
+                raise RuntimeError("التنزيل علّق، جرّب مرة ثانية")
             fetch_if_new()
             if _run_setup(relaunch=True):
                 time.sleep(0.8)
                 os._exit(0)
+            elif state["status"] != "error":
+                state.update(status="error", error="ما لقيت ملف التحديث، جرّب مرة ثانية")
         except Exception as e:  # noqa: BLE001
             state.update(status="error", error=str(e)[:300])
+        finally:
+            state["install_requested"] = False
 
     threading.Thread(target=go, daemon=True).start()
     return state

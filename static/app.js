@@ -1805,6 +1805,7 @@
           if (st.status === "error") { toast("فشل التحديث: " + st.error, "err"); break; }
           btn.title = `تنزيل ${st.progress}%`;
           if (st.status === "installing") { toast("خلص التنزيل. البرنامج يتحدث ويفتح من جديد…", "ok"); break; }
+          if (st.status === "ready" && !st.install_requested) await api("/api/update", { method: "POST" });
         }
       } catch (e) { toast(e.message || "ما قدرت أتحقق من التحديثات", "err"); }
       finally { busy = false; btn.classList.remove("spin"); }
