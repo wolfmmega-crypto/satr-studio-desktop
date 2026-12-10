@@ -87,7 +87,7 @@ jobs:
           set -e
           mkdir -p aitmp satr-ai/models
           curl -sSL -o aitmp/esr.zip https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip
-          unzip -q aitmp/esr.zip -d aitmp/esr
+          7z x -y -oaitmp/esr aitmp/esr.zip >/dev/null  # the runner image no longer ships unzip in Git Bash
           cp aitmp/esr/*.exe aitmp/esr/*.dll satr-ai/ 2>/dev/null || cp aitmp/esr/*.exe satr-ai/
           cp aitmp/esr/models/realesr-animevideov3-x2.* aitmp/esr/models/realesrgan-x4plus.* satr-ai/models/
           cp -r silk-build/* satr-ai/
