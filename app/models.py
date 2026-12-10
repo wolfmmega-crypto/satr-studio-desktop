@@ -104,6 +104,9 @@ class Settings(BaseModel):
     # SATR FPS Engine: frame-accurate 60 / 120 fps export with read-back validation (None = normal pipeline)
     fps_engine: Optional[FpsEngineOptions] = None
     satr_workflow: Optional[SatrWorkflowOptions] = None
+    # MAX QUALITY: real source-quality export (no frame invention): H.264 via NVENC at the source size (down to 1080p max)
+    # and the source frame timing. "none" = clean output as is, "tiktok" = + container finishing (faststart, metadata, BT.709).
+    max_quality: Optional[Literal["none", "tiktok"]] = None
     satr_lite: bool = False  # سَطر لايت: MP4 container finishing only (app/satr_lite.py), never re-encodes
     # publishing
     auto_post: bool = False

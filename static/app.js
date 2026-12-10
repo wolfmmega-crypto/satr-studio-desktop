@@ -866,10 +866,10 @@
   // NVENC CBR 45M, BT.709), Studio = the FPS engine with the chosen settings and no look,
   // Fast = the verified stream-copy workflow (turbo_safe). res: "enh" = 2K supersampling, "std" = direct 1080p.
   const SX_KEY = "satr.sx3";
-  const SX_DEFAULT = { res: "enh", fit: "blur", fps: 60, blurAmt: 30, denoise: "light", mode: "pro", atomPatch: true, cur: null, view: "src" };
+  const SX_DEFAULT = { res: "enh", fit: "blur", fps: 60, blurAmt: 30, denoise: "light", mode: "pro", atomPatch: true, maxAdd: "none", cur: null, view: "src" };
   const SX_RECIPE = { res: "enh", fps: 60, blurAmt: 30, denoise: "light", atomPatch: true };
   const sxEngine = (m) => m === "pro" || m === "studio";
-  S.sx = (() => { try { const x = { ...SX_DEFAULT, ...JSON.parse(localStorage.getItem(SX_KEY) || "{}"), cur: null, view: "src" }; if (!["pro", "studio", "fast", "lite"].includes(x.mode)) x.mode = "pro"; if (!["enh", "std"].includes(x.res)) x.res = "enh"; x.blurAmt = Math.min(60, x.blurAmt); return x; } catch { return { ...SX_DEFAULT }; } })();
+  S.sx = (() => { try { const x = { ...SX_DEFAULT, ...JSON.parse(localStorage.getItem(SX_KEY) || "{}"), cur: null, view: "src" }; if (!["pro", "studio", "fast", "lite", "max"].includes(x.mode)) x.mode = "pro"; if (!["none", "tiktok"].includes(x.maxAdd)) x.maxAdd = "none"; if (!["enh", "std"].includes(x.res)) x.res = "enh"; x.blurAmt = Math.min(60, x.blurAmt); return x; } catch { return { ...SX_DEFAULT }; } })();
   S.caps = null;
   const sxSave = () => { try { const { cur, view, ...keep } = S.sx; localStorage.setItem(SX_KEY, JSON.stringify(keep)); } catch { /* private mode */ } };
   const sxVideoFiles = () => S.files.filter((f) => !f.info?.image);
@@ -901,6 +901,8 @@
         s.recipe = "pro_tiktok_1080p60";
         s.tiktok_bypass_patch = x.atomPatch !== false;
       }
+    } else if (x.mode === "max") {
+      s.max_quality = x.maxAdd === "tiktok" ? "tiktok" : "none"; // source quality + source timing; add-ons are explicit
     } else if (x.mode === "lite") {
       s.satr_lite = true; // container only: no frame engine, no workflow, no other patch
     } else {
@@ -939,17 +941,22 @@
     mark("#sxRes", x.res); mark("#sxLayout", x.fit); mark("#sxFps", x.fps); mark("#sxDenoise", x.denoise); mark("#sxMode", x.mode);
     $("#sxLite").classList.toggle("on", x.mode === "lite");
     $("#sxLite").setAttribute("aria-pressed", String(x.mode === "lite"));
+    $("#sxMax").classList.toggle("on", x.mode === "max");
+    $("#sxMax").setAttribute("aria-pressed", String(x.mode === "max"));
+    $("#sxMaxAdd").hidden = x.mode !== "max";
+    mark("#sxMaxAdd", x.maxAdd);
     $("#sxBlurAmt").value = x.blurAmt;
     $("#sxAtomPatch").checked = x.mode === "pro" && x.atomPatch !== false;
     $("#sxAtomPatch").disabled = x.mode !== "pro";
     $("#sxAtomCard").classList.toggle("is-off", x.mode !== "pro");
     $("#sxBlurOut").textContent = x.blurAmt > 0 ? `${x.blurAmt}%` : "إيقاف";
-    const copy = !sxEngine(x.mode);
+    const copy = !sxEngine(x.mode); // fast / lite / max keep the source size and frame rate, so the look controls go quiet
     ["#sxResCard", "#sxLayoutCard", "#sxFpsCard", "#sxDenoiseCard", "#sxBlurCard"].forEach((id) => $(id).classList.toggle("is-off", copy));
     $("#sxMode").title = {
       pro: "وصفة المحترفين: 60 FPS CFR حقيقية، موشن بلور، تنظيف قبل التحجيم، 1440×2560 ثم 1080×1920، CAS 0.45، NVENC CBR 45 Mbps، BT.709، وتعديل ذرّات MP4 اختياري في النهاية.",
       studio: "استوديو: ترميز كامل بالدقة والتخطيط والفريمات المختارة بدون تعديل ألوان أو حدة.",
       fast: "سريع: ينسخ ما يصلح للنسخ ويعيد ترميز الباقي فقط. الدقة والفريمات مثل المصدر.",
+      max: "MAX QUALITY: ترميز حقيقي بدقة المصدر (حتى 1080p) وتوقيت إطاراته الأصلي، NVENC عند توفره، بدون فريمات مضافة. الإضافات اختيارية: بدون إضافات أو تجهيز TikTok.",
       lite: "سَطر لايت: تعديل ذرّات وتوقيت MP4 فقط (faststart، تنظيف بيانات الجهاز، وسم BT.709، مقياس وقت دقيق مع إعادة حساب التوقيتات). بدون أي ترميز، والفريمات وتزامن الصوت كما هي.",
     }[x.mode];
     const v = f?.info?.video;
@@ -1069,6 +1076,19 @@
     $("#sxLite").addEventListener("click", () => {
       if (S.sx.mode === "lite") Object.assign(S.sx, SX_RECIPE, { mode: "pro" });
       else S.sx.mode = "lite";
+      sxSave();
+      renderSx();
+    });
+    $("#sxMax").addEventListener("click", () => {
+      if (S.sx.mode === "max") Object.assign(S.sx, SX_RECIPE, { mode: "pro" });
+      else S.sx.mode = "max";
+      sxSave();
+      renderSx();
+    });
+    $("#sxMaxAdd").addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      S.sx.maxAdd = b.dataset.v;
       sxSave();
       renderSx();
     });

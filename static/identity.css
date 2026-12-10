@@ -336,3 +336,7 @@ html, body { background: var(--sx-bg) !important; color: var(--sx-text); }
 .sx-lite-t { font-size: 13.5px; font-weight: 600; }
 .sx-lite-s { font-size: 11px; color: var(--sx-muted); }
 .sx-lite.on .sx-lite-s { color: rgba(18, 23, 19, .72); }
+
+/* MAX QUALITY add-ons: explicit, flat, shown only while MAX QUALITY is chosen */
+.sx-max-add { margin-top: 8px; }
+.sx-max-add[hidden] { display: none; }

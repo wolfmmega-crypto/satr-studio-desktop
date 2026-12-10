@@ -162,6 +162,8 @@ class JobManager:
             return self._run_image(job, s)
         if s.satr_lite:
             return self._run_satr_lite(job, s)
+        if s.max_quality:
+            return self._run_max_quality(job, s)
         if s.satr_workflow is not None:
             return self._run_satr_workflow(job, s)
         if s.fps_engine is not None:
@@ -205,6 +207,53 @@ class JobManager:
             self._encode(job, s, final, tmp, frames)
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+    def _run_max_quality(self, job: dict, s: Settings) -> None:
+        """MAX QUALITY: the "studio" workflow (native frames and timing, NVENC when present, read-back checked) at the source
+        size, never above 1080p. add-on "tiktok" then finishes the container (faststart, metadata, BT.709 tag)."""
+        from . import satr_lite
+        from .fps_engine import workflows as wf
+
+        job.update(status="running", started=time.time(), stage="MAX QUALITY", progress=0.0)
+        self._emit(job)
+        v = (job.get("src_info") or {}).get("video") or {}
+        w, h = int(v.get("width") or 0), int(v.get("height") or 0)
+        size = "source"
+        if w and h and (min(w, h) > 1080 or max(w, h) > 1920):  # fit inside 1080p, keep the orientation
+            size = "1080x1920" if h >= w else "1920x1080"
+        final = self._unique_output(job, tag="max")
+        raw = final.with_name(final.stem + ".enc.mp4") if s.max_quality == "tiktok" else final
+        try:
+            r = wf.run_workflow("studio", job["src_path"], raw, codec="h264", encoder="auto", size=size, target_fps=0, quality="max")
+            if s.max_quality == "tiktok":
+                job.update(stage="MAX QUALITY · تجهيز TikTok", progress=90.0)
+                self._emit(job)
+                rep = satr_lite.process(str(raw), final, None, timing=False)
+                raw.unlink(missing_ok=True)
+                job["satr_lite"] = rep
+        except Exception as e:  # noqa: BLE001 - shown to the user
+            final.unlink(missing_ok=True)
+            raw.unlink(missing_ok=True)
+            job.update(status="error", error=f"MAX QUALITY: {e}", finished=time.time(), stage="")
+            self._emit(job)
+            return
+        if job["status"] == "canceled":
+            final.unlink(missing_ok=True)
+            return
+        notes = ["MAX QUALITY: ترميز حقيقي بتسريع NVENC عند توفره، بدقة المصدر (حتى 1080p) وبتوقيت إطاراته الأصلي بدون فريمات مضافة"]
+        if size != "source":
+            notes.append(f"الدقة صُغّرت لتناسب 1080p ({size})")
+        if s.max_quality == "tiktok":
+            notes.append("تجهيز TikTok: faststart، تنظيف بيانات الجهاز، وسم BT.709")
+        else:
+            notes.append("بدون إضافات: إخراج مباشر نظيف")
+        job["notes"] = list(dict.fromkeys(job["notes"] + notes + list(r.get("notes") or [])))
+        job["workflow"] = {k: r.get(k) for k in ("workflow", "reencoded", "fallback", "upload_steps", "artifacts")}
+        job.update(status="done", progress=100.0, eta=0, finished=time.time(), stage="", verify=r["verify"],
+                   output=final.name, output_path=str(final), output_size=final.stat().st_size)
+        job["elapsed"] = round(job["finished"] - job["started"], 1)
+        job["out_info"] = probe(final)
+        self._emit(job)
 
     def _run_satr_lite(self, job: dict, s: Settings) -> None:
         """سَطر لايت: rewrite the MP4 container only (faststart, metadata clean-up, BT.709 tag). No FFmpeg encode."""
