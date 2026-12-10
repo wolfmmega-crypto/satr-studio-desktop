@@ -249,6 +249,26 @@ AAC_192 = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
 MUX = ["-movflags", "+faststart", "-video_track_timescale", "60000"]
 
 
+# Final optional step: MP4 atom patch (mvhd + video mdhd timescale, app/fps_engine/container_patch.py).
+# On by default in the pro_tiktok_1080p60 recipe only; every other mode keeps it off, whatever the flag says.
+TIKTOK_BYPASS_PATCH_DEFAULTS = {"pro_tiktok_1080p60": True}
+
+
+def tiktok_bypass_patch_enabled(s: Settings) -> bool:
+    default = TIKTOK_BYPASS_PATCH_DEFAULTS.get(s.recipe or "")
+    if default is None:
+        return False
+    return default if s.tiktok_bypass_patch is None else bool(s.tiktok_bypass_patch)
+
+
+def finalize_output(path, s: Settings, target_fps: float) -> dict | None:
+    """Run the optional final steps on a finished export. Returns the atom-patch report, or None when off."""
+    if not tiktok_bypass_patch_enabled(s) or not target_fps:
+        return None
+    from .fps_engine.container_patch import patch_file
+    return patch_file(path, target_fps=float(target_fps))
+
+
 def tiktok_settings(s: Settings) -> Settings:
     """The settings an export really uses: TikTok mode pins the delivery spec, the look stays the user's."""
     return s.model_copy(update=TIKTOK_SPEC) if s.tiktok_mode in ("size", "slowmo60") else s

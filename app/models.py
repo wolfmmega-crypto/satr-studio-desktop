@@ -97,6 +97,10 @@ class Settings(BaseModel):
     quick_boost: bool = False
     # post-encode container bypass: patch btrt / timescales so TikTok skips re-encoding
     tiktok_bypass: bool = False
+    # named FPS-engine recipe the export came from (e.g. "pro_tiktok_1080p60"); drives recipe-only final steps
+    recipe: Optional[str] = Field(None, max_length=64)
+    # final MP4 atom patch (app/fps_engine/container_patch.py): None = recipe default (on for pro_tiktok_1080p60 only)
+    tiktok_bypass_patch: Optional[bool] = None
     # SATR FPS Engine: frame-accurate 60 / 120 fps export with read-back validation (None = normal pipeline)
     fps_engine: Optional[FpsEngineOptions] = None
     satr_workflow: Optional[SatrWorkflowOptions] = None

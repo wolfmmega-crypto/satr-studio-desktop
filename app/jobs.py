@@ -307,6 +307,18 @@ class JobManager:
             t = v.pop("timing")
             v["timing"] = {k: t.get(k) for k in ("kind", "frame_count", "measured_fps", "duration")} | \
                 {"stdev_ms": t["intervals"].get("stdev_ms"), "consistency_pct": t["intervals"].get("consistency_pct")}
+            from .builder import finalize_output, tiktok_bypass_patch_enabled
+            if tiktok_bypass_patch_enabled(s):
+                job["stage"] = "تجاوز ضغط تيك توك (MP4 Atom Patch)"
+                self._emit(job)
+                try:
+                    r = finalize_output(final, s, p["out_fps"])
+                    ts = r["mdhd"][0]["timescale"]
+                    job["notes"].append(f"MP4 Atom Patch: mvhd {r['mvhd']['timescale'][0]}→{r['mvhd']['timescale'][1]}, "
+                                        f"mdhd فيديو {ts[0]}→{ts[1]}")
+                    v["atom_patch"] = r
+                except Exception as e:  # noqa: BLE001 - the encode itself is fine; keep it unpatched
+                    job["notes"].append(f"تعذّر تعديل ذرّات MP4: {e}")
             job.update(status="done", progress=100.0, eta=0, finished=time.time(), stage="", verify=v,
                        output=final.name, output_path=str(final), output_size=final.stat().st_size)
             job["elapsed"] = round(job["finished"] - job["started"], 1)

@@ -866,8 +866,8 @@
   // NVENC CBR 45M, BT.709), Studio = the FPS engine with the chosen settings and no look,
   // Fast = the verified stream-copy workflow (turbo_safe). res: "enh" = 2K supersampling, "std" = direct 1080p.
   const SX_KEY = "satr.sx3";
-  const SX_DEFAULT = { res: "enh", fit: "blur", fps: 60, blurAmt: 30, denoise: "light", mode: "pro", cur: null, view: "src" };
-  const SX_RECIPE = { res: "enh", fps: 60, blurAmt: 30, denoise: "light" };
+  const SX_DEFAULT = { res: "enh", fit: "blur", fps: 60, blurAmt: 30, denoise: "light", mode: "pro", atomPatch: true, cur: null, view: "src" };
+  const SX_RECIPE = { res: "enh", fps: 60, blurAmt: 30, denoise: "light", atomPatch: true };
   const sxEngine = (m) => m === "pro" || m === "studio";
   S.sx = (() => { try { const x = { ...SX_DEFAULT, ...JSON.parse(localStorage.getItem(SX_KEY) || "{}"), cur: null, view: "src" }; if (!["pro", "studio", "fast"].includes(x.mode)) x.mode = "pro"; if (!["enh", "std"].includes(x.res)) x.res = "enh"; x.blurAmt = Math.min(60, x.blurAmt); return x; } catch { return { ...SX_DEFAULT }; } })();
   S.caps = null;
@@ -883,7 +883,7 @@
   function sxSettings() {
     // the main screen runs only the frame engine or a workflow: none of the old container/header patches ride along
     const x = S.sx, s = { ...S.settings, preset: "satr_studio", fps_engine: null, satr_workflow: null, auto_post: false,
-      tiktok_bypass: false, container_boost: "off", quick_boost: false };
+      tiktok_bypass: false, container_boost: "off", quick_boost: false, recipe: null, tiktok_bypass_patch: false };
     if (sxEngine(x.mode)) {
       const engine = x.fps === 0 ? "native" : S.caps?.rife ? "ai" : "motion";
       const pro = x.mode === "pro";
@@ -897,6 +897,9 @@
         // eq contrast 1.04 / saturation 1.0, then CAS 0.45 after the final 1080x1920 scale. No bypass, no timescale tricks.
         Object.assign(s.fps_engine, { encoder: "gpu", rc: "cbr", bitrate_mbps: 45, maxrate_mbps: 50, bufsize_mbps: 50,
           gop: 60, bframes: 2, sharpen: 0.45, contrast: 1.04, saturation: 1.0 });
+        // optional last step (app/fps_engine/container_patch.py): mvhd + video mdhd timescale rewrite, no re-encode
+        s.recipe = "pro_tiktok_1080p60";
+        s.tiktok_bypass_patch = x.atomPatch !== false;
       }
     } else {
       s.satr_workflow = { name: "turbo_safe", encoder: "auto" };
@@ -933,11 +936,14 @@
     const mark = (id, v) => $$("button", $(id)).forEach((b) => b.classList.toggle("on", b.dataset.v === String(v)));
     mark("#sxRes", x.res); mark("#sxLayout", x.fit); mark("#sxFps", x.fps); mark("#sxDenoise", x.denoise); mark("#sxMode", x.mode);
     $("#sxBlurAmt").value = x.blurAmt;
+    $("#sxAtomPatch").checked = x.mode === "pro" && x.atomPatch !== false;
+    $("#sxAtomPatch").disabled = x.mode !== "pro";
+    $("#sxAtomCard").classList.toggle("is-off", x.mode !== "pro");
     $("#sxBlurOut").textContent = x.blurAmt > 0 ? `${x.blurAmt}%` : "إيقاف";
     const copy = !sxEngine(x.mode);
     ["#sxResCard", "#sxLayoutCard", "#sxFpsCard", "#sxDenoiseCard", "#sxBlurCard"].forEach((id) => $(id).classList.toggle("is-off", copy));
     $("#sxMode").title = {
-      pro: "وصفة المحترفين: 60 FPS CFR حقيقية، موشن بلور، تنظيف قبل التحجيم، 1440×2560 ثم 1080×1920، CAS 0.45، NVENC CBR 45 Mbps، BT.709.",
+      pro: "وصفة المحترفين: 60 FPS CFR حقيقية، موشن بلور، تنظيف قبل التحجيم، 1440×2560 ثم 1080×1920، CAS 0.45، NVENC CBR 45 Mbps، BT.709، وتعديل ذرّات MP4 اختياري في النهاية.",
       studio: "استوديو: ترميز كامل بالدقة والتخطيط والفريمات المختارة بدون تعديل ألوان أو حدة.",
       fast: "سريع: ينسخ ما يصلح للنسخ ويعيد ترميز الباقي فقط. الدقة والفريمات مثل المصدر.",
     }[x.mode];
@@ -1054,6 +1060,7 @@
       sxSave();
       renderSx();
     });
+    $("#sxAtomPatch").addEventListener("change", (e) => { S.sx.atomPatch = e.target.checked; sxSave(); });
     $("#sxBlurAmt").addEventListener("input", (e) => { S.sx.blurAmt = Number(e.target.value); $("#sxBlurOut").textContent = S.sx.blurAmt > 0 ? `${S.sx.blurAmt}%` : "إيقاف"; sxSave(); });
     $("#sxFiles").addEventListener("click", async (e) => {
       const rm = e.target.closest("[data-sxremove]");
