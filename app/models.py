@@ -104,6 +104,7 @@ class Settings(BaseModel):
     # SATR FPS Engine: frame-accurate 60 / 120 fps export with read-back validation (None = normal pipeline)
     fps_engine: Optional[FpsEngineOptions] = None
     satr_workflow: Optional[SatrWorkflowOptions] = None
+    satr_lite: bool = False  # سَطر لايت: MP4 container finishing only (app/satr_lite.py), never re-encodes
     # publishing
     auto_post: bool = False
     post_mode: Literal["review", "publish"] = "review"

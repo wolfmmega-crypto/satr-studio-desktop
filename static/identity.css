@@ -324,3 +324,15 @@ html, body { background: var(--sx-bg) !important; color: var(--sx-text); }
 
 /* atom-patch toggle hint */
 .sx-hint { margin: 6px 0 0; padding-inline-start: 46px; color: var(--sx-muted); font-size: 11px; line-height: 1.6; }
+
+/* سَطر لايت: a separate option under the export modes, flat, gold only when chosen */
+.sx-lite {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px;
+  padding: 8px 12px; border-radius: 9px; cursor: pointer; text-align: start;
+  background: var(--sx-bg); border: 1px solid var(--sx-line); color: var(--sx-text);
+}
+.sx-lite:hover { border-color: rgba(212, 175, 55, .45); }
+.sx-lite.on { background: var(--sx-gold); border-color: var(--sx-gold); color: var(--sx-on-gold); }
+.sx-lite-t { font-size: 13.5px; font-weight: 600; }
+.sx-lite-s { font-size: 11px; color: var(--sx-muted); }
+.sx-lite.on .sx-lite-s { color: rgba(18, 23, 19, .72); }

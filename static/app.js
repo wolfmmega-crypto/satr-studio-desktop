@@ -869,7 +869,7 @@
   const SX_DEFAULT = { res: "enh", fit: "blur", fps: 60, blurAmt: 30, denoise: "light", mode: "pro", atomPatch: true, cur: null, view: "src" };
   const SX_RECIPE = { res: "enh", fps: 60, blurAmt: 30, denoise: "light", atomPatch: true };
   const sxEngine = (m) => m === "pro" || m === "studio";
-  S.sx = (() => { try { const x = { ...SX_DEFAULT, ...JSON.parse(localStorage.getItem(SX_KEY) || "{}"), cur: null, view: "src" }; if (!["pro", "studio", "fast"].includes(x.mode)) x.mode = "pro"; if (!["enh", "std"].includes(x.res)) x.res = "enh"; x.blurAmt = Math.min(60, x.blurAmt); return x; } catch { return { ...SX_DEFAULT }; } })();
+  S.sx = (() => { try { const x = { ...SX_DEFAULT, ...JSON.parse(localStorage.getItem(SX_KEY) || "{}"), cur: null, view: "src" }; if (!["pro", "studio", "fast", "lite"].includes(x.mode)) x.mode = "pro"; if (!["enh", "std"].includes(x.res)) x.res = "enh"; x.blurAmt = Math.min(60, x.blurAmt); return x; } catch { return { ...SX_DEFAULT }; } })();
   S.caps = null;
   const sxSave = () => { try { const { cur, view, ...keep } = S.sx; localStorage.setItem(SX_KEY, JSON.stringify(keep)); } catch { /* private mode */ } };
   const sxVideoFiles = () => S.files.filter((f) => !f.info?.image);
@@ -901,6 +901,8 @@
         s.recipe = "pro_tiktok_1080p60";
         s.tiktok_bypass_patch = x.atomPatch !== false;
       }
+    } else if (x.mode === "lite") {
+      s.satr_lite = true; // container only: no frame engine, no workflow, no other patch
     } else {
       s.satr_workflow = { name: "turbo_safe", encoder: "auto" };
     }
@@ -935,6 +937,8 @@
     if (f) x.cur = f.id;
     const mark = (id, v) => $$("button", $(id)).forEach((b) => b.classList.toggle("on", b.dataset.v === String(v)));
     mark("#sxRes", x.res); mark("#sxLayout", x.fit); mark("#sxFps", x.fps); mark("#sxDenoise", x.denoise); mark("#sxMode", x.mode);
+    $("#sxLite").classList.toggle("on", x.mode === "lite");
+    $("#sxLite").setAttribute("aria-pressed", String(x.mode === "lite"));
     $("#sxBlurAmt").value = x.blurAmt;
     $("#sxAtomPatch").checked = x.mode === "pro" && x.atomPatch !== false;
     $("#sxAtomPatch").disabled = x.mode !== "pro";
@@ -946,6 +950,7 @@
       pro: "وصفة المحترفين: 60 FPS CFR حقيقية، موشن بلور، تنظيف قبل التحجيم، 1440×2560 ثم 1080×1920، CAS 0.45، NVENC CBR 45 Mbps، BT.709، وتعديل ذرّات MP4 اختياري في النهاية.",
       studio: "استوديو: ترميز كامل بالدقة والتخطيط والفريمات المختارة بدون تعديل ألوان أو حدة.",
       fast: "سريع: ينسخ ما يصلح للنسخ ويعيد ترميز الباقي فقط. الدقة والفريمات مثل المصدر.",
+      lite: "سَطر لايت: تعديل ذرّات وترويسات MP4 فقط (faststart، تنظيف بيانات الجهاز، وسم BT.709). بدون أي ترميز.",
     }[x.mode];
     const v = f?.info?.video;
     const srcFps = v?.fps ? Math.round(v.fps * 100) / 100 : null;
@@ -978,7 +983,7 @@
       ["الدقة", copy ? "مثل المصدر" : `\u2066${ow}×${oh}\u2069${x.res === "enh" ? " · 2K Supersampling" : ""}`],
       ["الفريمات المستهدفة", copy ? `${srcFps} fps (مثل المصدر)` : x.fps ? `${x.fps} fps` : `${srcFps} fps (الأصلي)`],
       ...(copy ? [] : [["طريقة الفريمات", fpsHow], ["مضاد التشويش", { off: "إيقاف", light: x.mode === "pro" ? "خفيف · deband + hqdn3d" : "خفيف · hqdn3d", deep: "عميق · nlmeans" }[x.denoise] || "إيقاف"]]),
-      ["الترميز", copy ? "نسخ، أو ترميز عند الحاجة" : `${enc.gpu ? "NVENC" : "CPU"} H.264${x.mode === "pro" ? " · CBR 45 Mbps · BT.709" : ""}`],
+      ["الترميز", x.mode === "lite" ? "بدون ترميز · تعديل الحاوية فقط" : copy ? "نسخ، أو ترميز عند الحاجة" : `${enc.gpu ? "NVENC" : "CPU"} H.264${x.mode === "pro" ? " · CBR 45 Mbps · BT.709" : ""}`],
     ];
     if (outV) rows.push(["الناتج المقاس", `${outV.width}×${outV.height} | ${srcFpsText(outV.fps)}${j.verify ? (j.verify.ok ? " | الفحص مطابق" : " | الفحص غير مطابق") : ""}`]);
     if (j?.elapsed) rows.push(["مدة المعالجة", `${j.elapsed} ث`]);
@@ -1057,6 +1062,13 @@
       if (!b || b.disabled) return;
       if (b.dataset.v === "pro" && S.sx.mode !== "pro") Object.assign(S.sx, SX_RECIPE);
       S.sx.mode = b.dataset.v;
+      sxSave();
+      renderSx();
+    });
+    // سَطر لايت: its own button, outside the encode modes; a second press returns to the pro recipe
+    $("#sxLite").addEventListener("click", () => {
+      if (S.sx.mode === "lite") Object.assign(S.sx, SX_RECIPE, { mode: "pro" });
+      else S.sx.mode = "lite";
       sxSave();
       renderSx();
     });

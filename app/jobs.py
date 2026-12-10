@@ -160,6 +160,8 @@ class JobManager:
         s: Settings = job["settings"]
         if job["src_info"].get("image"):
             return self._run_image(job, s)
+        if s.satr_lite:
+            return self._run_satr_lite(job, s)
         if s.satr_workflow is not None:
             return self._run_satr_workflow(job, s)
         if s.fps_engine is not None:
@@ -203,6 +205,46 @@ class JobManager:
             self._encode(job, s, final, tmp, frames)
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+    def _run_satr_lite(self, job: dict, s: Settings) -> None:
+        """سَطر لايت: rewrite the MP4 container only (faststart, metadata clean-up, BT.709 tag). No FFmpeg encode."""
+        from . import satr_lite
+
+        job.update(status="running", started=time.time(), stage="سَطر لايت", progress=0.0)
+        self._emit(job)
+        final = self._unique_output(job, tag="lite")
+        last = [0.0]
+
+        def prog(pct: float, label: str) -> None:
+            job.update(progress=round(pct, 1), stage=f"سَطر لايت · {label}")
+            if pct - last[0] >= 5 or pct >= 100:
+                last[0] = pct
+                self._emit(job)
+
+        try:
+            rep = satr_lite.process(job["src_path"], final, prog)
+        except Exception as e:  # noqa: BLE001 - shown to the user
+            final.unlink(missing_ok=True)
+            job.update(status="error", error=f"سَطر لايت: {e}", finished=time.time(), stage="")
+            self._emit(job)
+            return
+        if job["status"] == "canceled":
+            final.unlink(missing_ok=True)
+            return
+        notes = ["سَطر لايت: تعديل حاوية MP4 فقط، الصورة والصوت والفريمات بدون تغيير"]
+        if rep["faststart"]:
+            notes.append("faststart: الترويسة صارت أول الملف")
+        if rep["removed"]:
+            notes.append(f"حُذفت ذرّات البيانات: {', '.join(sorted(set(rep['removed'])))}")
+        if rep["colr"]:
+            notes.append("أُضيف وسم ألوان BT.709")
+        job["notes"] = list(dict.fromkeys(job["notes"] + notes))
+        job["satr_lite"] = rep
+        job.update(status="done", progress=100.0, eta=0, finished=time.time(), stage="",
+                   output=final.name, output_path=str(final), output_size=final.stat().st_size)
+        job["elapsed"] = round(job["finished"] - job["started"], 2)
+        job["out_info"] = probe(final)
+        self._emit(job)
 
     def _run_satr_workflow(self, job: dict, s: Settings) -> None:
         """Turbo / Turbo Safe / Studio / Native Preservation / Gaming Motion / TikTok Preparation, with read-back checks."""
