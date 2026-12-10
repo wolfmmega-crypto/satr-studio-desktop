@@ -5,7 +5,7 @@
   --sx-bg: #121713;
   --sx-card: #1A211B;
   --sx-card-2: #202820;
-  --sx-line: rgba(229, 213, 181, 0.14);
+  --sx-line: rgba(229, 213, 181, 0.12);
   --sx-line-2: rgba(229, 213, 181, 0.24);
   --sx-text: #EFE7D6;
   --sx-muted: #A6A192;
@@ -289,3 +289,35 @@ html, body { background: var(--sx-bg) !important; color: var(--sx-text); }
 .sx-gear .ico { width: 17px; height: 17px; }
 .sx-tab-tag { font-size: 11px; color: var(--sx-muted); margin-inline-start: 2px; }
 .sx-tab.on .sx-tab-tag { color: inherit; opacity: .75; }
+
+/* ------------------------------------------------------------------ v2 main screen: quiet 3 columns */
+.sx-grid { grid-template-columns: minmax(250px, 290px) minmax(0, 1fr) minmax(260px, 310px); }
+.sx-panel .sx-k { display: flex; align-items: center; justify-content: space-between; }
+.sx-panel .sx-k output { color: var(--sx-gold); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sx-seg-col { grid-template-columns: 1fr; }
+.sx-slider { width: 100%; accent-color: var(--sx-gold); display: block; margin: 2px 0 0; }
+
+.sx-center { display: flex; flex-direction: column; gap: 10px; }
+.sx-stage { padding: 16px; min-height: 0; flex: 1; }
+.sx-phone { width: min(100%, 360px, calc((100vh - 250px) * 9 / 16)); border: 1px solid var(--sx-line); }
+/* progress: a thin gold line along the bottom edge of the 9:16 frame */
+.sx-phone .sx-progress {
+  position: absolute; inset-inline: 0; bottom: 0; z-index: 3; height: 3px; border: 0; border-radius: 0;
+  background: rgba(229, 213, 181, 0.12);
+}
+.sx-phone .sx-progress i { background: var(--sx-gold); }
+.sx-player { display: flex; align-items: center; gap: 10px; margin-top: 0; }
+.sx-player #sxSeek { flex: 1; min-width: 0; }
+.sx-player .sx-play { width: 34px; height: 34px; flex: none; }
+.sx-status { margin: 0; min-height: 18px; color: var(--sx-muted); font-size: 12px; text-align: center; }
+
+.sx-col .st-dropzone.sx-drop { min-height: 132px; gap: 4px; }
+.sx-drop-t { color: var(--sx-text); font-size: 14px; font-weight: 500; }
+.sx-drop-s { color: var(--sx-muted); font-size: 11.5px; }
+.st-drop-actions.hidden { display: none !important; }
+.sx-k-tag { color: var(--sx-muted); font-size: 11px; font-weight: 400; margin-inline-start: 4px; }
+.sx-cta { min-height: 52px; font-size: 15px; }
+.sx-cta:not(:disabled):hover { filter: brightness(1.06); }
+.sx-actions .sx-link { align-self: center; color: var(--sx-muted); text-decoration: none; padding: 4px 8px; }
+.sx-actions .sx-link:hover { color: var(--sx-text); text-decoration: underline; }
+.sx-hw-badge { font-size: 12.5px; }

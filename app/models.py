@@ -16,7 +16,17 @@ class FpsEngineOptions(BaseModel):
     quality: Literal["max", "balanced"] = "max"
     motion_blur: bool = False
     blur_strength: float = Field(1.0, ge=0.05, le=1.0)
-    denoise: Literal["off", "light", "deep"] = "off"  # gaming denoise; never a temporal averager
+    denoise: Literal["off", "light", "deep", "pro"] = "off"  # gaming denoise; never a temporal averager
+    bitrate_mbps: Optional[float] = Field(None, gt=0.5, le=200)  # average bitrate instead of a quality target
+    sharpen: float = Field(0.0, ge=0.0, le=1.0)       # CAS strength on the final frames
+    contrast: float = Field(1.0, ge=0.5, le=1.5)
+    saturation: float = Field(1.0, ge=0.5, le=1.5)
+    supersample: bool = False                         # 1440x2560 canvas, lanczos down to 1080x1920
+    rc: Literal["vbr", "cbr"] = "vbr"
+    maxrate_mbps: Optional[float] = Field(None, gt=0.5, le=200)
+    bufsize_mbps: Optional[float] = Field(None, gt=0.5, le=400)
+    gop: Optional[int] = Field(None, ge=1, le=600)
+    bframes: Optional[int] = Field(None, ge=0, le=4)
 
 
 class SatrWorkflowOptions(BaseModel):
@@ -32,7 +42,7 @@ class SatrWorkflowOptions(BaseModel):
 
 
 class Settings(BaseModel):
-    preset: str = "ultra_crisp"
+    preset: str = "pro_tiktok_1080p60"
     # geometry
     width: int = Field(1080, ge=240, le=4096)
     height: int = Field(1920, ge=240, le=4096)

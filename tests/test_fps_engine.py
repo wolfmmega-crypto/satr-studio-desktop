@@ -172,3 +172,26 @@ def test_120_to_30_keeps_the_frames_at_the_right_instants(tmp_path):
     assert validate(out, 60)["ok"]
     m = metrics.compare(exact, src, 30, 640, 360, vmaf=False)  # metrics sample the 120 fps reference the same way
     assert m["psnr"] > 40, m
+
+
+def test_pro_recipe_is_real_60fps_in_order(clips, tmp_path, monkeypatch):
+    """وصفة المحترفين: real CFR 60, tmix 0.30, deband + hqdn3d before scaling, 1440x2560 -> lanczos 1080x1920,
+    eq 1.04 / 1.0 then CAS 0.45 last, NVENC/x264 CBR 45M max 50M buf 50M g 60 bf 2, BT.709, no bypass."""
+    from app.fps_engine import pipeline
+    from app.models import FpsEngineOptions
+    from app.presets import PRESETS
+    monkeypatch.setattr(pipeline, "rife_available", lambda: False)
+    o = pipeline.recipe_options("pro_tiktok_1080p60")
+    FpsEngineOptions(**{k: v for k, v in pipeline.asdict(o).items() if k != "audio_kbps"})
+    p = plan(clips["c30"], o)
+    vf = p["vf"]
+    order = ["deband=", "hqdn3d=1.5:1.2:2.5:2.0", "minterpolate", "tmix=frames=2:weights=1 0.3", "scale=1440:2560",
+             "scale=1080:1920:flags=lanczos", "eq=contrast=1.04", "cas=strength=0.45"]
+    idx = [vf.find(k) for k in order]
+    assert all(i >= 0 for i in idx) and idx == sorted(idx), (order, idx)
+    cmd = " ".join(encode_command(clips["c30"], "o.mp4", p))
+    assert "-b:v 45M -maxrate 50M -bufsize 50M" in cmd and "-g 60" in cmd and "-bf 2" in cmd
+    assert "-colorspace bt709" in cmd and "-color_range tv" in cmd
+    for bad in ("-itsscale", "h264_metadata", "setts", "-bsf", "btrt"):
+        assert bad not in cmd, bad
+    assert PRESETS[0]["id"] == "pro_tiktok_1080p60" and not PRESETS[0]["settings"]["tiktok_bypass"]

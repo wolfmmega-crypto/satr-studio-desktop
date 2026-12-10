@@ -2,6 +2,23 @@
 
 PRESETS = [
     {
+        "id": "pro_tiktok_1080p60",
+        "name": "وصفة المحترفين 1080p60",
+        "badge": "الافتراضي",
+        "tagline": "60 FPS CFR حقيقية · موشن بلور 30% · deband + hqdn3d · 2K Supersampling → 1080×1920 · CAS 0.45 · NVENC CBR 45 Mbps · BT.709",
+        "description": "فريمات حقيقية ثابتة 60 (RIFE أو minterpolate)، موشن بلور ناعم 30%، تنظيف خفيف قبل التحجيم، رفع داخلي إلى 1440×2560 ثم تصغير lanczos إلى 1080×1920، حدة CAS 0.45، ألوان BT.709 (تباين 1.04)، وترميز H.264 NVENC CBR 45 Mbps. بدون أي Bypass أو تعديل timescale.",
+        "settings": {
+            "width": 1080, "height": 1920, "fit_mode": "blur", "blur_strength": 20,
+            "fps": 60, "interpolation": "mci", "motion_blur": "on",
+            "codec": "h264", "encoder": "gpu", "rate_control": "cbr",
+            "bitrate_mbps": 45, "maxrate_mbps": 50, "cq": 18, "quality_preset": "max",
+            "sharpen": 0.0, "smart_sharpen": True, "denoise": "light", "deband": True,
+            "color_preset": "none", "saturation": 1.0, "contrast": 1.04, "brightness": 0.0, "vibrance": 0.0,
+            "hdr_tonemap": True, "audio_bitrate": 320, "audio_normalize": False, "strip_metadata": True,
+            "tiktok_bypass": False,
+        },
+    },
+    {
         "id": "satr_ultra_bypass",
         "name": "سَطر ألترا — ضد ضغط تيك توك (1080p60 CBR 16M + Bypass)",
         "badge": "ضد الضغط",

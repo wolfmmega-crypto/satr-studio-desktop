@@ -143,12 +143,11 @@
       </div>
       <nav class="sx-tabs" role="tablist" aria-label="أقسام البرنامج">
         <button role="tab" class="sx-tab on" data-sxtab="process" aria-selected="true">معالجة الفيديو</button>
-        <button role="tab" class="sx-tab" data-sxtab="check" aria-selected="false">فحص الجودة <bdi dir="ltr" class="sx-tab-tag">ffprobe</bdi></button>
-        <button role="tab" class="sx-tab" data-sxtab="export" aria-selected="false">إعدادات التصدير</button>
+        <button role="tab" class="sx-tab" data-sxtab="check" aria-selected="false">فحص الجودة</button>
+        <button role="tab" class="sx-tab" data-sxtab="export" aria-selected="false">الإعدادات</button>
       </nav>
       <div class="sx-hw">
         <span id="hwBadge" class="sx-hw-badge" dir="rtl"><i class="sx-dot"></i><span>فحص الجهاز…</span></span>
-        <button class="sx-gear" data-open="settings" title="الإعدادات" aria-label="الإعدادات"><svg class="ico"><use href="#i-gear"/></svg></button>
       </div>
       <div id="stBanner" class="st-banner hidden" role="status"></div>
     </header>
@@ -172,64 +171,56 @@
     <!-- ===== TAB: معالجة الفيديو (3 columns, RTL: settings | preview | files) ===== -->
     <section class="sx-page sx-grid" id="sxProcess" data-sxpage="process">
 
-      <!-- right column: quality and frames -->
-      <aside class="sx-col" aria-label="إعدادات الجودة والفريمات">
-        <h2 class="sx-h">إعدادات الجودة والفريمات</h2>
+      <!-- right column: one connected settings panel -->
+      <aside class="sx-col" aria-label="إعدادات المعالجة">
         <div class="sx-panel">
           <section class="sx-sec" id="sxResCard">
             <h3 class="sx-k">الدقة</h3>
             <div class="sx-seg" id="sxRes">
-              <button data-v="1080x1920"><bdi dir="ltr">1080p</bdi> عمودي</button>
-              <button data-v="2160x3840"><bdi dir="ltr">4K</bdi> عمودي</button>
+              <button data-v="enh"><bdi dir="ltr">1080p</bdi> محسن</button>
+              <button data-v="std"><bdi dir="ltr">1080p</bdi> قياسي</button>
             </div>
           </section>
           <section class="sx-sec" id="sxLayoutCard">
             <h3 class="sx-k">تخطيط الألعاب</h3>
             <div class="sx-seg" id="sxLayout">
-              <button data-v="blur">مربع + تمويه</button>
+              <button data-v="blur">مربع <bdi dir="ltr">1:1</bdi> + تمويه</button>
               <button data-v="crop">قص كامل</button>
             </div>
           </section>
           <section class="sx-sec" id="sxFpsCard">
-            <h3 class="sx-k">معدل الفريمات</h3>
+            <h3 class="sx-k">الفريمات</h3>
             <div class="sx-seg sx-seg3" id="sxFps">
-              <button data-v="0">الأصل</button>
               <button data-v="60"><bdi dir="ltr">60 FPS</bdi></button>
               <button data-v="120"><bdi dir="ltr">120 FPS</bdi></button>
+              <button data-v="0">الأصل</button>
             </div>
           </section>
           <section class="sx-sec" id="sxDenoiseCard">
             <h3 class="sx-k">مضاد التشويش</h3>
             <div class="sx-seg sx-seg3" id="sxDenoise">
-              <button data-v="off" title="بدون أي تنعيم: حدة التسجيل كما هي">إيقاف</button>
-              <button data-v="light" title="hqdn3d: يزيل التحبب ومربعات الضغط ويحافظ على تفاصيل السلاح ونصوص الواجهة">خفيف</button>
-              <button data-v="deep" title="nlmeans ثم حدة خفيفة: للمقاطع ذات التحبب العالي، أبطأ">عميق</button>
+              <button data-v="light">خفيف</button>
+              <button data-v="off">إيقاف</button>
+              <button data-v="deep" title="nlmeans + unsharp">عميق</button>
             </div>
           </section>
           <section class="sx-sec" id="sxBlurCard">
-            <label class="sx-switch"><input type="checkbox" id="sxBlur" /><span class="sx-sw"></span><span>تمويه الحركة</span></label>
-            <div class="sx-range"><input type="range" id="sxBlurAmt" min="10" max="100" step="5" value="60" aria-label="قوة تمويه الحركة" /><output id="sxBlurOut" dir="ltr">60%</output></div>
+            <h3 class="sx-k">موشن بلور <output id="sxBlurOut" dir="ltr">30%</output></h3>
+            <input type="range" class="sx-slider" id="sxBlurAmt" min="0" max="60" step="5" value="30" aria-label="موشن بلور" />
           </section>
           <section class="sx-sec">
-            <h3 class="sx-k">نمط المعالجة</h3>
-            <div class="sx-seg sx-seg3" id="sxMode">
-              <button data-v="turbo_safe">آمن</button>
-              <button data-v="turbo">سريع</button>
+            <h3 class="sx-k">نمط التصدير</h3>
+            <div class="sx-seg sx-seg-col" id="sxMode">
+              <button data-v="pro">وصفة المحترفين</button>
               <button data-v="studio">استوديو</button>
+              <button data-v="fast">سريع</button>
             </div>
           </section>
         </div>
       </aside>
 
-      <!-- centre column: 9:16 preview -->
-      <main class="sx-col sx-center" aria-label="معاينة الفيديو">
-        <div class="sx-center-head">
-          <h2 class="sx-h">المعاينة</h2>
-          <div class="sx-seg sx-seg-mini" id="sxView">
-            <button data-v="src" class="on">قبل</button>
-            <button data-v="out" disabled>بعد</button>
-          </div>
-        </div>
+      <!-- centre column: 9:16 before / after -->
+      <main class="sx-col sx-center" aria-label="المعاينة">
         <div class="sx-stage">
           <div class="sx-phone" id="sxPhone" data-layout="blur">
             <video id="sxBg" class="sx-bg" muted playsinline webkit-playsinline preload="metadata" aria-hidden="true"></video>
@@ -237,56 +228,43 @@
             <span class="sx-badge sx-badge-before" id="sxBadgeBefore">قبل: —</span>
             <span class="sx-badge sx-badge-after" id="sxBadgeAfter">بعد: —</span>
             <div class="sx-empty" id="sxEmpty">لا يوجد مقطع</div>
+            <div class="sx-progress hidden" id="sxProgress"><i id="sxProgressFill"></i></div>
           </div>
         </div>
         <div class="sx-player">
+          <button type="button" class="sx-ib sx-play" id="sxPlay" title="تشغيل" aria-label="تشغيل"><svg viewBox="0 0 24 24" id="sxPlayIco"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
           <input type="range" id="sxSeek" dir="ltr" min="0" max="1000" value="0" aria-label="موضع التشغيل" />
-          <div class="sx-controls">
-            <span class="sx-time" dir="ltr"><span id="sxCur">00:00:00</span> / <span id="sxDur">00:00:00</span></span>
-            <div class="sx-btns" dir="ltr">
-              <button type="button" class="sx-ib" id="sxPrevFile" title="المقطع السابق" aria-label="المقطع السابق"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5l-9 7 9 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
-              <button type="button" class="sx-ib" id="sxBack" title="رجوع 5 ثوانٍ" aria-label="رجوع 5 ثوانٍ"><svg viewBox="0 0 24 24"><path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z" fill="currentColor"/></svg></button>
-              <button type="button" class="sx-ib sx-play" id="sxPlay" title="تشغيل" aria-label="تشغيل"><svg viewBox="0 0 24 24" id="sxPlayIco"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-              <button type="button" class="sx-ib" id="sxFwd" title="تقديم 5 ثوانٍ" aria-label="تقديم 5 ثوانٍ"><svg viewBox="0 0 24 24"><path d="M4 6l7 6-7 6zM13 6l7 6-7 6z" fill="currentColor"/></svg></button>
-              <button type="button" class="sx-ib" id="sxNextFile" title="المقطع التالي" aria-label="المقطع التالي"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
-            </div>
-            <button type="button" class="sx-ib" id="sxMute" title="الصوت" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="sxMuteWave" d="M16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          <span class="sx-time" dir="ltr"><span id="sxCur">00:00:00</span> / <span id="sxDur">00:00:00</span></span>
+          <div class="sx-seg sx-seg-mini" id="sxView">
+            <button data-v="src" class="on">قبل</button>
+            <button data-v="out" disabled>بعد</button>
           </div>
         </div>
+        <p class="sx-status" id="sxProgressText" aria-live="polite"></p>
       </main>
 
-      <!-- left column: files and processing -->
-      <aside class="sx-col" aria-label="ملفات اللعبة والمعالجة">
-        <h2 class="sx-h">الملفات والتصدير</h2>
-        <!-- dropzone -->
-        <label id="dropzone" for="fileInput" class="st-dropzone">
+      <!-- left column: file, ffprobe data, export -->
+      <aside class="sx-col" aria-label="الملف والتصدير">
+        <label id="dropzone" for="fileInput" class="st-dropzone sx-drop">
           <input id="fileInput" type="file" accept="video/mp4,video/quicktime,video/x-m4v,video/*,image/*,.mkv,.mts,.m2ts,.ts,.webp,.tif,.tiff" multiple class="hidden" />
-          <span class="st-drop-icon">
-            <svg class="h-6 w-6"><use href="#i-upload"/></svg>
-          </span>
-          <span>
-            <span class="block text-[15px] font-medium text-white">اسحب مقطعك هنا أو اضغط لاختياره</span>
-            <span class="mt-0.5 block text-xs text-slate-400">فيديو <span dir="ltr">MP4, MOV, MKV</span> · صور <span dir="ltr">JPG, PNG, WEBP</span></span>
-          </span>
+          <span class="sx-drop-t">اسحب الفيديو هنا</span>
+          <span class="sx-drop-s" dir="ltr">MP4 · MOV · MKV</span>
         </label>
-        <div class="st-drop-actions">
-          <button type="button" class="btn btn-sm" id="btnFolder"><svg class="ico"><use href="#i-folder"/></svg>مجلد كامل</button>
+        <div class="st-drop-actions hidden">
+          <button type="button" class="btn btn-sm" id="btnFolder">مجلد كامل</button>
           <input id="folderInput" type="file" multiple class="hidden" />
         </div>
-
 
         <div id="sxFiles" class="sx-files"></div>
 
         <div class="sx-card" id="sxInfoCard">
-          <h3 class="sx-k">معلومات الفيديو</h3>
+          <h3 class="sx-k">بيانات الملف <bdi dir="ltr" class="sx-k-tag">ffprobe</bdi></h3>
           <dl class="sx-info" id="sxInfo"><dt>الحالة</dt><dd>لا يوجد مقطع</dd></dl>
         </div>
 
         <div class="sx-actions">
-          <div class="sx-progress hidden" id="sxProgress"><i id="sxProgressFill"></i><span id="sxProgressText"></span></div>
-          <button type="button" class="sx-cta" id="sxExport" disabled><svg class="ico"><use href="#i-download"/></svg><span id="sxExportLabel">بدء الرندر والتصدير</span></button>
-          <button type="button" class="sx-ghost" id="sxSave" disabled><svg class="ico"><use href="#i-upload"/></svg><span>تصدير وحفظ</span></button>
-          <button type="button" class="sx-link hidden" id="sxOpenCheck">عرض فحص الجودة للملف الناتج</button>
+          <button type="button" class="sx-cta" id="sxExport" disabled><span id="sxExportLabel">تصدير الفيديو الآن</span></button>
+          <button type="button" class="sx-link" id="sxOpenDir">فتح مجلد الحفظ</button>
         </div>
       </aside>
     </section>

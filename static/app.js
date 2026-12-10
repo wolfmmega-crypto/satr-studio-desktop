@@ -861,11 +861,15 @@
   }
 
   // ===================================================== SATR STUDIO main screen (3 tabs, 3 columns)
-  // Every export from this screen goes through app/fps_engine: Studio = the FPS engine with the chosen
-  // size / layout / frame rate / blur, Turbo and Safe = the verified stream-copy workflows.
-  const SX_KEY = "satr.sx";
-  const SX_DEFAULT = { size: "1080x1920", fit: "blur", fps: 60, blur: false, blurAmt: 60, denoise: "off", mode: "studio", cur: null, view: "src" };
-  S.sx = (() => { try { return { ...SX_DEFAULT, ...JSON.parse(localStorage.getItem(SX_KEY) || "{}"), cur: null, view: "src" }; } catch { return { ...SX_DEFAULT }; } })();
+  // Every export from this screen goes through app/fps_engine: Pro (default) = the pro_tiktok_1080p60 recipe
+  // (real CFR 60 -> tmix 30% -> deband + hqdn3d -> 1440x2560 supersample -> lanczos 1080x1920 -> eq 1.04 -> CAS 0.45,
+  // NVENC CBR 45M, BT.709), Studio = the FPS engine with the chosen settings and no look,
+  // Fast = the verified stream-copy workflow (turbo_safe). res: "enh" = 2K supersampling, "std" = direct 1080p.
+  const SX_KEY = "satr.sx3";
+  const SX_DEFAULT = { res: "enh", fit: "blur", fps: 60, blurAmt: 30, denoise: "light", mode: "pro", cur: null, view: "src" };
+  const SX_RECIPE = { res: "enh", fps: 60, blurAmt: 30, denoise: "light" };
+  const sxEngine = (m) => m === "pro" || m === "studio";
+  S.sx = (() => { try { const x = { ...SX_DEFAULT, ...JSON.parse(localStorage.getItem(SX_KEY) || "{}"), cur: null, view: "src" }; if (!["pro", "studio", "fast"].includes(x.mode)) x.mode = "pro"; if (!["enh", "std"].includes(x.res)) x.res = "enh"; x.blurAmt = Math.min(60, x.blurAmt); return x; } catch { return { ...SX_DEFAULT }; } })();
   S.caps = null;
   const sxSave = () => { try { const { cur, view, ...keep } = S.sx; localStorage.setItem(SX_KEY, JSON.stringify(keep)); } catch { /* private mode */ } };
   const sxVideoFiles = () => S.files.filter((f) => !f.info?.image);
@@ -880,13 +884,22 @@
     // the main screen runs only the frame engine or a workflow: none of the old container/header patches ride along
     const x = S.sx, s = { ...S.settings, preset: "satr_studio", fps_engine: null, satr_workflow: null, auto_post: false,
       tiktok_bypass: false, container_boost: "off", quick_boost: false };
-    if (x.mode === "studio") {
+    if (sxEngine(x.mode)) {
       const engine = x.fps === 0 ? "native" : S.caps?.rife ? "ai" : "motion";
-      s.fps_engine = { mode: engine, target_fps: x.fps, codec: "h264", encoder: "auto", size: x.size, fit: x.fit,
-        quality: "max", motion_blur: !!x.blur, blur_strength: Math.max(0.1, Math.min(1, x.blurAmt / 100)),
-        denoise: ["off", "light", "deep"].includes(x.denoise) ? x.denoise : "off" };
+      const pro = x.mode === "pro";
+      s.fps_engine = { mode: engine, target_fps: x.fps, codec: "h264", encoder: "auto", size: "1080x1920", fit: x.fit,
+        quality: "max", motion_blur: x.blurAmt > 0, blur_strength: Math.max(0.05, Math.min(0.6, (x.blurAmt || 30) / 100)),
+        // pro: "light" is the recipe's deband + hqdn3d=1.5:1.2:2.5:2.0, before any scaling
+        denoise: x.denoise === "light" && pro ? "pro" : ["off", "light", "deep"].includes(x.denoise) ? x.denoise : "off",
+        supersample: x.res === "enh" };
+      if (pro) {
+        // وصفة المحترفين: NVENC CBR 45M (max 50M, buffer 50M, GOP 60, 2 B-frames), libx264 fallback, BT.709 tv,
+        // eq contrast 1.04 / saturation 1.0, then CAS 0.45 after the final 1080x1920 scale. No bypass, no timescale tricks.
+        Object.assign(s.fps_engine, { encoder: "gpu", rc: "cbr", bitrate_mbps: 45, maxrate_mbps: 50, bufsize_mbps: 50,
+          gop: 60, bframes: 2, sharpen: 0.45, contrast: 1.04, saturation: 1.0 });
+      }
     } else {
-      s.satr_workflow = { name: x.mode, encoder: "auto" };
+      s.satr_workflow = { name: "turbo_safe", encoder: "auto" };
     }
     return s;
   }
@@ -918,17 +931,15 @@
     const x = S.sx, f = sxFile();
     if (f) x.cur = f.id;
     const mark = (id, v) => $$("button", $(id)).forEach((b) => b.classList.toggle("on", b.dataset.v === String(v)));
-    mark("#sxRes", x.size); mark("#sxLayout", x.fit); mark("#sxFps", x.fps); mark("#sxDenoise", x.denoise); mark("#sxMode", x.mode);
-    $("#sxBlur").checked = !!x.blur;
+    mark("#sxRes", x.res); mark("#sxLayout", x.fit); mark("#sxFps", x.fps); mark("#sxDenoise", x.denoise); mark("#sxMode", x.mode);
     $("#sxBlurAmt").value = x.blurAmt;
-    $("#sxBlurAmt").disabled = !x.blur;
-    $("#sxBlurOut").textContent = `${x.blurAmt}%`;
-    const copy = x.mode !== "studio";
+    $("#sxBlurOut").textContent = x.blurAmt > 0 ? `${x.blurAmt}%` : "إيقاف";
+    const copy = !sxEngine(x.mode);
     ["#sxResCard", "#sxLayoutCard", "#sxFpsCard", "#sxDenoiseCard", "#sxBlurCard"].forEach((id) => $(id).classList.toggle("is-off", copy));
     $("#sxMode").title = {
-      turbo: "سريع: ينسخ الفيديو والصوت كما هما بدون إعادة ترميز، ويتأكد أن الصورة مطابقة للأصل. الدقة والتخطيط والفريمات تبقى مثل المصدر.",
-      turbo_safe: "آمن: ينسخ ما يصلح للنسخ ويعيد ترميز الباقي فقط، وإذا فشل فحص النسخة يعيد الترميز بنفس الدقة والفريمات.",
-      studio: "استوديو: ترميز كامل بالدقة والتخطيط والفريمات المختارة، ثم فحص الملف الناتج.",
+      pro: "وصفة المحترفين: 60 FPS CFR حقيقية، موشن بلور، تنظيف قبل التحجيم، 1440×2560 ثم 1080×1920، CAS 0.45، NVENC CBR 45 Mbps، BT.709.",
+      studio: "استوديو: ترميز كامل بالدقة والتخطيط والفريمات المختارة بدون تعديل ألوان أو حدة.",
+      fast: "سريع: ينسخ ما يصلح للنسخ ويعيد ترميز الباقي فقط. الدقة والفريمات مثل المصدر.",
     }[x.mode];
     const v = f?.info?.video;
     const srcFps = v?.fps ? Math.round(v.fps * 100) / 100 : null;
@@ -951,17 +962,17 @@
     if ($("#sxFiles").dataset.html !== cards) { $("#sxFiles").innerHTML = cards; $("#sxFiles").dataset.html = cards; }
 
     // info card: the source as measured, and what this export will produce
-    const [ow, oh] = x.size.split("x").map(Number);
+    const [ow, oh] = [1080, 1920];
     const enc = encoderFor({ codec: "h264", encoder: "auto" });
     const j = sxJobFor(f);
     const outV = j?.out_info?.video;
     const rows = !f ? [["الحالة", "لا يوجد مقطع"]] : !v ? [["الحالة", f.uploading ? "يرفع المقطع…" : "يحلل المقطع…"]] : [
       ["المصدر", `${v.width}×${v.height} | ${srcFpsText(v.fps)} | ${esc(codecName(v.codec))}`],
       ["المدة", fmtDur(f.info.duration)],
-      ["الدقة", copy ? "مثل المصدر" : `\u2066${ow}×${oh}\u2069 عمودي`],
+      ["الدقة", copy ? "مثل المصدر" : `\u2066${ow}×${oh}\u2069${x.res === "enh" ? " · 2K Supersampling" : ""}`],
       ["الفريمات المستهدفة", copy ? `${srcFps} fps (مثل المصدر)` : x.fps ? `${x.fps} fps` : `${srcFps} fps (الأصلي)`],
-      ...(copy ? [] : [["طريقة الفريمات", fpsHow], ["مضاد التشويش", { off: "إيقاف", light: "خفيف · hqdn3d", deep: "عميق · nlmeans" }[x.denoise] || "إيقاف"]]),
-      ["الترميز", copy ? (x.mode === "turbo" ? "نسخ بدون ترميز" : "نسخ، أو ترميز عند الحاجة") : `${enc.gpu ? "NVENC" : "CPU"} H.264`],
+      ...(copy ? [] : [["طريقة الفريمات", fpsHow], ["مضاد التشويش", { off: "إيقاف", light: x.mode === "pro" ? "خفيف · deband + hqdn3d" : "خفيف · hqdn3d", deep: "عميق · nlmeans" }[x.denoise] || "إيقاف"]]),
+      ["الترميز", copy ? "نسخ، أو ترميز عند الحاجة" : `${enc.gpu ? "NVENC" : "CPU"} H.264${x.mode === "pro" ? " · CBR 45 Mbps · BT.709" : ""}`],
     ];
     if (outV) rows.push(["الناتج المقاس", `${outV.width}×${outV.height} | ${srcFpsText(outV.fps)}${j.verify ? (j.verify.ok ? " | الفحص مطابق" : " | الفحص غير مطابق") : ""}`]);
     if (j?.elapsed) rows.push(["مدة المعالجة", `${j.elapsed} ث`]);
@@ -969,19 +980,18 @@
 
     // export button, progress, save
     const busy = j && ["queued", "running"].includes(j.status);
-    const label = copy ? (x.mode === "turbo" ? "نسخ سريع وتصدير" : "تصدير آمن") : `بدء الرندر وتصدير ${x.fps ? `${x.fps} FPS` : "بالفريمات الأصلية"}`;
+    const label = "تصدير الفيديو الآن";
     $("#sxExportLabel").textContent = busy ? "جاري المعالجة…" : label;
     $("#sxExport").disabled = !f || !v || f.uploading || busy || !S.system?.ok;
     const prog = $("#sxProgress");
     prog.classList.toggle("hidden", !j || j.status === "canceled");
+    if (!j || j.status === "canceled") $("#sxProgressText").textContent = "";
     if (j) {
       const pct = j.status === "done" ? 100 : Math.max(0, Math.min(100, j.progress || 0));
       $("#sxProgressFill").style.width = `${pct}%`;
       $("#sxProgressText").textContent = j.status === "done" ? "اكتمل" : j.status === "error" ? `فشل: ${(j.error || "").slice(0, 80)}`
         : `${j.stage || (j.status === "queued" ? "في الانتظار" : "المعالجة")} ${pct ? Math.round(pct) + "%" : ""}`;
     }
-    $("#sxSave").disabled = !(j && j.status === "done");
-    $("#sxOpenCheck").classList.toggle("hidden", !(j && j.status === "done"));
     const outBtn = $('#sxView button[data-v="out"]');
     outBtn.disabled = !(j && j.status === "done");
     if (outBtn.disabled && x.view === "out") x.view = "src";
@@ -1003,16 +1013,14 @@
       bg.src = out || !src ? "" : src;
       if (src) vid.addEventListener("loadedmetadata", () => { try { vid.currentTime = Math.min(t, vid.duration || 0); } catch {} if (playing) vid.play().catch(() => {}); }, { once: true });
     }
-    phone.dataset.layout = out ? "result" : (x.mode === "studio" ? x.fit : "result");
+    phone.dataset.layout = out ? "result" : (sxEngine(x.mode) ? x.fit : "result");
     const v = f?.info?.video;
-    $("#sxBadgeBefore").textContent = `قبل: ${v?.fps ? `${Math.round(v.fps)} FPS` : "—"}`;
+    $("#sxBadgeBefore").textContent = `قبل: ${v?.fps ? `\u2066${Math.round(v.fps)} FPS\u2069` : "—"}`;
     const outFps = j?.out_info?.video?.fps;
-    const after = out && outFps ? `${Math.round(outFps)} FPS (مقاس)` : x.mode !== "studio" ? `${v?.fps ? Math.round(v.fps) : "—"} FPS (نسخ)`
+    const ltr = (t) => t.replace(/(\d+|—) FPS/, "\u2066$1 FPS\u2069");
+    const after = out && outFps ? `${Math.round(outFps)} FPS (مقاس)` : !sxEngine(x.mode) ? `${v?.fps ? Math.round(v.fps) : "—"} FPS (نسخ)`
       : x.fps === 0 ? `${v?.fps ? Math.round(v.fps) : "—"} FPS الأصلي` : (v?.fps || 0) >= x.fps ? `${x.fps} FPS` : `${x.fps} FPS + سلاسة سطر`;
-    $("#sxBadgeAfter").textContent = `بعد: ${after}`;
-    const list = sxVideoFiles(), i = list.findIndex((g) => g.id === f?.id);
-    $("#sxPrevFile").disabled = i <= 0;
-    $("#sxNextFile").disabled = i < 0 || i >= list.length - 1;
+    $("#sxBadgeAfter").textContent = `بعد: ${ltr(after)}`;
   }
 
   async function sxExport() {
@@ -1037,9 +1045,16 @@
       sxSave();
       renderSx();
     });
-    seg("#sxRes", "size"); seg("#sxLayout", "fit"); seg("#sxFps", "fps", Number); seg("#sxDenoise", "denoise"); seg("#sxMode", "mode"); seg("#sxView", "view");
-    $("#sxBlur").addEventListener("change", (e) => { S.sx.blur = e.target.checked; sxSave(); renderSx(); });
-    $("#sxBlurAmt").addEventListener("input", (e) => { S.sx.blurAmt = Number(e.target.value); $("#sxBlurOut").textContent = `${S.sx.blurAmt}%`; sxSave(); });
+    seg("#sxRes", "res"); seg("#sxLayout", "fit"); seg("#sxFps", "fps", Number); seg("#sxDenoise", "denoise"); seg("#sxView", "view");
+    $("#sxMode").addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b || b.disabled) return;
+      if (b.dataset.v === "pro" && S.sx.mode !== "pro") Object.assign(S.sx, SX_RECIPE);
+      S.sx.mode = b.dataset.v;
+      sxSave();
+      renderSx();
+    });
+    $("#sxBlurAmt").addEventListener("input", (e) => { S.sx.blurAmt = Number(e.target.value); $("#sxBlurOut").textContent = S.sx.blurAmt > 0 ? `${S.sx.blurAmt}%` : "إيقاف"; sxSave(); });
     $("#sxFiles").addEventListener("click", async (e) => {
       const rm = e.target.closest("[data-sxremove]");
       if (rm) { e.stopPropagation(); await removeFile(rm.dataset.sxremove); renderSx(); return; }
@@ -1048,12 +1063,8 @@
     });
     $("#sxFiles").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.sxfile) e.target.click(); });
     $("#sxExport").addEventListener("click", sxExport);
-    $("#sxSave").addEventListener("click", () => { const j = sxJobFor(sxFile()); if (j) downloadEnhanced(j.id); });
-    $("#sxOpenCheck").addEventListener("click", () => sxTab("check"));
+    $("#sxOpenDir").addEventListener("click", () => api("/api/open-output", { method: "POST" }).catch((e) => toast(e.message, "err")));
     $("#btnDiagnoseTop").addEventListener("click", () => { const f = sxFile(); if (f) S.previewId = f.id; runDiagnose(); });
-    const step = (d) => { const list = sxVideoFiles(), i = list.findIndex((g) => g.id === sxFile()?.id); const g = list[i + d]; if (g) { S.sx.cur = g.id; S.sx.view = "src"; renderSx(); } };
-    $("#sxPrevFile").addEventListener("click", () => step(-1));
-    $("#sxNextFile").addEventListener("click", () => step(1));
     const vid = $("#sxVid"), bg = $("#sxBg");
     const playIco = (on) => { $("#sxPlayIco").innerHTML = on ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/>' : '<path d="M8 5v14l11-7z" fill="currentColor"/>'; };
     $("#sxPlay").addEventListener("click", () => { if (!vid.src) return; vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
@@ -1068,10 +1079,6 @@
     });
     vid.addEventListener("loadedmetadata", () => { $("#sxDur").textContent = hms(vid.duration); });
     $("#sxSeek").addEventListener("input", (e) => { if (vid.duration) vid.currentTime = (e.target.value / 1000) * vid.duration; });
-    $("#sxBack").addEventListener("click", () => { vid.currentTime = Math.max(0, vid.currentTime - 5); });
-    $("#sxFwd").addEventListener("click", () => { vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 5); });
-    $("#sxMute").addEventListener("click", () => { vid.muted = !vid.muted; $("#sxMuteWave").style.display = vid.muted ? "none" : ""; });
-    $("#sxMuteWave").style.display = "none";
     api("/api/fps/capabilities").then((c) => { S.caps = c; renderSx(); }).catch(() => {});
   }
 

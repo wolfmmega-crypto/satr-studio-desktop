@@ -45,6 +45,8 @@ DENOISE = {
     "off": [],
     "light": ["hqdn3d=2.0:1.5:3.0:2.5"],
     "deep": ["nlmeans=s=1.5:p=5:r=9", "unsharp=5:5:0.25:5:5:0"],
+    # pro recipe: light deband for gradients, then a gentle hqdn3d, both on the source frames before any scaling
+    "pro": ["deband=1thr=0.015:2thr=0.015:3thr=0.015:4thr=0.015:range=12:blur=1", "hqdn3d=1.5:1.2:2.5:2.0"],
 }
 GHOSTING_FILTERS = ("atadenoise", "tmix", "tmedian", "lagfun")
 
@@ -72,6 +74,15 @@ class Options:
     motion_blur: bool = False       # blend pairs of real or generated frames at twice the output rate
     blur_strength: float = 1.0      # weight of the second frame of each pair (1.0 = equal blend)
     denoise: str = "off"            # off | light (hqdn3d) | deep (nlmeans + light unsharp)
+    sharpen: float = 0.0            # contrast-adaptive sharpening (cas) strength, 0 = off (unsharp if cas is missing)
+    contrast: float = 1.0           # eq contrast on the output frames (1.0 = unchanged)
+    saturation: float = 1.0         # eq saturation on the output frames (1.0 = unchanged)
+    supersample: bool = False       # build the layout on a 4/3 larger canvas (1440x2560 for 1080x1920), then lanczos down
+    rc: str = "vbr"                 # vbr | cbr (with bitrate_mbps)
+    maxrate_mbps: float | None = None
+    bufsize_mbps: float | None = None
+    gop: int | None = None          # keyframe interval in frames (default: 2 s)
+    bframes: int | None = None
 
     def check(self) -> None:
         if self.mode not in MODES:
@@ -90,7 +101,48 @@ class Options:
             raise PlanError("fit must be pad/crop/blur and quality max/balanced")
         if not 0.05 <= self.blur_strength <= 1.0:
             raise PlanError("blur_strength must be 0.05-1.0")
+        if self.rc not in ("vbr", "cbr"):
+            raise PlanError("rc must be vbr or cbr")
+        if not 0.0 <= self.sharpen <= 1.0:
+            raise PlanError("sharpen must be 0-1")
+        if not 0.5 <= self.contrast <= 1.5 or not 0.5 <= self.saturation <= 1.5:
+            raise PlanError("contrast and saturation must be 0.5-1.5")
         denoise_filters(self.denoise)
+
+
+def look_filters(opts: Options) -> list[str]:
+    """Light finishing on the final frames: eq contrast/saturation, then CAS sharpening.
+    Spatial only: no frame is added, removed or retimed."""
+    out: list[str] = []
+    if abs(opts.contrast - 1.0) > 1e-6 or abs(opts.saturation - 1.0) > 1e-6:
+        out.append(f"eq=contrast={opts.contrast:g}:saturation={opts.saturation:g}")
+    if opts.sharpen > 0:
+        if toolchain.has_filter("cas") or not toolchain.info.get("filters"):
+            out.append(f"cas=strength={opts.sharpen:g}")
+        else:
+            out.append(f"unsharp=5:5:{opts.sharpen * 1.6:.2f}:5:5:0")
+    return out
+
+
+# وصفة المحترفين 1080p60, in this order: real CFR 60 (RIFE / minterpolate) -> tmix blur 30% -> deband + hqdn3d before
+# scaling -> 1440x2560 supersample -> lanczos to 1080x1920 -> eq (contrast 1.04, saturation 1.0) -> cas 0.45 ->
+# BT.709 tv, NVENC CBR 45M. Real frames only: no timescale rewrite, no container bypass.
+RECIPES: dict[str, dict] = {
+    "pro_tiktok_1080p60": {
+        "target_fps": 60, "size": "1080x1920", "fit": "blur", "codec": "h264", "encoder": "gpu",
+        "quality": "max", "motion_blur": True, "blur_strength": 0.30, "denoise": "pro", "supersample": True,
+        "sharpen": 0.45, "contrast": 1.04, "saturation": 1.0,
+        "rc": "cbr", "bitrate_mbps": 45.0, "maxrate_mbps": 50.0, "bufsize_mbps": 50.0, "gop": 60, "bframes": 2,
+    },
+}
+
+
+def recipe_options(name: str, **override) -> Options:
+    """Options for a named recipe. Motion mode generates the in-between frames (AI mode when RIFE is installed)."""
+    if name not in RECIPES:
+        raise PlanError(f"unknown recipe {name!r}")
+    mode = "ai" if rife_available() else "motion"
+    return Options(**{"mode": mode, **RECIPES[name], **override})
 
 
 # --------------------------------------------------------------------- helpers
@@ -247,16 +299,24 @@ def plan(src: str | Path, opts: Options, info: dict | None = None, timing: dict 
     pre = ["setpts=PTS-STARTPTS"] + ([tm] if tm else []) + dn
     # after the HDR tone-map the picture is already BT.709 limited range
     in_m, in_r = ("bt709", "tv") if tm else source_matrix(v)
-    scale = _scale_filter(w, h, opts.fit, in_m, in_r)
+    if opts.supersample:
+        sw, sh = w * 4 // 3 // 2 * 2, h * 4 // 3 // 2 * 2
+        scale = _scale_filter(sw, sh, opts.fit, in_m, in_r)
+        down = [f"scale={w}:{h}:flags=lanczos", "setsar=1"]
+        notes.append(f"supersample: layout built at {sw}x{sh}, then lanczos to {w}x{h}")
+    else:
+        sw, sh = w, h
+        scale = _scale_filter(w, h, opts.fit, in_m, in_r)
+        down = []
     if in_m != "bt709" or in_r != "tv":
         notes.append(f"colour matrix {in_m}/{in_r} converted to BT.709 limited range")
-    shrink = v["width"] * v["height"] >= w * h
+    shrink = v["width"] * v["height"] >= sw * sh and not opts.supersample
     steps: list[str] = []
     blend = [f"tmix=frames=2:weights=1 {opts.blur_strength:g}", "framestep=2", f"fps=fps={_rate_str(out_rate)}"]
     if mode == "ai" and interpolate:
         # frames at the source's real rate, already at the output size (RIFE cost scales with pixels)
         extract_vf = ",".join(pre + [f"fps=fps={_rate_str(src_rate)}", scale])
-        vf = ",".join((blend if blur == "generated" else [])
+        vf = ",".join((blend if blur == "generated" else []) + down
                       + [f"scale=flags={SCALE_FLAGS}:out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1"])
         steps = [f"frames at {float(src_rate):g} fps", f"RIFE 4.26 → {float(gen_rate):g} fps"] \
             + (["blend frame pairs"] if blur == "generated" else []) + ["encode"]
@@ -281,9 +341,14 @@ def plan(src: str | Path, opts: Options, info: dict | None = None, timing: dict 
         else:
             steps = [f"CFR at the source's {float(src_rate):g} fps"]
         # interpolate at the smaller of the two sizes: fewer pixels to match blocks on
-        vf = ",".join(pre + ([scale] + rate_chain if shrink else rate_chain + [scale]))
+        vf = ",".join(pre + ([scale] + rate_chain if shrink else rate_chain + [scale]) + down)
         steps.append("encode")
 
+    look = look_filters(opts)
+    if look:
+        vf = ",".join([vf] + look)
+        notes.append("finish: " + ", ".join(f.replace("=", " ", 1) for f in look))
+        steps.insert(len(steps) - 1, "contrast / saturation / sharpen")
     if dn:
         steps.insert(0, f"gaming denoise: {opts.denoise}")
     return {
@@ -314,7 +379,9 @@ def encode_command(src: str | Path, out: str | Path, p: dict, frames_pattern: st
     cmd += ["-vf", p["vf"], "-fps_mode", "cfr", "-r", p["out_rate"], "-pix_fmt", "yuv420p"]
     o = p["options"]
     cmd += encoder_args(p["codec"], p["encoder"], rate, p["width"], p["height"], o["quality"],
-                        crf=o.get("crf"), bitrate_mbps=o.get("bitrate_mbps"))
+                        crf=o.get("crf"), bitrate_mbps=o.get("bitrate_mbps"), rc_mode=o.get("rc") or "vbr",
+                        maxrate_mbps=o.get("maxrate_mbps"), bufsize_mbps=o.get("bufsize_mbps"),
+                        gop=o.get("gop"), bframes=o.get("bframes"))
     cmd += COLOR_ARGS
     if p["has_audio"]:
         cmd += ["-c:a", "aac", "-b:a", f"{p['options']['audio_kbps']}k", "-ar", "48000",

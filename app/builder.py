@@ -286,7 +286,8 @@ def video_encoder_args(s: Settings, encoder: str, out_fps: float, dur: float = 0
         else:
             args += ["-profile:v", "main", "-tag:v", "hvc1"]
         if s.rate_control == "cbr":
-            args += ["-rc", "cbr", "-b:v", f"{b}M", "-maxrate", f"{b}M", "-bufsize", f"{b * 2}M"]
+            # maxrate above the bitrate (pro recipe: 45 / 50 / 50) is kept as headroom and used as the buffer
+            args += ["-rc", "cbr", "-b:v", f"{b}M", "-maxrate", f"{m}M", "-bufsize", f"{m if m > b else b * 2}M"]
         elif s.rate_control == "cq":
             args += ["-rc", "vbr", "-cq", str(s.cq), "-b:v", "0", "-maxrate", f"{m}M", "-bufsize", f"{m * 2}M"]
         else:

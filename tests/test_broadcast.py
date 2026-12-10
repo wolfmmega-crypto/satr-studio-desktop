@@ -77,7 +77,7 @@ def test_preview_uses_same_chain(sources):
 def test_other_presets_unchanged():
     s = Settings(**PRESET["ultra_crisp"]["settings"])
     assert not broadcast.is_broadcast(s)
-    assert PRESETS[0]["id"] == "satr_ultra_bypass"  # app default: TikTok bypass preset
+    assert PRESETS[0]["id"] == "pro_tiktok_1080p60"  # app default: pro recipe, no bypass
 
 
 def test_broadcast_wins_over_hifi60_and_skips_container_steps(tmp_path, sources):

@@ -61,7 +61,9 @@ def pick_encoder(codec: str, encoder: str) -> tuple[str, bool]:
 
 
 def encoder_args(codec: str, name: str, rate: Fraction, width: int, height: int, quality: str = "max",
-                 crf: int | None = None, bitrate_mbps: float | None = None) -> list[str]:
+                 crf: int | None = None, bitrate_mbps: float | None = None, rc_mode: str = "vbr",
+                 maxrate_mbps: float | None = None, bufsize_mbps: float | None = None,
+                 gop: int | None = None, bframes: int | None = None) -> list[str]:
     """Encoder arguments. crf / bitrate_mbps (Studio mode) replace the profile's quality target or switch
     to an average bitrate (VBR, cap 1.5x, buffer 2x)."""
     fps = float(rate)
@@ -70,15 +72,19 @@ def encoder_args(codec: str, name: str, rate: Fraction, width: int, height: int,
         rc = {**rc, "crf": crf, "cq": crf}
     if bitrate_mbps:
         rc = {**rc, "avg": bitrate_mbps, "max": round(bitrate_mbps * 1.5, 2)}
-    gop = max(1, round(fps * 2))          # a keyframe every 2 s
+    if bitrate_mbps and maxrate_mbps:
+        rc = {**rc, "max": max(maxrate_mbps, bitrate_mbps)}
+    cbr = rc_mode == "cbr" and bool(bitrate_mbps)
+    gop = gop or max(1, round(fps * 2))   # a keyframe every 2 s
     avg, mx = f"{rc['avg']:g}M", f"{rc['max']:g}M"
-    buf = f"{rc['max'] * 2:g}M"
+    buf = f"{bufsize_mbps:g}M" if bufsize_mbps else f"{rc['max'] * 2:g}M"
     if name == "libx264":
         target = ["-b:v", avg] if bitrate_mbps else ["-crf", str(rc["crf"])]
         return ["-c:v", "libx264", "-preset", "slow" if quality == "max" else "medium",
                 *target, "-maxrate", mx, "-bufsize", buf,
                 "-profile:v", "high", "-level:v", h264_level(width, height, fps),
-                "-g", str(gop), "-keyint_min", str(max(1, round(fps / 2))), "-bf", "3",
+                "-g", str(gop), "-keyint_min", str(max(1, round(fps / 2))), "-bf", str(3 if bframes is None else bframes),
+                *(["-nal-hrd", "cbr"] if cbr else []),
                 # aq-mode 3 keeps dark areas (common in games) from banding; light deblock keeps HUD text sharp
                 "-x264-params", "aq-mode=3:aq-strength=0.8:deblock=-1,-1"]
     if name == "libx265":
@@ -90,9 +96,10 @@ def encoder_args(codec: str, name: str, rate: Fraction, width: int, height: int,
                 "-profile:v", "main", "-x265-params", params, "-tag:v", "hvc1"]
     if name in ("h264_nvenc", "hevc_nvenc"):
         args = ["-c:v", name, "-preset", "p7" if quality == "max" else "p5", "-tune", "hq",
-                "-rc", "vbr", *([] if bitrate_mbps else ["-cq", str(rc["cq"])]), "-b:v", avg, "-maxrate", mx, "-bufsize", buf,
+                "-rc", "cbr" if cbr else "vbr", *([] if bitrate_mbps else ["-cq", str(rc["cq"])]),
+                "-b:v", avg, "-maxrate", mx, "-bufsize", buf,
                 "-multipass", "fullres", "-rc-lookahead", "32", "-spatial_aq", "1", "-temporal_aq", "1",
-                "-aq-strength", "8", "-bf", "3", "-b_ref_mode", "middle", "-g", str(gop)]
+                "-aq-strength", "8", "-bf", str(3 if bframes is None else bframes), "-b_ref_mode", "middle", "-g", str(gop)]
         if name == "h264_nvenc":
             args += ["-profile:v", "high", "-level:v", h264_level(width, height, fps)]
         else:
