@@ -238,6 +238,11 @@ class JobManager:
             notes.append(f"حُذفت ذرّات البيانات: {', '.join(sorted(set(rep['removed'])))}")
         if rep["colr"]:
             notes.append("أُضيف وسم ألوان BT.709")
+        t = rep.get("timing") or {}
+        if t.get("changed"):
+            notes.append(f"مقياس الوقت {t['timescale'][0]} → {t['timescale'][1]} · {t['fps']:g} FPS كما هي")
+        elif t.get("reason"):
+            notes.append(f"التوقيت: {t['reason']}")
         job["notes"] = list(dict.fromkeys(job["notes"] + notes))
         job["satr_lite"] = rep
         job.update(status="done", progress=100.0, eta=0, finished=time.time(), stage="",

@@ -4,9 +4,10 @@ Only the moov box is read into memory; the media boxes are copied byte for byte.
   - faststart: moov is written before mdat (stco / co64 chunk offsets rebased);
   - privacy: udta / meta boxes removed, creation / modification times in mvhd, tkhd, mdhd set to 0;
   - colour: a BT.709 "colr nclx" box added to an HD video sample entry that has none (an existing one is kept);
-  - free / skip padding dropped.
-Timescales, durations, sample tables, frame rate and bitrate boxes are never touched: the picture, sound and
-frame timing stay exactly as recorded.
+  - free / skip padding dropped;
+  - timing (patch_timescale): a constant-frame-rate video track gets an exact frame timescale, and every value
+    counted in it (mdhd, stts, ctts, cslg, elst media_time) is rescaled by the same ratio.
+Each frame keeps its exact time: frame rate, duration, audio sync, sample data and bitrate boxes do not change.
 """
 from __future__ import annotations
 
@@ -113,7 +114,120 @@ def _top_level(f, file_size: int) -> list[tuple[bytes, int, int, int]]:
     return out
 
 
-def process(src: str | Path, dst: str | Path, progress=None) -> dict:
+# --------------------------------------------------------------------- timing (patchMp4Timescale in satr-lite.js)
+def _kid(b, s: int, e: int, t: bytes):
+    for k in _parse(b, s, e):
+        if k[0] == t:
+            return k
+    return None
+
+
+def _payload(box) -> tuple[int, int]:
+    return box[1] + box[3], box[1] + box[2]
+
+
+def patch_timescale(moov: bytearray) -> dict:
+    """Give a constant-frame-rate video track an exact frame timescale (frame_ticks: e.g. 60 fps -> 10020, 167
+    ticks per frame) and rescale every value counted in it: mdhd timescale + duration, stts deltas, ctts offsets,
+    cslg, and the edit list's media_time. All values are rescaled by the same ratio, so each frame keeps its exact
+    time: the frame rate, duration and audio sync do not change. Box sizes never change. VFR tracks, or values that
+    would not stay exact, are left as they are."""
+    from fractions import Fraction
+
+    from .fps_engine.timing import frame_ticks
+
+    r = {"changed": False, "reason": "", "fps": None, "timescale": None}
+    mv = _payload((b"moov", 0, len(moov), 8))
+    for trak in [k for k in _parse(moov, *mv) if k[0] == b"trak"]:
+        tp = _payload(trak)
+        mdia = _kid(moov, *tp, b"mdia")
+        if not mdia:
+            continue
+        mp = _payload(mdia)
+        hdlr = _kid(moov, *mp, b"hdlr")
+        if not hdlr or bytes(moov[hdlr[1] + hdlr[3] + 8:hdlr[1] + hdlr[3] + 12]) != b"vide":
+            continue
+        mdhd = _kid(moov, *mp, b"mdhd")
+        minf = _kid(moov, *mp, b"minf")
+        stbl = minf and _kid(moov, *_payload(minf), b"stbl")
+        stts = stbl and _kid(moov, *_payload(stbl), b"stts")
+        if not (mdhd and stts):
+            r["reason"] = "مسار الفيديو بدون جدول توقيت"
+            return r
+        hp = mdhd[1] + mdhd[3]
+        v1 = moov[hp] == 1
+        ts_off, dur_off, dfmt = (hp + 20, hp + 24, ">Q") if v1 else (hp + 12, hp + 16, ">I")
+        old_ts = struct.unpack_from(">I", moov, ts_off)[0]
+        sp = stts[1] + stts[3]
+        n = struct.unpack_from(">I", moov, sp + 4)[0]
+        ent = [struct.unpack_from(">II", moov, sp + 8 + 8 * i) for i in range(n)]
+        main = [d for c, d in ent[:-1]] or [ent[0][1]] if ent else []
+        if not ent or not old_ts or len(set(main)) != 1 or main[0] == 0:
+            r["reason"] = "معدل إطارات متغيّر (VFR): التوقيت كما هو"
+            return r
+        rate = Fraction(old_ts, main[0])
+        new_ts, ticks = frame_ticks(rate)
+        r["fps"] = round(float(rate), 3)
+        r["timescale"] = [old_ts, new_ts]
+        if new_ts == old_ts:
+            r["reason"] = "مقياس الوقت مضبوط أصلاً"
+            return r
+        exact = lambda v: (v * new_ts) % old_ts == 0  # noqa: E731
+        scale = lambda v: v * new_ts // old_ts  # noqa: E731
+        ctts = _kid(moov, *_payload(stbl), b"ctts")
+        cent = []
+        if ctts:
+            cp = ctts[1] + ctts[3]
+            signed = moov[cp] == 1
+            cn = struct.unpack_from(">I", moov, cp + 4)[0]
+            cent = [(cp + 8 + 8 * i + 4, struct.unpack_from(">i" if signed else ">I", moov, cp + 12 + 8 * i)[0])
+                    for i in range(cn)]
+            if not all(exact(v) for _, v in cent):
+                r["reason"] = "إزاحات العرض (ctts) ما تتحوّل بدقة: التوقيت كما هو"
+                return r
+        edts = _kid(moov, *tp, b"edts")
+        elst = edts and _kid(moov, *_payload(edts), b"elst")
+        eent = []
+        if elst:
+            ep = elst[1] + elst[3]
+            ev1 = moov[ep] == 1
+            en = struct.unpack_from(">I", moov, ep + 4)[0]
+            step = 8 if ev1 else 4
+            for i in range(en):
+                off = ep + 8 + i * (2 * step + 4) + step
+                mt = struct.unpack_from(">q" if ev1 else ">i", moov, off)[0]
+                if mt >= 0 and not exact(mt):
+                    r["reason"] = "قائمة التعديل (elst) ما تتحوّل بدقة: التوقيت كما هو"
+                    return r
+                eent.append((off, mt, ev1))
+        # every check passed: write
+        total = 0
+        for i, (c, d) in enumerate(ent):
+            nd = scale(d) if exact(d) else round(d * new_ts / old_ts)  # only the last frame can be inexact
+            struct.pack_into(">I", moov, sp + 12 + 8 * i, nd)
+            total += c * nd
+        for off, v in cent:
+            struct.pack_into(">i" if v < 0 else ">I", moov, off, scale(v))
+        for off, mt, ev1 in eent:
+            if mt >= 0:
+                struct.pack_into(">q" if ev1 else ">i", moov, off, scale(mt))
+        cslg = _kid(moov, *_payload(stbl), b"cslg")
+        if cslg:
+            cp = cslg[1] + cslg[3]
+            fmt, k = (">q", 8) if moov[cp] == 1 else (">i", 4)
+            for j in range(5):
+                v = struct.unpack_from(fmt, moov, cp + 4 + j * k)[0]
+                struct.pack_into(fmt, moov, cp + 4 + j * k, round(v * new_ts / old_ts))
+        struct.pack_into(">I", moov, ts_off, new_ts)
+        old_dur = struct.unpack_from(dfmt, moov, dur_off)[0]
+        struct.pack_into(dfmt, moov, dur_off, round(old_dur * new_ts / old_ts) if old_dur else total)
+        r.update(changed=True, ticks=ticks)
+        return r
+    r["reason"] = "بدون مسار فيديو"
+    return r
+
+
+def process(src: str | Path, dst: str | Path, progress=None, timing: bool = True) -> dict:
     """Write the finished container to dst. Returns a small report."""
     def step(pct: float, label: str) -> None:
         if progress:
@@ -140,6 +254,9 @@ def process(src: str | Path, dst: str | Path, progress=None) -> dict:
         mb = f.read(moov[2])
         step(50, "تعديل الذرّات")
         new_moov = bytearray(_rebuild(mb, (b"moov", 0, moov[2], moov[3]), rep, 0))
+        if timing:
+            step(62, "ضبط مقياس الوقت")
+            rep["timing"] = patch_timescale(new_moov)
 
         ftyp = next((x for x in top if x[0] == b"ftyp"), None)
         rest = [x for x in top if x is not ftyp and x is not moov and x[0] not in DROP]
